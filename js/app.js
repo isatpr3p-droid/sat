@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = '59b130d921'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = 'fec34e637b'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -85,6 +85,8 @@
 
   /* =================================================================== icons */
   var I = {
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     bookmark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     bookmarkOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" fill="currentColor"/><circle cx="8.5" cy="13" r="1.2" fill="currentColor"/><circle cx="12" cy="13" r="1.2" fill="currentColor"/><circle cx="15.5" cy="13" r="1.2" fill="currentColor"/><circle cx="8.5" cy="17" r="1.2" fill="currentColor"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/><circle cx="15.5" cy="17" r="1.2" fill="currentColor"/></svg>',
@@ -167,6 +169,7 @@
 
   /* =================================================================== boot */
   function boot() {
+    applyTheme();
     if (!TEST_ID) return screenMessage('noTest');
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(TEST_ID)) return screenMessage('notFound');
     loadTest(TEST_ID, function (err, test) {
@@ -419,9 +422,20 @@
     setTimeout(function () { el.classList.remove('show'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, ms || 3500);
   }
 
+  /* =================================================================== light / night mode (light by default; shared with Practice) */
+  function theme() { var t = Store.get('isatprep:theme'); return t === 'dark' ? 'dark' : 'light'; }
+  function applyTheme() { var t = theme(); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0f131c' : '#ffffff'); }
+  function themeLabel(d) { return (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span>'; }
+  function toggleTheme() {
+    Store.set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme();
+    var d = theme() === 'dark';
+    $$('[data-action="theme"]').forEach(function (b) { b.innerHTML = themeLabel(d); b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to night mode'); });
+  }
+  function themeBtn(cls) { var d = theme() === 'dark'; return '<button type="button" class="' + cls + '" data-action="theme" aria-label="' + (d ? 'Switch to light mode' : 'Switch to night mode') + '">' + themeLabel(d) + '</button>'; }
+
   /* =================================================================== screens: messages */
   function brandBar(extra) {
-    return '<header class="brandbar"><a class="wordmark" href="#" data-action="noop" aria-label="' + esc(CFG.brand || 'isatprep') + '">' + wordmark() + '</a>' + (extra || '') + '</header>';
+    return '<header class="brandbar"><a class="wordmark" href="#" data-action="noop" aria-label="' + esc(CFG.brand || 'isatprep') + '">' + wordmark() + '</a>' + (extra || '') + themeBtn('theme-pill') + '</header>';
   }
   function wordmark() {
     return '<span class="wm-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#wmg)"/><defs><linearGradient id="wmg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f5df0"/><stop offset="1" stop-color="#7a3cf0"/></linearGradient></defs><circle cx="16" cy="9" r="2.6" fill="#fff"/><rect x="13.6" y="13.2" width="4.8" height="11.5" rx="2.4" fill="#fff"/></svg></span><span class="wm-text">' + esc(CFG.brand || 'isatprep') + '</span>';
@@ -556,7 +570,7 @@
           '<div class="tb-right">' + (info.section === 'math'
             ? '<button class="tool" data-action="calc" aria-pressed="' + (S.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span>Calculator</span></button>' +
               '<button class="tool" data-action="reference">' + I.ref + '<span>Reference</span></button>'
-            : '<div class="tool-ghost"></div>') + '</div>' +
+            : '') + themeBtn('tool theme-tool') + '</div>' +
         '</header>' +
         '<div class="tb-rule" aria-hidden="true"></div>' +
         '<div class="work">' +
@@ -1391,6 +1405,7 @@
       case 'directions': openDirections(); break;
       case 'reference': openReference(); break;
       case 'calc': toggleCalc(); break;
+      case 'theme': toggleTheme(); break;
       case 'calc-retry': retryDesmos(); break;
       case 'toggle-timer': S.ui.timerHidden = !S.ui.timerHidden; save(); paintTimerVisibility(); break;
       case 'spr-key': insertSprKey(t.getAttribute('data-key')); break;
