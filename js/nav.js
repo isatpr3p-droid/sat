@@ -1,0 +1,54 @@
+/* isatprep · the five-tab bar on every page, plus the "active today" day log used for streaks.
+   On Home, Mocks and Me the bar is always there. On the mock, Practice and Battle pages it shows only on their
+   start/results screens (the ones with the brand header), never during a test, a practice set or a battle. */
+(function () {
+  'use strict';
+  var TABS = [
+    { id: 'home', href: 'home.html', label: 'Home', icon: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
+    { id: 'mocks', href: 'mocks.html', label: 'Mocks', icon: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
+    { id: 'practice', href: 'practice.html', label: 'Practice', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>' },
+    { id: 'battle', href: 'battle.html', label: 'Battle', icon: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>' },
+    { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
+  ];
+  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'profile.html': 'me' }[page] || '';
+  var isHub = document.body && document.body.classList.contains('hub');
+
+  function el() {
+    var n = document.createElement('nav');
+    n.className = 'isat-tabbar'; n.setAttribute('aria-label', 'Main');
+    n.innerHTML = TABS.map(function (t) {
+      return '<a href="' + t.href + '"' + (t.id === ACTIVE ? ' class="on" aria-current="page"' : '') + '>' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t.icon + '</svg>' + t.label + '</a>';
+    }).join('');
+    return n;
+  }
+  var bar = el();
+
+  function show(on) {
+    var has = !!bar.parentNode;
+    if (on && !has) document.body.appendChild(bar);
+    if (!on && has) bar.parentNode.removeChild(bar);
+    document.body.classList.toggle('has-tabbar', !!on);
+  }
+
+  if (isHub) show(true);
+  else {
+    // Show only while the page's own brand header is on screen (start / results / hub screens).
+    var app = document.getElementById('app');
+    // The mock's break and between-module screens also have the header, but they are mid-test: no tabs there.
+    var sync = function () { show(!!(app && app.querySelector('.brandbar') && !app.classList.contains('break-page'))); };
+    if (app && window.MutationObserver) new MutationObserver(sync).observe(app, { childList: true, attributes: true, attributeFilter: ['class'] });
+    sync();
+  }
+
+  // Font for the bar (and the hub pages). Harmless if it fails: system fonts are the fallback.
+  if (!document.querySelector('link[data-isat-font]')) {
+    var f = document.createElement('link');
+    f.rel = 'stylesheet'; f.setAttribute('data-isat-font', '1');
+    f.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap';
+    document.head.appendChild(f);
+  }
+
+  window.IsatNav = { show: show, tabs: TABS };
+})();

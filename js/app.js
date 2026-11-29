@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = 'acd0faf688'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = '150dc93106'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -179,7 +179,7 @@
   }
   function start() {
     applyTheme();
-    if (!TEST_ID) return screenMessage('noTest');
+    if (!TEST_ID) { try { location.replace('home.html' + location.hash); return; } catch (e) { return screenMessage('noTest'); } }   // the bare site link opens Home
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(TEST_ID)) return screenMessage('notFound');
     loadTest(TEST_ID, function (err, test) {
       if (err || !test) return screenMessage('notFound');

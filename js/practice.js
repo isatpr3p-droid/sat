@@ -1107,5 +1107,7 @@
   /* =================================================================== boot */
   applyTheme();
   P = load();
+  // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
+  var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
   if (P.user) screenWelcome(); else screenWelcome();
 })();

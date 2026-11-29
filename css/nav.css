@@ -1,0 +1,26 @@
+/* isatprep · the five-tab bar shown on every page (Home, Mocks, Practice, Battle, Me). Drawn by js/nav.js. */
+.isat-tabbar {
+  --tb-ink: #111; --tb-paper: #fff; --tb-edge: #111; --tb-on: #111; --tb-on-ink: #fff;
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 40; display: flex; gap: 2px; width: min(460px, calc(100% - 24px));
+  background: var(--tb-paper); border: 2.5px solid var(--tb-edge); border-radius: 999px; box-shadow: 4px 4px 0 var(--tb-edge);
+  padding: 5px; font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.isat-tabbar a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 2px 6px; border-radius: 999px;
+  color: var(--tb-ink); text-decoration: none; font-weight: 800; font-size: 12px; letter-spacing: -.01em; line-height: 1.1;
+  -webkit-tap-highlight-color: transparent; transition: background .12s;
+}
+.isat-tabbar a svg { width: 20px; height: 20px; }
+.isat-tabbar a:hover { background: rgba(17, 17, 17, .07); }
+.isat-tabbar a.on { background: var(--tb-on); color: var(--tb-on-ink); }
+.isat-tabbar a:focus-visible { outline: 3px solid #ffd84d; outline-offset: 1px; }
+[data-theme="dark"] .isat-tabbar { --tb-ink: #f4f0ff; --tb-paper: #221e2d; --tb-edge: #f4f0ff; --tb-on: #ffd84d; --tb-on-ink: #111; }
+[data-theme="dark"] .isat-tabbar a:hover { background: rgba(255, 255, 255, .08); }
+body.has-tabbar { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+/* Hub pages (Home, Mocks, Me) show the tabs in the header on wide screens instead. */
+@media (min-width: 900px) {
+  body.hub .isat-tabbar { display: none; }
+  body.hub.has-tabbar { padding-bottom: 40px; }
+}
+@media print { .isat-tabbar { display: none; } }
