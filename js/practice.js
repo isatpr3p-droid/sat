@@ -205,7 +205,7 @@
   /* =================================================================== welcome */
   function screenWelcome() {
     stopTicker();
-    $app.className = 'app page';
+    $app.className = 'app page stk';
     var u = P.user, done = doneCount('rw') + doneCount('math');
     var rules = [
       [I.shield, 'Use your real name and Telegram username', 'Your progress is saved under it, and it’s how you appear on the leaderboard.'],
@@ -650,7 +650,7 @@
     var done = R.done + M.done, ok = R.ok + M.ok;
     var rep = reportSec;
     var A = rep === 'rw' ? R : M;
-    $app.className = 'app page';
+    $app.className = 'app page stk';
     $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="go">' + I.chevLeft + ' Back to practice</button></div></header>' +
       '<main class="results report">' +
       '<section class="score-hero rep-hero"><div><div class="eyebrow light">' + I.chart + ' My report</div><h1>' + esc(name.split(' ')[0] || 'Your') + '’s progress</h1>' +

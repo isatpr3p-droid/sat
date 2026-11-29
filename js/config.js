@@ -20,6 +20,15 @@ window.SAT_CONFIG = {
   // SHA-256 of the private preview key (?preview=<key> shows every answer). The key itself is in PREVIEW_LINK.txt, outside the site.
   previewHash: '167cdcbcb6e13b5c4c3735e963ba0bc8451579cf70f6e93a18f2dd94c349894a',
 
+  // Early answer review for chosen students: sha256("<test id>:<telegram username, lowercase>:<code>") per mock.
+  // The codes themselves are only in UNLOCK_LINKS.txt, outside the site. Never put a code here.
+  reviewUnlocks: {
+    'mock5-r3hd': [
+      'b9785df529c05851c8fc313d663eb57d3533ed2c47d06a9a9024e0091a089fa0',
+      'ba474e5ba108ae4c7fbb2f3f879f99828da63e3c0ccf641702bddf6bbf403be3',
+    ]
+  },
+
   // Time zone used to show opening/closing times (IANA name).
   timeZone: 'Asia/Tashkent',
 

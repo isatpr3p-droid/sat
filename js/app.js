@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = '150dc93106'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = 'dd7540d364'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -122,6 +122,7 @@
   var params; try { params = new URLSearchParams(window.location.search); } catch (e) { params = { get: function () { return null; } }; }
   var TEST_ID = (params.get('t') || '').trim();
   var PREVIEW = false;   // test-drive mode (shows every answer) — only with the private key: ?preview=<key> (see PREVIEW_LINK.txt, not in the repo)
+  var UNLOCKED = false;  // early answer review for this student only (?unlock=<code>, see checkUnlock)
   var T = null;          // the test (content)
   var S = null;          // the student's state (persisted)
   var busy = false;      // guards stage transitions
@@ -162,11 +163,30 @@
     return 'open';
   }
   function answersUnlocked() {
-    if (PREVIEW) return true;
+    if (PREVIEW || UNLOCKED) return true;
     if (T.revealAt) return now() >= new Date(T.revealAt).getTime();   // answers + explanations unlock for everyone at one time
     if (T.revealAnswers === 'afterSubmit' || !T.closesAt) return true;
     return now() >= new Date(T.closesAt).getTime();
   }
+
+  // Early review for chosen students: a personal link ?unlock=<code> opens answers + explanations before revealAt.
+  // It only counts when sha256("<test id>:<telegram>:<code>") is listed in CFG.reviewUnlocks for this mock, so a
+  // forwarded link does nothing for an attempt taken under another Telegram username. The code is kept on the device.
+  function checkUnlock(cb) {
+    var key = 'isatprep:unlock:' + T.id, fromUrl = params.get('unlock'), list = (CFG.reviewUnlocks || {})[T.id];
+    if (fromUrl && /^[A-Za-z0-9_-]{8,64}$/.test(fromUrl)) {
+      Store.set(key, fromUrl);
+      try { var u = new URL(location.href); u.searchParams.delete('unlock'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { }
+    }
+    var code = Store.get(key), tg = S && S.student && S.student.telegram;
+    if (UNLOCKED || !code || !tg || !list || !list.length || !(window.crypto && crypto.subtle && window.TextEncoder)) return cb();
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(T.id + ':' + String(tg).toLowerCase() + ':' + code)).then(function (b) {
+      var h = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      if (list.indexOf(h) >= 0) UNLOCKED = true;
+      cb();
+    }, function () { cb(); });
+  }
+  function rerenderIfUnlocked() { if (UNLOCKED && S && S.status === 'done' && $app.classList.contains('results-page')) screenResults(); }
 
   /* =================================================================== boot */
   function boot() {
@@ -202,6 +222,7 @@
       document.addEventListener('visibilitychange', function () { awayTrack(); if (!document.hidden) tick(); });
       window.addEventListener('online', function () { trySubmit(); });
       if (S.status === 'done') setTimeout(trySubmit, 600);
+      checkUnlock(rerenderIfUnlocked);
     });
   }
 
@@ -331,6 +352,7 @@
     detachDesmos();
     screenResults(true);
     trySubmit();
+    checkUnlock(rerenderIfUnlocked);
   }
 
   function computeResult() {
@@ -482,7 +504,7 @@
     else if (kind === 'broken') { title = 'This mock is being fixed'; body = 'Something is wrong with this test file. Please let the admin know.'; }
     else if (kind === 'notOpen') { icon = I.clock; title = esc(T.title) + ' opens soon'; body = 'It opens on <b>' + esc(fmtDateTime(T.opensAt)) + '</b>.</p><div class="countdown" id="openCountdown"></div><p>Keep this page open — the test unlocks automatically.'; }
     else if (kind === 'closed') { icon = I.lock; title = esc(T.title) + ' has closed'; body = 'This mock closed on <b>' + esc(fmtDateTime(T.closesAt)) + '</b>. A new mock is posted in the channel every day — see you there!'; }
-    $app.className = 'app page';
+    $app.className = 'app page stk';
     $app.innerHTML = brandBar() + '<main class="msg-screen"><div class="msg-card"><div class="msg-ico">' + icon + '</div><h1>' + title + '</h1><p>' + body + '</p>' +
       (CFG.telegram ? '<a class="btn ghost" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">' + I.send + ' Open the channel</a>' : '') + '</div></main>';
     if (kind === 'notOpen') {
@@ -500,7 +522,7 @@
 
   /* =================================================================== screen: welcome */
   function screenWelcome() {
-    $app.className = 'app page';
+    $app.className = 'app page stk';
     var name = (S.student && S.student.name) || Store.get('isatprep:name') || '';
     var tg = (S.student && S.student.telegram) || Store.get('isatprep:tg') || '';
     var closes = T.closesAt ? '<div class="pill soft">' + I.clock + ' Open until ' + esc(fmtDateTime(T.closesAt)) + '</div>' : '';
@@ -1098,7 +1120,7 @@
   /* =================================================================== screen: results */
   function screenResults(fresh) {
     var r = S.result || (S.result = computeResult());
-    $app.className = 'app page results-page';
+    $app.className = 'app page stk results-page';
     var pct = (r.total - 400) / 1200;
     var unlocked = answersUnlocked();
     var tabs = [['rw1', 'R&W · Module 1'], ['rw2', 'R&W · Module 2'], ['m1', 'Math · Module 1'], ['m2', 'Math · Module 2']];

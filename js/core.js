@@ -226,7 +226,7 @@
     return test;
   }
 
-  var BUILD = '150dc93106'; // stamped by build/build.py — must match APP_BUILD in app.js
+  var BUILD = 'dd7540d364'; // stamped by build/build.py — must match APP_BUILD in app.js
 
   var api = {
     BUILD: BUILD, STAGES: STAGES, prepareTest: prepareTest, STAGE_INFO: STAGE_INFO, BREAK_MINUTES: BREAK_MINUTES, SCORING: SCORING,

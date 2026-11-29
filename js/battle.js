@@ -629,7 +629,7 @@
     stopTicker(); clearTimers(); closeLayer();
     var lv = lvl(P.xp), live = B && B.status === 'live' && B.list, rk = P.rating ? rankOf(P.rating) : null;
     var played = P.w + P.l + P.d, nb = Object.keys(P.badges || {}).length;
-    $app.className = 'app page battle-page';
+    $app.className = 'app page stk battle-page';
     $app.innerHTML = brandbar() +
       '<main class="hub">' +
       (live ? '<div class="resume-card"><div class="rs-l">' + oppFace(40) + '<div><b>Battle in progress</b><span>vs ' + esc(oppName()) + ' · ' + FORMATS[B.fmt].name + ' · question ' + Math.min(B.i + 1, B.list.length) + ' of ' + B.list.length + '</span></div></div><button class="gbtn sm" data-action="resume">Continue ' + I.chevRight + '</button></div>' : '') +
@@ -777,7 +777,7 @@
   }
   function screenSubject() {
     clearTimers(); closeLayer();
-    $app.className = 'app page battle-page';
+    $app.className = 'app page stk battle-page';
     var icons = { rw: I.book, math: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4H7l6 8-6 8h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>', mixed: I.bolt };
     $app.innerHTML = brandbar() + '<main class="flow">' + flowTop(1, flow.mode === 'bot' ? 2 : 1) +
       (flow.mode === 'friend' && ONLINE ? joinBarHTML() : '') +
@@ -794,7 +794,7 @@
   }
   function screenOpponent() {
     clearTimers(); closeLayer();
-    $app.className = 'app page battle-page';
+    $app.className = 'app page stk battle-page';
     $app.innerHTML = brandbar() + '<main class="flow">' + flowTop(2, 2) +
       '<h1 class="flow-title">Pick your opponent</h1><p class="flow-sub">' + FORMATS[flow.fmt].name + ' · ' + FORMATS[flow.fmt].blurb + '</p>' +
       '<div class="opp-grid">' + Object.keys(BOTS).map(function (id, i) {
@@ -1247,7 +1247,7 @@
     var L0 = lvl(rw.xp0), L1 = lvl(rw.xp1);
     var tgText = (res === 'w' ? '⚔️ I beat ' + on + ' ' + tt.y + '–' + tt.b : res === 'l' ? '⚔️ ' + on + ' beat me ' + tt.b + '–' + tt.y + '. Revenge soon' : '⚔️ ' + tt.y + '–' + tt.y + ' draw vs ' + on) + ' in isatprep Battle Mode (' + FORMATS[B.fmt].name + '). Can you do better?';
     var tg = 'https://t.me/share/url?url=' + encodeURIComponent(location.origin + location.pathname) + '&text=' + encodeURIComponent(tgText);
-    $app.className = 'app page battle-page';
+    $app.className = 'app page stk battle-page';
     $app.innerHTML = brandbar() +
       '<main class="results battle-res' + (anim ? ' anim' : '') + '">' +
       '<section class="res-top ' + res + '">' +
