@@ -17,6 +17,9 @@ window.SAT_CONFIG = {
   breakMusicYoutube: 'ZZ1FsZt9yUg',
   breakMusicYoutubeLabel: 'Viral phonk mix · YouTube',
 
+  // SHA-256 of the private preview key (?preview=<key> shows every answer). The key itself is in PREVIEW_LINK.txt, outside the site.
+  previewHash: '167cdcbcb6e13b5c4c3735e963ba0bc8451579cf70f6e93a18f2dd94c349894a',
+
   // Time zone used to show opening/closing times (IANA name).
   timeZone: 'Asia/Tashkent',
 

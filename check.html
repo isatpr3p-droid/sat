@@ -7,7 +7,7 @@
   <title>Check a mock · isatprep</title>
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="vendor/katex/katex.min.css?v=3f94e1b737">
-  <link rel="stylesheet" href="css/app.css?v=a2d3a48835">
+  <link rel="stylesheet" href="css/app.css?v=8f5ecfbadb">
   <style>
     body { background: var(--bg); }
     .ck { max-width: 1100px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 60px; }
@@ -42,8 +42,8 @@
   </main>
   <script src="vendor/katex/katex.min.js?v=4881bfc93a"></script>
   <script src="vendor/katex/auto-render.min.js?v=61e52860f7"></script>
-  <script src="js/config.js?v=001ae4e571"></script>
-  <script src="js/core.js?v=7491ec5660"></script>
+  <script src="js/config.js?v=2ad3251f48"></script>
+  <script src="js/core.js?v=1f13da2894"></script>
   <script>
   (function () {
     var C = window.SATCore;
@@ -51,13 +51,27 @@
     var out = document.getElementById('out');
     document.getElementById('tid').value = id;
     document.getElementById('f').addEventListener('submit', function (e) { e.preventDefault(); var v = document.getElementById('tid').value.trim(); if (v) location.search = '?t=' + encodeURIComponent(v); });
+    // Private: this page shows every answer key, so it needs the preview key (?t=<id>&key=<key>, see PREVIEW_LINK.txt).
+    var key = p.get('key') || '', CFG = window.SAT_CONFIG || {};
+    document.getElementById('f').onsubmit = function (e) { e.preventDefault(); var v = document.getElementById('tid').value.trim(); if (v) location.search = '?t=' + encodeURIComponent(v) + '&key=' + encodeURIComponent(key); };
+    document.getElementById('tryLink').style.display = 'none';
     if (!id) return;
-    document.getElementById('tryLink').href = 'index.html?t=' + encodeURIComponent(id) + '&preview=1';
+    if (!key || !CFG.previewHash || !(window.crypto && crypto.subtle)) return denied();
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)).then(function (buf) {
+      var h = Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+      if (h !== CFG.previewHash) return denied();
+      var tl = document.getElementById('tryLink');
+      tl.href = 'index.html?t=' + encodeURIComponent(id) + '&preview=' + encodeURIComponent(key); tl.style.display = '';
+      load();
+    }, denied);
+    function denied() { out.innerHTML = '<div class="ck-status bad"><b>Private page.</b> Open it with the link in PREVIEW_LINK.txt.</div>'; }
+    function load() {
     var s = document.createElement('script');
     s.src = 'tests/' + encodeURIComponent(id) + '.js?v=' + Date.now();
     s.onerror = function () { out.innerHTML = '<div class="ck-status bad"><b>Not found:</b> tests/' + id + '.js</div>'; };
     s.onload = function () { run((window.SAT_TESTS || {})[id]); };
     document.head.appendChild(s);
+    }
 
     function run(T) {
       if (!T) { out.innerHTML = '<div class="ck-status bad">The file loaded but did not define test "' + id + '".</div>'; return; }

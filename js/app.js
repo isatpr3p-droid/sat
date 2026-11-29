@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = 'fec34e637b'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = 'acd0faf688'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -121,7 +121,7 @@
   /* =================================================================== app state */
   var params; try { params = new URLSearchParams(window.location.search); } catch (e) { params = { get: function () { return null; } }; }
   var TEST_ID = (params.get('t') || '').trim();
-  var PREVIEW = params.get('preview') === '1';
+  var PREVIEW = false;   // test-drive mode (shows every answer) — only with the private key: ?preview=<key> (see PREVIEW_LINK.txt, not in the repo)
   var T = null;          // the test (content)
   var S = null;          // the student's state (persisted)
   var busy = false;      // guards stage transitions
@@ -163,12 +163,21 @@
   }
   function answersUnlocked() {
     if (PREVIEW) return true;
+    if (T.revealAt) return now() >= new Date(T.revealAt).getTime();   // answers + explanations unlock for everyone at one time
     if (T.revealAnswers === 'afterSubmit' || !T.closesAt) return true;
     return now() >= new Date(T.closesAt).getTime();
   }
 
   /* =================================================================== boot */
   function boot() {
+    var k = params.get('preview');
+    if (!k || !CFG.previewHash || !(window.crypto && crypto.subtle && window.TextEncoder)) return start();
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)).then(function (b) {
+      PREVIEW = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('') === CFG.previewHash;
+      start();
+    }, start);
+  }
+  function start() {
     applyTheme();
     if (!TEST_ID) return screenMessage('noTest');
     if (!/^[A-Za-z0-9_-]{3,64}$/.test(TEST_ID)) return screenMessage('notFound');
@@ -188,9 +197,9 @@
         if (S.savedAt) toast('Welcome back — your answers were saved.', 'ok', 3500);
       }
       // Preview-only test hook (admins/QA): lets you fast-forward a timer. Never present for students.
-      if (PREVIEW) window.__isatPreview = { expireIn: function (ms) { if (S.stage === 'break') S.breakEndsAt = now() + (ms || 2000); else if (S.stage && S.mods[S.stage]) S.mods[S.stage].endsAt = now() + (ms || 2000); }, state: function () { return S; } };
+      if (PREVIEW) window.__isatPreview = { expireIn: function (ms) { if (S.stage === 'break') S.breakEndsAt = now() + (ms || 2000); else if (S.stage && S.mods[S.stage]) S.mods[S.stage].endsAt = now() + (ms || 2000); }, state: function () { return S; }, payload: function () { return payload(); } };
       setInterval(tick, 250);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+      document.addEventListener('visibilitychange', function () { awayTrack(); if (!document.hidden) tick(); });
       window.addEventListener('online', function () { trySubmit(); });
       if (S.status === 'done') setTimeout(trySubmit, 600);
     });
@@ -368,6 +377,7 @@
     }
     var m = curMod();
     if (!m || m.submittedAt) return;
+    trackTime(m);
     var rem = m.endsAt - now();
     var clock = C.fmtClock(rem);
     if (clock !== lastShownClock) {
@@ -384,6 +394,30 @@
       toast('Time’s up — ' + C.STAGE_INFO[S.stage].short + ' was submitted automatically.', 'warn', 7000);
       submitStage('time');
     }
+  }
+
+  /* =================================================================== integrity signals (recorded only, nothing is blocked) */
+  // Seconds spent on each question (only while the page is visible and the question is on screen).
+  var lastTrack = 0, lastTrackSave = 0, awayAt = 0;
+  function trackTime(m) {
+    var t = now(), d = lastTrack ? t - lastTrack : 0;
+    lastTrack = t;
+    if (document.hidden || m.view !== 'q' || d <= 0 || d > 2000) return;
+    var q = curQs()[m.cur];
+    if (!q) return;
+    if (!m.time) m.time = {};
+    m.time[q.id] = (m.time[q.id] || 0) + d;
+    if (t - lastTrackSave > 5000) { lastTrackSave = t; save(); }
+  }
+  // Leaving the page (another tab or app) during a module: how often and for how long. The break and the
+  // between-module pages don't count.
+  function awayTrack() {
+    if (!S || S.status !== 'testing' || S.stage === 'break' || S.gate) { awayAt = 0; return; }
+    var m = curMod();
+    if (!m || m.submittedAt) { awayAt = 0; return; }
+    var g = S.integrity || (S.integrity = { fsExits: 0, saveExits: 0 });
+    if (document.hidden) { awayAt = now(); g.tabSwitches = (g.tabSwitches || 0) + 1; save(); }
+    else if (awayAt) { g.awayMs = (g.awayMs || 0) + (now() - awayAt); awayAt = 0; lastTrack = 0; save(); }
   }
 
   /* =================================================================== layer: modals, popovers, toasts */
@@ -1095,16 +1129,18 @@
           (unlocked ? '<div class="key-legend"><span class="k ok">' + I.check + ' Correct</span><span class="k bad">' + I.cross + ' Incorrect</span><span class="k om">— Omitted</span></div>' : '') + '</div>' +
           (unlocked
             ? '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" class="tab' + (t[0] === activeTab ? ' on' : '') + '" data-action="res-tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === activeTab) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="resList">' + resultList(activeTab) + '</div>'
-            : '<div class="locked">' + I.lock + '<div><b>Answers and explanations unlock at ' + esc(fmtDateTime(T.closesAt)) + '.</b><p>This keeps the mock fair for everyone still taking it. Come back to this link after it closes.</p></div></div>') +
+            : '<div class="locked">' + I.lock + '<div><b>Answers and explanations unlock on ' + esc(fmtDateTime(T.revealAt || T.closesAt)) + '.</b><p>This keeps the mock fair for everyone still taking it. Come back to this same link then — your answers stay saved on this device.</p></div></div>') +
         '</section>' +
         '<footer class="foot">Unofficial practice test. SAT® is a trademark of College Board, which is not affiliated with this site.</footer>' +
       '</main>';
     paintUpload();
     if (fresh) animateCount();
   }
+  // A test can rename its two Module 2 paths (Day 5: "Hardest" / "Standard" — there is no easier module that day).
+  function routeName(rt) { var L = T.routeLabels || {}; return rt === 'hard' ? (L.hard || 'Harder') : (L.easy || 'Easier'); }
   function firstName() { var n = (S.student && S.student.name) || 'there'; return n.split(' ')[0]; }
   function secCard(title, score, rt, a, b) {
-    return '<div class="sec-card"><div class="sc-top"><span>' + title + '</span><span class="route ' + (rt === 'hard' ? 'hard' : 'easy') + '">' + I.route + ' Module 2: ' + (rt === 'hard' ? 'Harder' : 'Easier') + '</span></div>' +
+    return '<div class="sec-card"><div class="sc-top"><span>' + title + '</span><span class="route ' + (rt === 'hard' ? 'hard' : 'easy') + '">' + I.route + ' Module 2: ' + routeName(rt) + '</span></div>' +
       '<div class="sc-score">' + score + '<small>/ 800</small></div>' +
       '<div class="sc-bar"><i style="width:' + ((score - 200) / 6).toFixed(1) + '%"></i></div>' +
       '<div class="sc-mods"><div><small>Module 1</small><b>' + a.correct + '/' + a.total + '</b></div><div><small>Module 2</small><b>' + b.correct + '/' + b.total + '</b></div></div></div>';
@@ -1172,8 +1208,8 @@
     var r = S.result;
     return (CFG.brand || 'isatprep') + ' · ' + T.title + '\n' +
       'Estimated score: ' + r.total + ' / 1600\n' +
-      'Reading & Writing: ' + r.rw + ' (Module 2: ' + (r.routes.rw === 'hard' ? 'Harder' : 'Easier') + ')\n' +
-      'Math: ' + r.math + ' (Module 2: ' + (r.routes.math === 'hard' ? 'Harder' : 'Easier') + ')\n' +
+      'Reading & Writing: ' + r.rw + ' (Module 2: ' + routeName(r.routes.rw) + ')\n' +
+      'Math: ' + r.math + ' (Module 2: ' + routeName(r.routes.math) + ')\n' +
       'Correct: ' + (r.rwCorrect + r.mathCorrect) + '/' + (r.rwTotal + r.mathTotal);
   }
   function copyText(txt) {
@@ -1191,7 +1227,17 @@
   /* =================================================================== submission (Google Sheet) */
   var submitting = false, retryTimer = null;
   function payload() {
-    var r = S.result, ans = {};
+    var r = S.result, ans = {}, secs = {}, fast = 0, timed = false;
+    ['rw1', 'rw2', 'm1', 'm2'].forEach(function (st) { if (S.mods[st] && S.mods[st].time) timed = true; });
+    ['rw1', 'rw2', 'm1', 'm2'].forEach(function (st) {
+      var m = S.mods[st] || { answers: {} }, tm = m.time || {};
+      secs[st] = questionsFor(st).map(function (q) {
+        var s = Math.round((tm[q.id] || 0) / 1000);
+        if (s < 10 && C.isCorrect(q, m.answers[q.id])) fast++;      // correct after under 10 seconds on the question
+        return s;
+      }).join(',');
+    });
+    var g = S.integrity || {};
     ['rw1', 'rw2', 'm1', 'm2'].forEach(function (st) { var m = S.mods[st] || { answers: {} }; ans[st] = questionsFor(st).map(function (q) { return m.answers[q.id] || ''; }).join(','); });
     return {
       submissionId: S.submission.id, testId: T.id, testTitle: T.title,
@@ -1200,7 +1246,9 @@
       total: r.total, rwScore: r.rw, mathScore: r.math, rwRoute: r.routes.rw, mathRoute: r.routes.math,
       rw1: r.mods.rw1.correct, rw2: r.mods.rw2.correct, m1: r.mods.m1.correct, m2: r.mods.m2.correct,
       minutesUsed: Math.round(r.usedMs / 60000), device: isNarrow() ? 'mobile' : 'desktop', userAgent: navigator.userAgent.slice(0, 180), answers: ans,
-      fsExits: FS_OK ? (S.integrity && S.integrity.fsExits) || 0 : 'n/a (phone)', saveExits: (S.integrity && S.integrity.saveExits) || 0
+      fsExits: FS_OK ? (S.integrity && S.integrity.fsExits) || 0 : 'n/a (phone)', saveExits: (S.integrity && S.integrity.saveExits) || 0,
+      tabSwitches: g.tabSwitches || 0, secondsAway: Math.round((g.awayMs || 0) / 1000),
+      fastCorrect: timed ? fast : '', qSeconds: timed ? [secs.rw1, secs.rw2, secs.m1, secs.m2].join(' | ') : ''
     };
   }
   function trySubmit() {
