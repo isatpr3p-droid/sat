@@ -11,7 +11,9 @@
   if (!window.IsatAccount || !IsatAccount.on()) { $app.innerHTML = shell('<p class="empty">Telegram accounts are switched off in config.js.</p>'); return; }
 
   function load() {
-    IsatAccount.rpc('acct_admin_overview').then(draw, function (e) {
+    IsatAccount.rpc('acct_admin_overview').then(function (d) {
+      return IsatAccount.rpc('cm_admin_reports').then(function (c) { d.cm = c; return d; }, function () { d.cm = null; return d; });
+    }).then(draw, function (e) {
       $app.innerHTML = shell('<p class="empty">' + (/not_admin/.test(String(e && e.message)) ? 'This account isn’t an admin. See ACCOUNTS_SETUP.md to make one.' : 'Couldn’t load. Check your connection and reload.') + '</p>');
     });
   }
@@ -33,9 +35,40 @@
         '<div class="m"><div class="cap">Imported sheet rows</div><div class="val">' + d.sheet_rows + '</div></div>' +
         '<div class="m"><div class="cap">Claims waiting</div><div class="val">' + open.length + '</div></div>' +
       '</section>' +
+      communityHTML(d.cm) +
       '<div class="panel"><h3>Old-results claims</h3>' + (rows ? '<table class="tbl"><thead><tr><th>Student</th><th>Old username and its results</th><th class="act"><span class="sr">Decision</span></th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p class="empty">No claims yet.</p>') + '</div>');
   }
+  // Community board: open reports and current bans (supabase/community.sql).
+  function communityHTML(c) {
+    if (!c) return '<div class="panel"><h3>Community reports</h3><p class="empty">The Community board isn’t set up yet (supabase/community.sql).</p></div>';
+    var who = function (a) { return a ? esc(a.name || '') + (a.username ? ' <small>@' + esc(a.username) + '</small>' : '') : '?'; };
+    var rows = (c.reports || []).map(function (r) {
+      var key = r.kind + ':' + r.target;
+      return '<tr><td><b>' + (r.kind === 'post' ? esc(r.title || 'Post') : 'Comment') + '</b><small>' + esc(r.text || '') + '</small>' +
+        '<small>by ' + who(r.author) + ' · ' + r.count + (r.count === 1 ? ' report' : ' reports') + (r.reasons && r.reasons.length ? ': ' + r.reasons.map(esc).join(' · ') : '') + '</small></td>' +
+        '<td class="act"><a class="mini" href="community.html#p=' + r.post + '">Open</a> ' +
+        (r.status === 'ok' ? '<button class="mini" data-cm="' + key + ':hide">Hide</button> ' : '<span class="pill">' + esc(r.status) + '</span> ') +
+        '<button class="mini" data-cm="' + key + ':delete">Delete</button> <button class="mini" data-cm="' + key + ':dismiss">Keep</button> <button class="mini" data-cmban="' + key + '">Ban 7 days</button></td></tr>';
+    }).join('');
+    var bans = (c.bans || []).map(function (b) {
+      return '<tr><td><b>' + who(b.author) + '</b><small>' + (b.until ? 'until ' + day(b.until) : 'until lifted') + (b.reason ? ' · ' + esc(b.reason) : '') + '</small></td>' +
+        '<td class="act"><button class="mini" data-cmlift="' + (b.author && b.author.id) + '">Lift ban</button></td></tr>';
+    }).join('');
+    return '<div class="panel"><h3>Community reports <a class="tl" href="community.html">Open the board</a></h3>' +
+      (rows ? '<table class="tbl"><tbody>' + rows + '</tbody></table>' : '<p class="empty">No open reports.</p>') + '</div>' +
+      (bans ? '<div class="panel"><h3>Banned from posting</h3><table class="tbl"><tbody>' + bans + '</tbody></table></div>' : '');
+  }
   document.addEventListener('click', function (ev) {
+    var c = ev.target.closest && ev.target.closest('[data-cm],[data-cmban],[data-cmlift]');
+    if (c) {
+      var call;
+      if (c.hasAttribute('data-cm')) { var p = c.getAttribute('data-cm').split(':'); call = IsatAccount.rpc('cm_admin_act', { p_kind: p[0], p_id: +p[1], p_action: p[2] }); }
+      else if (c.hasAttribute('data-cmban')) { var q = c.getAttribute('data-cmban').split(':'); call = IsatAccount.rpc('cm_admin_ban', { p_kind: q[0], p_id: +q[1], p_days: 7, p_reason: 'reported' }); }
+      else call = IsatAccount.rpc('cm_admin_ban', { p_kind: 'user', p_id: +c.getAttribute('data-cmlift'), p_days: 0, p_reason: '' });
+      c.disabled = true;
+      call.then(load, function () { c.disabled = false; alert('Couldn’t save that. Try again.'); });
+      return;
+    }
     var b = ev.target.closest && ev.target.closest('[data-ok],[data-no]'); if (!b) return;
     var ok = b.hasAttribute('data-ok'), id = +(b.getAttribute('data-ok') || b.getAttribute('data-no'));
     b.disabled = true;
