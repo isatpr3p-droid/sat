@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = '7cddfc724e'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = '312b2a7e63'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -178,11 +178,13 @@
       Store.set(key, fromUrl);
       try { var u = new URL(location.href); u.searchParams.delete('unlock'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { }
     }
-    var code = Store.get(key), tg = S && S.student && S.student.telegram;
-    if (UNLOCKED || !code || !tg || !list || !list.length || !(window.crypto && crypto.subtle && window.TextEncoder)) return cb();
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(T.id + ':' + String(tg).toLowerCase() + ':' + code)).then(function (b) {
-      var h = Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
-      if (list.indexOf(h) >= 0) UNLOCKED = true;
+    // A shared code (sha256("<test id>:*:<code>") in the same list) opens the review for anyone who has the link.
+    var code = Store.get(key), tg = (S && S.student && S.student.telegram) || '';
+    if (UNLOCKED || !code || !list || !list.length || !(window.crypto && crypto.subtle && window.TextEncoder)) return cb();
+    var hex = function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
+    var sha = function (t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(hex); };
+    Promise.all([sha(T.id + ':*:' + code), tg ? sha(T.id + ':' + String(tg).toLowerCase() + ':' + code) : '']).then(function (h) {
+      if (list.indexOf(h[0]) >= 0 || (h[1] && list.indexOf(h[1]) >= 0)) UNLOCKED = true;
       cb();
     }, function () { cb(); });
   }
