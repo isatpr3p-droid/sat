@@ -188,22 +188,33 @@
       paintCompose();
     }, function (e) { $app.innerHTML = '<div class="wrap">' + header() + '<p class="empty">' + esc(errText(e)) + '</p></div>'; });
   }
-  // Shrink a photo to at most 1600 px on the long side, as WebP (JPEG where WebP can't be made).
+  // Shrink a photo to at most 1600 px on the long side, as WebP (JPEG where WebP can't be made), and keep it under
+  // ~950 KB (the storage limit is 1 MB) by lowering the quality, then the size, if needed.
+  function encode(c, type, q) { return new Promise(function (res) { c.toBlob(function (b) { res(b); }, type, q); }); }
   function shrink(file) {
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), img = new Image();
-      img.onload = function () {
-        var s = Math.min(1, IMG_SIDE / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      img.onload = function () { URL.revokeObjectURL(url); res(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('not_an_image')); };
+      img.src = url;
+    }).then(function (img) {
+      var side = IMG_SIDE, tries = [0.82, 0.7, 0.58];
+      var attempt = function () {
+        var s = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
         var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        c.toBlob(function (b) {
-          if (b && b.type === 'image/webp' && b.size < 1000000) return res(b);
-          c.toBlob(function (j) { j ? res(j) : rej(new Error('image')); }, 'image/jpeg', 0.82);
-        }, 'image/webp', 0.82);
+        return encode(c, 'image/webp', 0.82).then(function (w) {
+          var type = w && w.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+          return tries.reduce(function (p, q) {
+            return p.then(function (best) { return best && best.size <= 950000 ? best : encode(c, type, q); });
+          }, Promise.resolve(type === 'image/webp' ? w : null));
+        }).then(function (blob) {
+          if (blob && blob.size <= 950000) return blob;
+          if (side <= 700) throw new Error('too_big');
+          side = Math.round(side * 0.75); return attempt();
+        });
       };
-      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('image')); };
-      img.src = url;
+      return attempt();
     });
   }
   function rid() { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -225,7 +236,14 @@
           });
         });
       }, Promise.resolve());
-    }).then(function () { draft.busy = null; paintCompose(); }, function () { draft.busy = null; paintCompose(); var e = $('#cmErr'); if (e) e.textContent = 'An image didn’t upload. Try a smaller photo or check your connection.'; });
+    }).then(function () { draft.busy = null; paintCompose(); }, function (err) {
+      console.warn('isatprep: image upload failed', err);
+      var m = String((err && (err.message || err.error)) || ''), txt = /not_an_image/.test(m) ? 'That file isn’t an image the browser can open. Try a JPG or PNG.'
+        : /too_big/.test(m) ? 'That image is too large even after shrinking. Try a screenshot or a smaller photo.'
+        : /row-level|security|policy|unauthor|403/i.test(m) ? 'Uploads aren’t allowed for your account right now. Log out and in again, or tell a moderator.'
+        : 'An image didn’t upload (' + (m || 'network error').slice(0, 80) + '). Check your connection and try again.';
+      draft.busy = null; paintCompose(); var e = $('#cmErr'); if (e) e.textContent = txt;
+    });
   }
   function submitPost() {
     keepDraft();
