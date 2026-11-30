@@ -42,7 +42,10 @@ window.SAT_CONFIG = {
       'e86fa92766053b0d9e1ed83921c291876dcf4777deb763d07755e5d44c93937e',
       'c90fb1dc4c94e50e1b4cb709fb6bc66e7a04dd7173c77ca572857d581328fbd3',
       'a89c5759b0a2d79fd7b5d69d790de69798c55e948204443b1c111806e479739b',
-    ]
+    ],
+    'mock6-m3dx': [
+      'bec60ac2a9c423ddb143cba964bf75a8e60727bcd0eacfe1bab061f4c64effea',
+    ],
   },
 
   // Time zone used to show opening/closing times (IANA name).
