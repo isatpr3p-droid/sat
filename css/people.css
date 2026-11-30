@@ -1,0 +1,28 @@
+/* isatprep · People: profiles and search (user.html). Ledger look; tokens from hub.css. */
+.pp-search { width: 100%; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 8px; padding: 12px 14px; background: var(--paper); color: var(--ink); font: 16px var(--font); margin: 4px 0 16px; }
+.pp-search:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--accbg); }
+.pp-list { background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; overflow: hidden; }
+.pp-list .empty { border: 0; }
+.pp-note { padding: 12px 16px 0; margin: 0; }
+.pp-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--hair); color: inherit; }
+.pp-row:first-child, .pp-note + .pp-row { border-top: 0; }
+.pp-row:hover { background: var(--fog); }
+.pp-av { width: 38px; height: 38px; border-radius: 50%; background: var(--fog); border: 1px solid var(--hair); display: grid; place-items: center; font-weight: 600; flex: none; }
+.pp-who { flex: 1; min-width: 0; }
+.pp-who b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-who small { color: var(--soft); }
+.pp-rank { text-align: right; }
+.pp-rank b { display: block; font: 500 15px var(--mono); }
+.pp-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.pp-head .idrow { margin: 0; }
+.pp-handle { margin: 4px 0 0 !important; }
+.pp-act .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.pp-off { color: var(--soft); font-size: 14px; }
+.pp-tip { background: var(--accbg); color: var(--ink); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin: 12px 0 0; }
+.pp-post { display: block; padding: 12px 0; border-bottom: 1px solid var(--hair); color: inherit; }
+.pp-post:hover b { color: var(--acc); }
+.pp-post b { display: block; font-weight: 600; margin: 6px 0 2px; overflow-wrap: anywhere; }
+.pp-post small { color: var(--soft); font-size: 12.5px; }
+/* clickable member names elsewhere (Community, Battle) */
+a.cm-who, a.who-link { color: var(--ink, inherit) !important; text-decoration: none; }
+a.cm-who:hover, a.who-link:hover { text-decoration: underline; text-underline-offset: 2px; }

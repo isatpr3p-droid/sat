@@ -12,7 +12,7 @@
     { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
   ];
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'community.html': 'community', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
+  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'community.html': 'community', 'user.html': 'community', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
 
   function el() {

@@ -29,9 +29,11 @@
     return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   }
   function imgUrl(path) { return CFG.supabaseUrl + '/storage/v1/object/public/community/' + path.split('/').map(encodeURIComponent).join('/'); }
+  // Author name, linking to their profile (user.html).
   function who(a) {
     if (!a) return '<span class="cm-who">[deleted]</span>';
-    return '<span class="cm-who">' + esc(a.name || ('@' + a.username) || 'Member') + (a.username && a.name ? ' <small>@' + esc(a.username) + '</small>' : '') + (a.admin ? ' <span class="pill o">admin</span>' : '') + '</span>';
+    var href = 'user.html?' + (a.username ? 'u=' + encodeURIComponent(a.username) : 'id=' + a.id);
+    return '<a class="cm-who" href="' + href + '">' + esc(a.name || ('@' + a.username) || 'Member') + (a.username && a.name ? ' <small>@' + esc(a.username) + '</small>' : '') + '</a>' + (a.admin ? ' <span class="pill o">admin</span>' : '');
   }
   // Text → safe HTML: escaped, links clickable, line breaks kept. Math ($…$) is drawn afterwards by KaTeX.
   function rich(s) {
@@ -80,7 +82,7 @@
     var chip = function (id, label) { return '<button class="cm-chip' + (state.flair === id ? ' on' : '') + '" data-flair="' + (id || '') + '" aria-pressed="' + (state.flair === id) + '">' + label + '</button>'; };
     return '<div class="wrap">' + header() +
       '<div class="cm-head"><div><div class="cap">Members only</div><h1 class="hello">Community</h1><p class="sub">Ask about a question, share a score, swap study tips.</p></div>' +
-      '<a class="btn" href="#new">New post</a></div>' +
+      '<div class="cm-head-acts"><a class="mini" href="user.html">Find people</a><a class="btn" href="#new">New post</a></div></div>' +
       '<div class="filters" role="group" aria-label="Sort">' + tab('hot', 'Hot') + tab('new', 'New') + tab('top', 'Top') + '</div>' +
       '<div class="cm-chips" role="group" aria-label="Topic">' + chip(null, 'All') + FLAIRS.map(function (f) { return chip(f[0], f[1]); }).join('') + '</div>' +
       '<div id="cmList" class="cm-list" aria-live="polite"><p class="empty">Loading posts…</p></div>' +
@@ -90,11 +92,11 @@
     var img = p.images && p.images[0] ? '<img class="cm-thumb" src="' + esc(imgUrl(p.images[0])) + '" alt="" loading="lazy">' : '';
     var text = (p.body || '').replace(/\s+/g, ' ').slice(0, 220);
     return '<article class="cm-card' + (p.pinned ? ' pinned' : '') + '">' + voteHTML('post', p) +
-      '<a class="cm-main" href="#p=' + p.id + '">' +
+      '<div class="cm-main">' +
         '<div class="cm-meta"><span class="pill' + (p.flair === 'help' ? ' o' : '') + '">' + esc(FLAIR[p.flair] || p.flair) + '</span>' + (p.pinned ? '<span class="pill w">Pinned</span>' : '') + who(p.author) + '<span class="cm-ago">' + ago(p.at) + '</span></div>' +
-        '<h2 class="cm-title">' + esc(p.title) + '</h2>' + (text ? '<p class="cm-snip">' + esc(text) + (p.body.length > 220 ? '…' : '') + '</p>' : '') +
-        '<div class="cm-foot"><span>' + p.comments + (p.comments === 1 ? ' comment' : ' comments') + '</span>' + (p.images && p.images.length > 1 ? '<span>' + p.images.length + ' images</span>' : '') + '</div>' +
-      '</a>' + img + '</article>';
+        '<a class="cm-open" href="#p=' + p.id + '"><h2 class="cm-title">' + esc(p.title) + '</h2>' + (text ? '<p class="cm-snip">' + esc(text) + (p.body.length > 220 ? '…' : '') + '</p>' : '') +
+        '<div class="cm-foot"><span>' + p.comments + (p.comments === 1 ? ' comment' : ' comments') + '</span>' + (p.images && p.images.length > 1 ? '<span>' + p.images.length + ' images</span>' : '') + '</div></a>' +
+      '</div>' + (img ? '<a class="cm-open" href="#p=' + p.id + '" tabindex="-1" aria-hidden="true">' + img + '</a>' : '') + '</article>';
   }
   function voteHTML(kind, x) {
     return '<button class="cm-vote' + (x.voted ? ' on' : '') + '" data-vote="' + kind + ':' + x.id + '" aria-pressed="' + !!x.voted + '" aria-label="Upvote, ' + x.score + ' so far">' +

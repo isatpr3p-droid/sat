@@ -320,6 +320,16 @@
         (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
         (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
       '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
+    var sw = $('#scoresSw');
+    if (sw) {
+      IsatAccount.rpc('pf_my_settings').then(function (st) { sw.setAttribute('aria-checked', String(!!(st && st.show_scores))); sw.disabled = false; }, function () { });
+      sw.addEventListener('click', function () {
+        var on = sw.getAttribute('aria-checked') !== 'true';
+        sw.setAttribute('aria-checked', String(on)); sw.disabled = true;
+        IsatAccount.rpc('pf_save_settings', { p_show_scores: on, p_dm_off: null, p_dm_alerts: null }).then(function () { sw.disabled = false; },
+          function () { sw.setAttribute('aria-checked', String(!on)); sw.disabled = false; });
+      });
+    }
     var cf = $('#claimFm');
     if (cf) cf.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -347,6 +357,8 @@
     return '<div class="panel"><h3>Your account' + (me.is_admin ? ' <a class="tl" href="admin.html">Admin</a>' : '') + '</h3><div class="setbox">' +
       '<div class="setrow"><span><b>Telegram</b><small>Logged in as ' + (me.username ? '@' + esc(me.username) : esc(IsatAccount.displayName() || 'you')) +
         '. Your progress is saved to this account and opens on any device you log in on.</small></span><button class="mini" type="button" data-acct="logout">Log out</button></div>' +
+      '<div class="setrow"><span><b>Public profile</b><small>What other members see when they tap your name in Community or Battle.</small></span><a class="mini" href="user.html?' + (me.username ? 'u=' + encodeURIComponent(me.username) : 'id=' + me.tg_id) + '">View</a></div>' +
+      '<div class="setrow"><span><b>Show my scores</b><small>Let other members see your mock scores on your profile. Off = only you see them.</small></span><button class="switch" role="switch" id="scoresSw" aria-checked="false" aria-label="Show my scores" disabled></button></div>' +
       '<div class="setrow"><span><b>Old results</b><small>' + (fromSheet ? fromSheet + (fromSheet === 1 ? ' mock' : ' mocks') + ' came from the marathon results list. ' : '') +
         'Took a mock under a different Telegram username? Send the old username and we’ll move those results here.</small>' +
         (claims.length ? '<small>' + claims.map(function (c) { return '@' + esc(c.old) + ': ' + (st[c.status] || c.status); }).join(' · ') + '</small>' : '') +

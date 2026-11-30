@@ -562,6 +562,11 @@
       if (NET.scope === scope && $('#lb') && !NET.board[scope]) $('#lb').innerHTML = '<p class="hp-empty">Couldn’t load the league right now.</p>';
     });
   }
+  // A player's nickname linking to their profile (user.html), when Telegram accounts are on.
+  function whoLink(nick) {
+    if (!nick || !(window.IsatAccount && IsatAccount.on())) return esc(nick);
+    return '<a class="who-link" href="user.html?nick=' + encodeURIComponent(nick) + '">' + esc(nick) + '</a>';
+  }
   function boardHTML() {
     var sc = NET.scope, b = NET.board[sc];
     if (!b) return '<p class="hp-empty">Loading the league…</p>';
@@ -569,7 +574,7 @@
     var mine = P.nick, inTop = false;
     var rows = b.top.slice(0, 10).map(function (x) {
       var me = mine && x.nick === mine; if (me) inTop = true;
-      return '<div class="lb-row' + (me ? ' me' : '') + '"><span class="lb-pos p' + x.pos + '">' + x.pos + '</span>' + avatar(x.av, 28) + '<b>' + esc(x.nick) + '</b>' +
+      return '<div class="lb-row' + (me ? ' me' : '') + '"><span class="lb-pos p' + x.pos + '">' + x.pos + '</span>' + avatar(x.av, 28) + '<b>' + whoLink(x.nick) + '</b>' +
         (x.ranked ? rankBadge(rankOf(x.rating), 18) : '') + '<span class="lb-pts">' + (sc === 'week' ? x.pts + ' pts' : x.rating) + '</span></div>';
     }).join('');
     if (!inTop && b.me && b.me.pos) rows += '<div class="lb-row me sep"><span class="lb-pos">' + b.me.pos + '</span>' + meFace(28) + '<b>' + esc(nickOr()) + '</b><span class="lb-pts">' + (sc === 'week' ? b.me.pts + ' pts' : b.me.pts) + '</span></div>';
@@ -1261,7 +1266,7 @@
         '<div class="res-banner" aria-label="' + word + '">' + word.split('').map(function (ch, i) { return '<span style="--i:' + i + '">' + ch + '</span>'; }).join('') + '</div>' +
         '<p class="res-sub">' + sub + '</p>' +
         '<div class="final-board"><div class="fb-side' + (res === 'w' ? ' win' : '') + '">' + (res === 'w' ? '<span class="crown">👑</span>' : '') + meFace(64) + '<b id="fbY">' + (anim ? 0 : tt.y) + '</b><small>' + esc(nickOr()) + '</small></div><span class="fb-vs">VS</span>' +
-          '<div class="fb-side' + (res === 'l' ? ' win' : '') + '">' + (res === 'l' ? '<span class="crown">👑</span>' : '') + oppFace(64) + '<b id="fbB">' + (anim ? 0 : tt.b) + '</b><small>' + esc(on) + '</small></div></div>' +
+          '<div class="fb-side' + (res === 'l' ? ' win' : '') + '">' + (res === 'l' ? '<span class="crown">👑</span>' : '') + oppFace(64) + '<b id="fbB">' + (anim ? 0 : tt.b) + '</b><small>' + (B.opp.kind === 'bot' ? esc(on) : whoLink(on)) + '</small></div></div>' +
         '<div class="res-acts"><button class="gbtn white" data-action="rematch">' + I.redo + ' Rematch</button><button class="gbtn glass3" data-action="hub">' + I.home + ' Battle Mode</button><a class="gbtn tg" href="' + tg + '" target="_blank" rel="noopener">' + I.tg + ' Share</a></div>' +
       '</section>' +
       '<div class="res-grid">' +
