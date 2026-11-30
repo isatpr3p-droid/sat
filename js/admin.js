@@ -13,6 +13,8 @@
   function load() {
     IsatAccount.rpc('acct_admin_overview').then(function (d) {
       return IsatAccount.rpc('cm_admin_reports').then(function (c) { d.cm = c; return d; }, function () { d.cm = null; return d; });
+    }).then(function (d) {
+      return IsatAccount.rpc('dm_admin_reports').then(function (m) { d.dm = m; return d; }, function () { d.dm = null; return d; });
     }).then(draw, function (e) {
       $app.innerHTML = shell('<p class="empty">' + (/not_admin/.test(String(e && e.message)) ? 'This account isn’t an admin. See ACCOUNTS_SETUP.md to make one.' : 'Couldn’t load. Check your connection and reload.') + '</p>');
     });
@@ -35,7 +37,7 @@
         '<div class="m"><div class="cap">Imported sheet rows</div><div class="val">' + d.sheet_rows + '</div></div>' +
         '<div class="m"><div class="cap">Claims waiting</div><div class="val">' + open.length + '</div></div>' +
       '</section>' +
-      communityHTML(d.cm) +
+      communityHTML(d.cm) + dmHTML(d.dm) +
       '<div class="panel"><h3>Old-results claims</h3>' + (rows ? '<table class="tbl"><thead><tr><th>Student</th><th>Old username and its results</th><th class="act"><span class="sr">Decision</span></th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p class="empty">No claims yet.</p>') + '</div>');
   }
   // Community board: open reports and current bans (supabase/community.sql).
@@ -58,7 +60,28 @@
       (rows ? '<table class="tbl"><tbody>' + rows + '</tbody></table>' : '<p class="empty">No open reports.</p>') + '</div>' +
       (bans ? '<div class="panel"><h3>Banned from posting</h3><table class="tbl"><tbody>' + bans + '</tbody></table></div>' : '');
   }
+  // Reported private chats: the only chats an admin can read (supabase/messages.sql).
+  function dmHTML(list) {
+    if (list == null) return '';
+    var who = function (a) { return a ? esc(a.name || '') + (a.username ? ' <small>@' + esc(a.username) + '</small>' : '') : '?'; };
+    var items = list.map(function (r) {
+      var names = {}; names[r.a.id] = r.a; names[r.b.id] = r.b;
+      var msgs = (r.messages || []).map(function (m) { var a = names[m.from] || {}; return '<div class="ad-msg"><b>' + esc(a.name || a.username || '?') + '</b> <small>' + day(m.at) + '</small><div>' + esc(m.body) + '</div></div>'; }).join('');
+      var reps = (r.reports || []).map(function (x) { return who(x.by) + (x.reason ? ': “' + esc(x.reason) + '”' : ''); }).join('<br>');
+      return '<details class="ad-dm"><summary><b>' + who(r.a) + '</b> ↔ <b>' + who(r.b) + '</b><small>Reported by ' + reps + '</small></summary><div class="ad-msgs">' + (msgs || '<p class="empty">No messages.</p>') + '</div>' +
+        '<div class="cm-row"><button class="mini" data-dmclose="' + r.thread + '">Close report</button><button class="mini" data-cmlift-ban="' + r.a.id + '">Ban ' + esc((r.a.name || '').split(' ')[0] || 'A') + ' 7 days</button><button class="mini" data-cmlift-ban="' + r.b.id + '">Ban ' + esc((r.b.name || '').split(' ')[0] || 'B') + ' 7 days</button></div></details>';
+    }).join('');
+    return '<div class="panel"><h3>Reported chats</h3>' + (items || '<p class="empty">No reported chats. Private chats stay private unless someone reports them.</p>') + '</div>';
+  }
   document.addEventListener('click', function (ev) {
+    var dmb = ev.target.closest && ev.target.closest('[data-dmclose],[data-cmlift-ban]');
+    if (dmb) {
+      dmb.disabled = true;
+      var call = dmb.hasAttribute('data-dmclose') ? IsatAccount.rpc('dm_admin_close', { p_thread: +dmb.getAttribute('data-dmclose') })
+        : IsatAccount.rpc('cm_admin_ban', { p_kind: 'user', p_id: +dmb.getAttribute('data-cmlift-ban'), p_days: 7, p_reason: 'reported chat' });
+      call.then(load, function () { dmb.disabled = false; alert('Couldn’t save that. Try again.'); });
+      return;
+    }
     var c = ev.target.closest && ev.target.closest('[data-cm],[data-cmban],[data-cmlift]');
     if (c) {
       var call;

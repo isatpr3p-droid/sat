@@ -2,7 +2,7 @@
      user.html               search members by name or @handle
      user.html?u=<handle>    a member's profile        (also ?id=<telegram id>, or ?nick=<Battle nickname> from Battle)
    Data comes from pf_* functions in supabase/profiles.sql (members only). Mock scores show only if that member switched
-   "Show my scores" on (Me page). Messages (the Message button) arrive in step B. */
+   "Show my scores" on (Me page). The Message button opens a chat on messages.html. */
 (function () {
   'use strict';
   var CFG = window.SAT_CONFIG || {}, $app = document.getElementById('app');
@@ -79,7 +79,7 @@
     var nm = p.name || ('@' + p.username), st = streak(p.days);
     var msg = p.self ? '<a class="mini" href="profile.html">Edit privacy on Me</a>'
       : p.dm_off ? '<span class="pp-off">Not taking messages</span>'
-      : '<button class="btn" type="button" data-msg disabled title="Messages arrive soon">Message</button>';
+      : '<a class="btn" href="messages.html?to=' + p.id + '">Message</a>';
     var scores = !p.scores_shown ? '<p class="empty">' + esc(nm.split(' ')[0]) + ' keeps mock scores private.</p>'
       : (p.scores || []).length ? '<table class="tbl"><thead><tr><th>Mock</th><th class="num hm">R&amp;W</th><th class="num hm">Math</th><th class="num">Total</th><th class="hm">Date</th></tr></thead><tbody>' +
           p.scores.slice().reverse().map(function (s) { return '<tr><td class="mono">' + esc(s.test.replace(/^mock(\d+).*$/, 'Mock $1')) + '</td><td class="num mono hm">' + (s.rw == null ? '—' : s.rw) + '</td><td class="num mono hm">' + (s.math == null ? '—' : s.math) + '</td><td class="num mono">' + s.total + '</td><td class="hm">' + (s.at ? day(s.at) : '') + '</td></tr>'; }).join('') + '</tbody></table>'

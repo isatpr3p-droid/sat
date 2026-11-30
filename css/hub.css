@@ -144,3 +144,10 @@ h1.hello { font-size: clamp(32px, 5.4vw, 48px); font-weight: 500; letter-spacing
 .switch[aria-checked="true"] { background: var(--ink); }
 .switch[aria-checked="true"]::after { left: 23px; background: var(--paper); }
 .foot { text-align: center; color: var(--soft); font-size: 13px; padding: 30px 0 10px; }
+/* admin: reported chats */
+.ad-dm { background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+.ad-dm summary { cursor: pointer; }
+.ad-dm summary small { display: block; color: var(--soft); margin-top: 4px; }
+.ad-msgs { max-height: 360px; overflow-y: auto; border-top: 1px solid var(--hair); margin-top: 10px; padding-top: 6px; }
+.ad-msg { padding: 6px 0; border-bottom: 1px solid var(--hair); overflow-wrap: anywhere; }
+.ad-msg small { color: var(--soft); }

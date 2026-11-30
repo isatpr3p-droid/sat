@@ -21,4 +21,12 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   body.hub .isat-tabbar { display: none; }
   body.hub.has-tabbar { padding-bottom: 40px; }
 }
+/* the Messages link + unread badge in the header (added by js/nav.js) */
+.isat-dm { position: relative; margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--ink, #141414) !important; border: 1px solid var(--hair, #dcdcd6); background: var(--paper, #fff); flex: none; }
+.isat-dm svg { width: 18px; height: 18px; }
+.isat-dm:hover { border-color: var(--ink, #141414); }
+.isat-dm + .me { margin-left: 8px; }
+.isat-badge { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red, #a3321f); color: #fff; font: 600 11px/18px var(--font, system-ui); text-align: center; box-sizing: border-box; }
+.isat-tabbar a { position: relative; }
+.isat-tabbar a .isat-dot { position: absolute; top: 7px; left: calc(50% + 7px); width: 8px; height: 8px; border-radius: 50%; background: #a3321f; }
 @media print { .isat-tabbar { display: none; } }

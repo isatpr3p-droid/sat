@@ -12,7 +12,7 @@
     { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
   ];
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'community.html': 'community', 'user.html': 'community', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
+  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'community.html': 'community', 'user.html': 'community', 'messages.html': 'me', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
 
   function el() {
@@ -51,5 +51,43 @@
     document.head.appendChild(f);
   }
 
-  window.IsatNav = { show: show, tabs: TABS };
+  // Messages: a chat icon with the unread count in the page header (.top), and a dot on the Me tab.
+  // Only with Telegram accounts on (js/account.js); the count comes from dm_unread() in supabase/messages.sql.
+  var unread = 0;
+  var DM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>';
+  function accountsOn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
+  function paintDm() {
+    if (!accountsOn()) return;
+    var top = document.querySelector('#app .top');
+    if (top && !top.querySelector('.isat-dm')) {
+      var a = document.createElement('a'); a.className = 'isat-dm'; a.href = 'messages.html';
+      top.insertBefore(a, top.querySelector('.me'));
+    }
+    var link = top && top.querySelector('.isat-dm');
+    if (link) {
+      link.setAttribute('aria-label', unread ? 'Messages, ' + unread + ' unread' : 'Messages');
+      link.innerHTML = DM_ICON + (unread ? '<span class="isat-badge">' + (unread > 9 ? '9+' : unread) + '</span>' : '');
+    }
+    var meTab = bar.querySelector('a[href="profile.html"]');
+    if (meTab) {
+      var dot = meTab.querySelector('.isat-dot');
+      if (unread && !dot) { dot = document.createElement('i'); dot.className = 'isat-dot'; dot.setAttribute('aria-hidden', 'true'); meTab.appendChild(dot); }
+      if (!unread && dot) dot.remove();
+    }
+  }
+  function refreshBadge() {
+    if (!accountsOn()) return;
+    IsatAccount.rpc('dm_unread').then(function (n) { unread = +n || 0; paintDm(); }, function () { });
+  }
+  if (window.IsatGate && window.IsatAccount && IsatAccount.on()) {
+    IsatGate(function () {
+      refreshBadge();
+      setInterval(function () { if (!document.hidden) refreshBadge(); }, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshBadge(); });
+      var appEl = document.getElementById('app');
+      if (appEl && window.MutationObserver) new MutationObserver(function () { if (!appEl.querySelector('.top .isat-dm')) paintDm(); }).observe(appEl, { childList: true, subtree: true });
+    });
+  }
+
+  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge };
 })();
