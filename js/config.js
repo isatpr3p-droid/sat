@@ -41,7 +41,7 @@ window.SAT_CONFIG = {
   // Telegram accounts (see ACCOUNTS_SETUP.md in the project folder). false = the site works without logging in, as before.
   // true = only members of the Telegram marathon group can use it (they log in through the isatprep bot), progress
   // follows their account, and the question files are locked. After changing it, run  python3 build/catalog.py .
-  accounts: false,
+  accounts: true,
   telegramGroup: 'https://t.me/+UkhwPAN_HRA0MDIy',          // the group's public invite link, shown on the login screen (e.g. 'https://t.me/+AbCd…')
 
   // Score estimate (the real SAT uses an unpublished scoring model).
