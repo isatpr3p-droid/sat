@@ -382,6 +382,7 @@
     var tags = '<span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="sktag">' + esc(q.sk) + '</span>';
     var qhead = '<div class="qhead"><div class="qnum">' + q.n + '</div>' +
       '<button class="mark-btn' + (r.mk ? ' on' : '') + '" data-action="mark" aria-pressed="' + !!r.mk + '">' + (r.mk ? I.bookmarkOn : I.bookmark) + '<span>Mark for Review</span></button>' +
+      (dmOn() ? '<button class="mark-btn send-q" data-action="dm-share" title="Send this question to a friend">' + I.send + '<span>Send</span></button>' : '') +
       (q.t === 'mcq' ? '<button class="abc-btn' + (P.ui.abc ? ' on' : '') + '" data-action="abc" aria-pressed="' + !!P.ui.abc + '" title="Cross out choices">' + abcIcon(P.ui.abc) + '</button>' : '') + '</div>' +
       '<div class="qtags">' + tags + '</div>';
     var body = qhead + '<div class="prompt">' + q.q + '</div><div id="answerArea"></div><div id="feedback"></div>';
@@ -1056,6 +1057,10 @@
       case 'drill': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: t.getAttribute('data-sk') }; firstInList(); save(); startPractice(); break;
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
+      case 'dm-share': openSend(); break;
+      case 'dm-pick': pickSend(+t.getAttribute('data-id'), t.getAttribute('data-name')); break;
+      case 'dm-back': openSend(); break;
+      case 'dm-send': doSend(t); break;
       case 'copy-share': copyText(shareText); break;
       case 'sec': switchSec(t.getAttribute('data-sec')); break;
       case 'mode': switchMode(); break;
@@ -1111,6 +1116,70 @@
   }
 
 
+  /* =================================================================== send a question to a friend (Messages) */
+  // A card with this question goes into a private chat (dm_post in supabase/messages_v2.sql); the card opens
+  // practice.html?sec=<rw|math>&q=<question id> on the other side.
+  function dmOn() { return !!(window.IsatAccount && IsatAccount.on && IsatAccount.on() && IsatAccount.rpc); }
+  var sendTo = null, sendList = [], sendSeq = 0, sendT = null;
+  var DM_ERR = { wait_accept: 'They haven’t accepted your earlier message request yet.', dm_off: 'This member isn’t taking new messages.',
+    blocked: 'You can’t message this member.', declined: 'They didn’t accept your request.', slow_down: 'You’re sending very fast. Wait a moment.',
+    banned: 'A moderator paused your account.' };
+  function dmErr(e) { var m = String((e && e.message) || ''); for (var k in DM_ERR) if (m.indexOf(k) !== -1) return DM_ERR[k]; return 'Couldn’t send. Check your connection and try again.'; }
+  function cardOf() {
+    var q = curQ(), d = document.createElement('div'); d.innerHTML = q.q || '';
+    var txt = (d.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!txt && q.p) { d.innerHTML = q.p; txt = (d.textContent || '').replace(/\s+/g, ' ').trim(); }
+    return { sec: P.sec, id: q.id, n: q.n, d: q.d, sk: q.sk, text: txt.length > 280 ? txt.slice(0, 279) + '…' : txt };
+  }
+  function personRow(p) {
+    var nm = p.name || (p.username ? '@' + p.username : 'Member');
+    return '<button class="send-row" data-action="dm-pick" data-id="' + p.id + '" data-name="' + esc(nm) + '"><span class="send-av">' + esc(nm.charAt(0).toUpperCase()) + '</span>' +
+      '<span><b>' + esc(nm) + '</b><small>' + (p.username ? '@' + esc(p.username) : '') + '</small></span></button>';
+  }
+  function paintSendList() {
+    var box = $('#sendList'); if (!box) return;
+    box.innerHTML = sendList.length ? sendList.map(personRow).join('') : '<p class="send-empty">No member found.</p>';
+  }
+  function findPeople(q) {
+    var my = ++sendSeq, mine = (IsatAccount.me() || {}).tg_id;
+    var chats = q ? Promise.resolve([]) : IsatAccount.rpc('dm_inbox').then(function (l) { return (l || []).filter(function (t) { return !t.blocked_by_me && t.status !== 'declined'; }).map(function (t) { return t.other; }); }, function () { return []; });
+    Promise.all([chats, IsatAccount.rpc('pf_search', { p_q: q || '' }).then(null, function () { return []; })]).then(function (r) {
+      if (my !== sendSeq) return;
+      var seen = {}; sendList = r[0].concat(r[1] || []).filter(function (p) { if (!p || p.id === mine || seen[p.id]) return false; seen[p.id] = 1; return true; }).slice(0, 12);
+      paintSendList();
+    });
+  }
+  function openSend() {
+    if (!dmOn()) return;
+    sendTo = null;
+    modal({ title: 'Send this question', cls: 'narrow send-q-modal', body: '<p class="send-sub">It arrives as a card in Messages. Tapping it opens this question.</p>' +
+      '<input id="sendFind" class="send-find" type="search" autocomplete="off" placeholder="Search a name or @username" aria-label="Search members">' +
+      '<div id="sendList" class="send-list"><p class="send-empty">Loading…</p></div>' });
+    var inp = $('#sendFind');
+    if (inp) { inp.addEventListener('input', function () { clearTimeout(sendT); sendT = setTimeout(function () { findPeople(inp.value.trim()); }, 250); }); setTimeout(function () { inp.focus(); }, 50); }
+    findPeople('');
+  }
+  function pickSend(id, name) {
+    sendTo = { id: id, name: name };
+    var body = $('.modal-body'); if (!body) return;
+    body.innerHTML = '<p class="send-sub">To <b>' + esc(name) + '</b></p>' +
+      '<label class="sr" for="sendNote">Add a note</label><textarea id="sendNote" class="send-note" rows="3" maxlength="2000" placeholder="Add a note (optional), e.g. how did you get C?"></textarea>' +
+      '<div class="send-acts"><button class="btn ghost" data-action="dm-back">Back</button><button class="btn primary" data-action="dm-send">' + I.send + ' Send</button></div>';
+    var n = $('#sendNote'); if (n) n.focus();
+  }
+  function doSend(btn) {
+    if (!sendTo) return;
+    var note = ($('#sendNote') || {}).value || '', to = sendTo;
+    btn.disabled = true;
+    IsatAccount.rpc('dm_post', { p_to: to.id, p_body: note.trim(), p_reply: null, p_image: null, p_card: cardOf() }).then(function (r) {
+      IsatAccount.client().then(function (sb) { return sb.auth.getSession(); }).then(function (x) {
+        var s = x && x.data && x.data.session, C = window.SAT_CONFIG || {};
+        if (s) fetch(C.supabaseUrl + '/functions/v1/isatprep', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.supabaseKey, Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ action: 'dm_notify', thread: r.thread }) }).catch(function () { });
+      }).catch(function () { });
+      closeLayer(); toast('Sent to ' + to.name + '.', 'ok');
+    }, function (e) { btn.disabled = false; toast(dmErr(e), 'warn', 4500); });
+  }
+
   /* =================================================================== boot */
   applyTheme();
   // With Telegram accounts on, wait for the login and the account sync (js/account.js) before reading progress.
@@ -1118,6 +1187,18 @@
     P = load();
     // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
     var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
+    // practice.html?sec=…&q=<question id> (a question card from Messages) opens that question.
+    var QID = (location.search.match(/[?&]q=([A-Za-z0-9_-]{4,40})(?:&|$)/) || [])[1];
+    if (QID && QSEC) {
+      $app.innerHTML = '<div class="boot"><div class="boot-mark"></div><p>Opening the question…</p></div>';
+      return loadBank(QSEC, function (ok) {
+        var hit = ok && qs(QSEC).filter(function (q) { return q.id === QID; })[0];
+        try { history.replaceState(null, '', 'practice.html'); } catch (e) { }
+        if (!hit) { screenWelcome(); toast('That question isn’t in the bank any more.', 'warn'); return; }
+        P.sec = QSEC; P.cur[QSEC] = hit.n; P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: '' }; save();
+        if (P.user) startPractice(); else screenWelcome();     // first-timers fill the short form, then land on this question
+      });
+    }
     screenWelcome();
   });
 })();

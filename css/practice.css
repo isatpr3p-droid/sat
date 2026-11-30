@@ -368,3 +368,20 @@ a.tool { text-decoration: none; }
   .modal.calc-on { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 46vh minmax(0, 1fr) auto; }
   .rev-calc { border-right: 0; border-bottom: 1px solid var(--line); }
 }
+
+/* ---- Send this question to a friend (Messages) */
+.send-q svg { width: 18px; height: 18px; }
+.send-sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.send-sub b { color: var(--ink); }
+.send-find, .send-note { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line-2); border-radius: 10px; padding: 10px 12px; font: 15px/1.4 var(--sans); background: var(--panel); color: var(--ink); }
+.send-find:focus, .send-note:focus { outline: none; border-color: var(--ink); }
+.send-note { resize: vertical; min-height: 80px; }
+.send-list { margin-top: 10px; max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; }
+.send-row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; color: var(--ink); font: inherit; }
+.send-row:hover, .send-row:focus-visible { background: var(--bg); }
+.send-row b { display: block; font-weight: 600; font-size: 14.5px; }
+.send-row small { color: var(--muted); font-size: 12.5px; }
+.send-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 1px solid var(--line); font-weight: 600; flex: none; }
+.send-empty { color: var(--muted); font-size: 14px; margin: 10px 0; }
+.send-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 560px) { .send-q span { display: none; } }
