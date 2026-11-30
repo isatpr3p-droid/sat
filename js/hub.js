@@ -122,6 +122,7 @@
     return Object.keys(agg).map(function (k) { var g = agg[k]; g.p = g.t ? g.c / g.t : 1; return g; })
       .filter(function (g) { return g.t >= 4; }).sort(function (a, b) { return a.p - b.p; }).slice(0, 3);
   }
+  function ACC() { return window.IsatAccount && IsatAccount.on() && IsatAccount.me() ? IsatAccount.me() : null; }
   function name() {
     var n = (get('isatprep:name') || '').trim();
     if (!n) { var b = json('isatprep:battle:profile'); n = b && b.nick ? b.nick : ''; }
@@ -272,7 +273,7 @@
       today + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' +
       '<div class="two">' + hist + wk + '</div>' +
       '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>' +
-      '<p class="foot">Your progress is saved on this device.</p></div>';
+      '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
   }
 
   /* ------------------------------------------------------------ Mocks */
@@ -317,14 +318,41 @@
       '<div class="panel"><h3>Settings</h3><div class="setbox">' +
         '<div class="setrow"><span><b>Night mode</b><small>Same setting as the mocks, Practice and Battle.</small></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
         (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
-        '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only, for now. Accounts that sync across devices are coming.</small></span></div>' +
-      '</div></div><p class="foot">isatprep</p></div>';
+        (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
+      '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
+    var cf = $('#claimFm');
+    if (cf) cf.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = ($('#claimIn').value || '').trim().replace(/^@+/, ''), msg = $('#claimMsg');
+      if (!/^[A-Za-z0-9_]{3,40}$/.test(v)) { msg.textContent = 'Type the old username (letters, numbers or _).'; return; }
+      msg.textContent = 'Sending…';
+      IsatAccount.claim(v, '').then(function () { render(); }, function (e) {
+        msg.textContent = /too_many/.test(String(e && e.message)) ? 'You already have 3 requests waiting. We’ll check them soon.' : 'Couldn’t send it. Check your connection and try again.';
+      });
+    });
     $('#nameFm').addEventListener('submit', function (ev) {
       ev.preventDefault(); var v = ($('#nameIn').value || '').trim().slice(0, 40);
       if (v) set('isatprep:name', v); else { try { localStorage.removeItem('isatprep:name'); } catch (e) { } }
       render();
     });
     $('#themeSw').addEventListener('click', function () { set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme(); render(); });
+  }
+
+  // Me page: the Telegram account, log out, and "my old results were under another username".
+  function accountPanel() {
+    var me = ACC(); if (!me) return '';
+    var pull = (IsatAccount.lastPull && IsatAccount.lastPull()) || {}, claims = pull.claims || [];
+    var fromSheet = (pull.attempts || []).filter(function (a) { return a.source === 'sheet'; }).length;
+    var st = { open: 'waiting for review', approved: 'approved, results added', rejected: 'not approved' };
+    return '<div class="panel"><h3>Your account' + (me.is_admin ? ' <a class="tl" href="admin.html">Admin</a>' : '') + '</h3><div class="setbox">' +
+      '<div class="setrow"><span><b>Telegram</b><small>Logged in as ' + (me.username ? '@' + esc(me.username) : esc(IsatAccount.displayName() || 'you')) +
+        '. Your progress is saved to this account and opens on any device you log in on.</small></span><button class="mini" type="button" data-acct="logout">Log out</button></div>' +
+      '<div class="setrow"><span><b>Old results</b><small>' + (fromSheet ? fromSheet + (fromSheet === 1 ? ' mock' : ' mocks') + ' came from the marathon results list. ' : '') +
+        'Took a mock under a different Telegram username? Send the old username and we’ll move those results here.</small>' +
+        (claims.length ? '<small>' + claims.map(function (c) { return '@' + esc(c.old) + ': ' + (st[c.status] || c.status); }).join(' · ') + '</small>' : '') +
+        '<form class="namefm" id="claimFm"><label class="sr" for="claimIn">Old Telegram username</label><input id="claimIn" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="old username"><button class="mini" type="submit">Send</button></form>' +
+        '<small id="claimMsg" aria-live="polite"></small></span></div>' +
+      '</div></div>';
   }
 
   /* ------------------------------------------------------------ boot */
@@ -338,9 +366,14 @@
     filter = b.getAttribute('data-filter'); renderMocks();
   });
   // Another tab (a mock, Practice, Battle) may change progress or the theme: refresh when we come back.
-  window.addEventListener('storage', function (ev) { if (!ev.key || /^isatprep:/.test(ev.key)) render(); });
-  window.addEventListener('pageshow', function (ev) { if (ev.persisted) render(); });
+  window.addEventListener('storage', function (ev) { if (READY && (!ev.key || /^isatprep:/.test(ev.key))) render(); });
+  window.addEventListener('pageshow', function (ev) { if (READY && ev.persisted) render(); });
   if (!CAT.length) { document.getElementById('app').innerHTML = '<div class="wrap"><p class="empty" style="margin-top:40px">Couldn’t load the list of mocks. Check your connection and reload.</p></div>'; return; }
-  render();
-  timers.push(setInterval(tickClocks, 1000));
+  // With Telegram accounts on, wait for the login and the account sync (js/account.js) before drawing.
+  var READY = false;
+  (window.IsatGate || function (f) { f(); })(function () {
+    READY = true;
+    render();
+    timers.push(setInterval(tickClocks, 1000));
+  });
 })();

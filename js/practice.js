@@ -178,6 +178,11 @@
     if (BANK[sec]) return cb(true);
     if (loading[sec]) { loading[sec].push(cb); return; }
     loading[sec] = [cb];
+    if (window.IsatAccount && IsatAccount.protected()) {     // locked bank: unlocked with this member's key
+      var fin = function (ok) { if (ok) migrate(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
+      IsatAccount.loadContent('practice/bank-' + sec, BANK_VER).then(function (b) { if (Array.isArray(b)) BANK[sec] = b; fin(!!BANK[sec]); }, function () { fin(false); });
+      return;
+    }
     var s = document.createElement('script');
     s.src = 'practice/bank-' + sec + '.js?v=' + BANK_VER;
     s.onload = function () { if (BANK[sec]) migrate(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(!!BANK[sec]); }); };
@@ -259,6 +264,8 @@
     var f = $('form#startForm');
     if (f) {
       var nameIn = $('#fName'), tgIn = $('#fTg'), err = $('#fErr'), agree = $('#fAgree');
+      var acctTg = window.IsatAccount && IsatAccount.username();
+      if (acctTg) { tgIn.value = acctTg; tgIn.readOnly = true; tgIn.title = 'From your Telegram login'; }
       tgIn.addEventListener('input', function () { err.hidden = true; var v = tgIn.value.replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, ''); if (v !== tgIn.value) tgIn.value = v; });
       nameIn.addEventListener('input', function () { err.hidden = true; });
       f.addEventListener('submit', function (e) {
@@ -1106,8 +1113,11 @@
 
   /* =================================================================== boot */
   applyTheme();
-  P = load();
-  // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
-  var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
-  if (P.user) screenWelcome(); else screenWelcome();
+  // With Telegram accounts on, wait for the login and the account sync (js/account.js) before reading progress.
+  (window.IsatGate || function (f) { f(); })(function () {
+    P = load();
+    // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
+    var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
+    screenWelcome();
+  });
 })();

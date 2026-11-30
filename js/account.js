@@ -1,0 +1,370 @@
+/* isatprep · Telegram accounts.
+   Every page waits for IsatGate(fn) before drawing itself. With  accounts: false  in config.js, fn runs at once
+   (the site works as before, progress stays on the device). With  accounts: true :
+     • a visitor without a session sees the "Log in with Telegram" screen; the isatprep bot checks that they are in
+       the marathon group and confirms the login (Edge Function "isatprep", see supabase/functions/isatprep);
+     • mock results, Practice progress, active days and the name are copied between this device and the account
+       (acct_* functions in supabase/accounts.sql), and old results from the results sheet come in on the first login;
+     • the question files are locked (.enc); IsatAccount.loadContent() asks the server for this member's key and
+       unlocks them in the browser. */
+(function () {
+  'use strict';
+  var CFG = window.SAT_CONFIG || {};
+  // Try accounts in one browser before switching them on for everyone: open any page with ?accounts=test
+  // (and ?accounts=off to stop). Only this browser is affected; the locked .enc files are on the site either way.
+  var TEST = (function () {
+    try {
+      var m = location.search.match(/[?&]accounts=(test|off)\b/);
+      if (m) { if (m[1] === 'test') localStorage.setItem('isatprep:accounts-test', '1'); else localStorage.removeItem('isatprep:accounts-test'); }
+      return localStorage.getItem('isatprep:accounts-test') === '1';
+    } catch (e) { return false; }
+  })();
+  var ON = (!!CFG.accounts || TEST) && !!CFG.supabaseUrl && !!CFG.supabaseKey;
+  var FN = (CFG.supabaseUrl || '') + '/functions/v1/isatprep';
+  var SB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js';
+  var CACHE = 'isatprep:acct', OWNER = 'isatprep:owner';
+  var OFFLINE_DAYS = 7;          // a member can keep using the site offline this long after the last check
+
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function json(k) { try { var r = get(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function timeout(p, ms) { return Promise.race([p, wait(ms).then(function () { throw new Error('timeout'); })]); }
+
+  /* ------------------------------------------------------------------ Supabase client (shared with Battle) */
+  var sbP = null;
+  function client() {
+    if (sbP) return sbP;
+    sbP = new Promise(function (res, rej) {
+      var go = function () {
+        try {
+          res(window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: 'isatprep-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }));
+        } catch (e) { sbP = null; rej(e); }
+      };
+      if (window.supabase && window.supabase.createClient) return go();
+      var s = document.createElement('script'); s.src = SB_LIB; s.async = true;
+      s.onload = go; s.onerror = function () { sbP = null; if (s.parentNode) s.parentNode.removeChild(s); rej(new Error('offline')); };
+      document.head.appendChild(s);
+    });
+    return sbP;
+  }
+  function session() { return client().then(function (sb) { return sb.auth.getSession(); }).then(function (r) { return (r.data && r.data.session) || null; }); }
+  function rpc(fn, args) {
+    return client().then(function (sb) { return sb.rpc(fn, args || {}); }).then(function (r) {
+      if (r.error) { var e = new Error(String(r.error.message || 'error')); e.raw = r.error; throw e; }
+      return r.data;
+    });
+  }
+  function callFn(body, token) {
+    return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: 'Bearer ' + (token || CFG.supabaseKey) }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+  }
+
+  /* ------------------------------------------------------------------ who is logged in */
+  var ME = json(CACHE);   // { tg_id, username, first_name, last_name, member, checked_at, is_admin }
+  function remember(me) { ME = me || null; if (me) set(CACHE, JSON.stringify(me)); else del(CACHE); }
+  function freshEnough(me) { return me && me.member && me.checked_at && Date.now() - Date.parse(me.checked_at) < OFFLINE_DAYS * 864e5; }
+  function displayName(me) { me = me || ME; return me ? ((me.first_name || '') + (me.last_name ? ' ' + me.last_name : '')).trim() : ''; }
+
+  // A device used by someone else before: clear their progress before this person's comes in.
+  var PERSONAL = /^isatprep:(attempt:|practice:|days$|name$|tg$|battle:|import|ck:|unlock:)/;
+  function clearPersonal() {
+    var ks = []; try { for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); } catch (e) { }
+    ks.forEach(function (k) { if (k && PERSONAL.test(k)) del(k); });
+  }
+  function claimDevice(me) {
+    var o = get(OWNER);
+    if (o && o !== String(me.tg_id)) { clearPersonal(); set(OWNER, String(me.tg_id)); return true; }
+    if (!o) set(OWNER, String(me.tg_id));
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ sync between this device and the account */
+  var LAST = null;     // last acct_pull() result (Me page shows claims from it)
+  function attemptKeys() {
+    var out = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('isatprep:attempt:') === 0) out.push(k); } } catch (e) { }
+    return out;
+  }
+  function fromSheet(row) {
+    var d = row.data || {}, fin = Date.parse(row.finished_at || d.finishedAt || '') || null;
+    return { v: 1, testId: row.test_id, deviceId: get('isatprep:device') || 'account', student: { name: d.name || displayName(), telegram: (ME && ME.username) || '' },
+      status: 'done', stage: null, mods: {}, routes: {}, breakEndsAt: null, startedAt: Date.parse(d.startedAt || '') || null, finishedAt: fin,
+      result: { total: row.total, rw: row.rw, math: row.math }, submission: null, ui: { timerHidden: false }, gate: null,
+      integrity: { fsExits: 0, saveExits: 0 }, imported: { source: 'sheet', routes: d.routes || {}, answers: d.answers || '' } };
+  }
+  function mergePractice(local, remote) {
+    if (!remote || !remote.at) return local;
+    if (!local || !local.at) return remote;
+    var at = {}, ks = {};
+    Object.keys(local.at).concat(Object.keys(remote.at)).forEach(function (k) { ks[k] = 1; });
+    Object.keys(ks).forEach(function (k) {
+      var a = local.at[k], b = remote.at[k];
+      if (!a || !b) { at[k] = a || b; return; }
+      if ((a.when || 0) !== (b.when || 0)) at[k] = (a.when || 0) > (b.when || 0) ? a : b;
+      else at[k] = a.s ? a : b;
+    });
+    var out = JSON.parse(JSON.stringify(local)); out.at = at;
+    if (!out.user && remote.user) out.user = remote.user;
+    return out;
+  }
+  var syncing = null;
+  function sync(opts) {
+    if (!ON || !ME) return Promise.resolve(null);
+    if (syncing) return syncing;
+    syncing = timeout(rpc('acct_pull'), 12000).then(function (pull) {
+      LAST = pull || {};
+      var server = {};
+      (LAST.attempts || []).forEach(function (a) { server[a.test_id] = a; });
+      // server → device
+      Object.keys(server).forEach(function (id) {
+        var row = server[id], k = 'isatprep:attempt:' + id, local = json(k);
+        if (local && (local.status === 'testing' || local.status === 'done')) return;      // never replace what this device has
+        if (row.source === 'site' && row.data && row.data.v === 1 && row.data.testId === id) set(k, JSON.stringify(row.data));
+        else if (row.source === 'sheet') set(k, JSON.stringify(fromSheet(row)));
+      });
+      // device → server: finished mocks the account doesn't have yet
+      var pushes = [];
+      attemptKeys().forEach(function (k) {
+        var a = json(k); if (!a || a.v !== 1 || a.status !== 'done' || !a.result || a.imported) return;
+        var row = server[a.testId];
+        if (row && row.source === 'site' && Date.parse(row.finished_at || '') === a.finishedAt) return;
+        pushes.push(rpc('acct_save_attempt', { p_test: a.testId, p_data: a, p_total: a.result.total | 0, p_rw: a.result.rw | 0, p_math: a.result.math | 0,
+          p_finished: a.finishedAt ? new Date(a.finishedAt).toISOString() : null }).catch(function () { }));
+      });
+      // Practice, active days, name
+      var pr = LAST.progress || {}, P = json('isatprep:practice:v1'), merged = mergePractice(P, pr.practice);
+      if (merged && merged !== P) set('isatprep:practice:v1', JSON.stringify(merged));
+      var days = {}; (json('isatprep:days') || []).concat(pr.days || []).forEach(function (d) { if (/^\d{4}-\d\d-\d\d$/.test(d)) days[d] = 1; });
+      var dl = Object.keys(days).sort().slice(-400); if (dl.length) set('isatprep:days', JSON.stringify(dl));
+      var nm = get('isatprep:name') || pr.name || displayName(); if (nm && !get('isatprep:name')) set('isatprep:name', nm);
+      if (ME.username) set('isatprep:tg', ME.username);
+      pushes.push(rpc('acct_save_progress', { p_practice: merged || null, p_days: dl.length ? dl : null, p_name: nm || null }).catch(function () { }));
+      return Promise.all(pushes).then(function () { set('isatprep:acct:synced', String(Date.now())); return LAST; });
+    }).then(function (r) { syncing = null; return r; }, function (e) { syncing = null; if (!(opts && opts.quiet)) console.warn('isatprep: sync failed', e); return null; });
+    return syncing;
+  }
+
+  /* ------------------------------------------------------------------ locked question files */
+  function b64bytes(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  function keyFor(file, force) {
+    var ck = 'isatprep:ck:' + file, cached = !force && get(ck);
+    if (cached) return Promise.resolve(cached);
+    return session().then(function (s) {
+      if (!s) throw codeErr('not_signed_in');
+      return callFn({ action: 'keys', files: [file] }, s.access_token);
+    }).then(function (d) {
+      if (d.me) remember(d.me);
+      if (d.error) throw codeErr(d.error);
+      var k = d.keys && d.keys[file]; if (!k) throw codeErr('no_key');
+      set(ck, k); return k;
+    });
+  }
+  function codeErr(c) { var e = new Error(c); e.code = c; return e; }
+  function gunzip(bytes) {
+    if (!window.DecompressionStream) return Promise.reject(codeErr('old_browser'));
+    var ds = new DecompressionStream('gzip');
+    var out = new Response(new Blob([bytes]).stream().pipeThrough(ds));
+    return out.text();
+  }
+  function unlock(buf, keyB64) {
+    var b = new Uint8Array(buf);
+    if (b[0] !== 1 || b.length < 30) return Promise.reject(codeErr('bad_file'));
+    return crypto.subtle.importKey('raw', b64bytes(keyB64), { name: 'AES-GCM' }, false, ['decrypt'])
+      .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(1, 13) }, k, b.subarray(13)); })
+      .then(function (plain) { return gunzip(new Uint8Array(plain)); })
+      .then(function (txt) { return JSON.parse(txt); });
+  }
+  // file: 'tests/<id>' or 'practice/bank-rw'.  ver: cache-busting value.
+  function loadContent(file, ver) {
+    var data = fetch(file + '.enc?v=' + encodeURIComponent(ver || ''), { cache: 'default' }).then(function (r) { if (!r.ok) throw codeErr('not_found'); return r.arrayBuffer(); });
+    return Promise.all([data, keyFor(file)]).then(function (x) {
+      return unlock(x[0], x[1]).catch(function () { return keyFor(file, true).then(function (k) { return unlock(x[0], k); }); });
+    }).catch(function (e) {
+      if (e && e.code === 'not_member') showGate('left');
+      if (e && e.code === 'not_signed_in') showGate('login');
+      throw e;
+    });
+  }
+
+  /* ------------------------------------------------------------------ the login screen */
+  var gateEl = null, gateCb = null, poll = null;
+  var ICON_TG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3l-3.2 15.1c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13 1.5 11.5c-1-.3-1-1 .2-1.5l18.9-7.3c.9-.3 1.6.2 1.3 1.6z"/></svg>';
+  function gateHTML(state, info) {
+    var group = CFG.telegramGroup ? '<a class="acct-btn ghost" href="' + esc(CFG.telegramGroup) + '" target="_blank" rel="noopener">Join the group</a>' : '';
+    var head = '<header class="acct-top"><span class="acct-logo"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</span></header>';
+    var body;
+    if (state === 'waiting') {
+      body = '<div class="cap acct-kick">Step 2 of 2</div><h1>Finish in Telegram</h1>' +
+        '<p>Telegram opened the <b>@' + esc(info.bot || 'isatprep') + '</b> bot. Tap <b>Start</b>, then <b>Yes, log me in</b>.</p>' +
+        '<div class="acct-pin"><span class="cap">The bot will show this code</span><b>' + esc(info.pin) + '</b></div>' +
+        '<p class="acct-wait"><span class="acct-dot"></span>Waiting for Telegram…</p>' +
+        '<div class="acct-row"><a class="acct-btn" href="' + esc(info.link) + '" target="_blank" rel="noopener">' + ICON_TG + 'Open Telegram again</a><button class="acct-btn ghost" data-acct="cancel">Start over</button></div>' +
+        '<p class="acct-fine">Not in the marathon group yet? The bot sends you the invite link. Join, then tap <b>I’ve joined, try again</b> in the bot.</p>';
+    } else if (state === 'left') {
+      body = '<div class="cap acct-kick">Members only</div><h1>You’re not in the group right now</h1>' +
+        '<p>isatprep is free for members of our daily SAT mock marathon group on Telegram' + (ME && ME.username ? ' (you’re logged in as <b>@' + esc(ME.username) + '</b>)' : '') + '. Join the group, then check again.</p>' +
+        '<div class="acct-row">' + group.replace('acct-btn ghost', 'acct-btn') + '<button class="acct-btn ghost" data-acct="recheck">I’ve joined, check again</button></div>' +
+        '<p class="acct-fine"><a href="#" data-acct="logout">Log out</a></p>';
+    } else if (state === 'error') {
+      body = '<div class="cap acct-kick">Something went wrong</div><h1>Couldn’t log you in</h1><p>' + esc(info && info.msg || 'Please check your connection and try again.') + '</p>' +
+        '<div class="acct-row"><button class="acct-btn" data-acct="login">Try again</button></div>';
+    } else {
+      body = '<div class="cap acct-kick">Daily SAT mock marathon</div><h1>Log in with Telegram</h1>' +
+        '<p>isatprep is free for members of our Telegram group. Every day there’s a full adaptive SAT mock, plus a question bank, an AI tutor and 1v1 battles.</p>' +
+        '<ol class="acct-steps"><li><b>Join the marathon group</b><span>If you’re already in it, skip this.</span>' + (group ? '<div>' + group + '</div>' : '') + '</li>' +
+        '<li><b>Log in with Telegram</b><span>Your scores, reviews and practice from before come back automatically.</span><div><button class="acct-btn" data-acct="login">' + ICON_TG + 'Log in with Telegram</button></div></li></ol>' +
+        '<p class="acct-fine">We only see your Telegram name and username. Nothing is posted for you.</p>';
+    }
+    return '<div class="acct-wrap">' + head + '<main class="acct-card" aria-live="polite">' + body + '</main><p class="acct-foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></div>';
+  }
+  function showGate(state, info) {
+    if (!gateEl) {
+      gateEl = document.createElement('div'); gateEl.className = 'acct-screen'; gateEl.setAttribute('role', 'dialog'); gateEl.setAttribute('aria-modal', 'true');
+      document.body.appendChild(gateEl);
+      document.body.classList.add('acct-locked');
+    }
+    gateEl.innerHTML = gateHTML(state, info);
+  }
+  function hideGate() { if (gateEl && gateEl.parentNode) gateEl.parentNode.removeChild(gateEl); gateEl = null; document.body.classList.remove('acct-locked'); }
+
+  var PENDING = 'isatprep:login';
+  function pending(v) { try { if (v === undefined) { var x = JSON.parse(sessionStorage.getItem(PENDING) || 'null'); return x && x.until > Date.now() ? x : null; } if (v) sessionStorage.setItem(PENDING, JSON.stringify(v)); else sessionStorage.removeItem(PENDING); } catch (e) { return null; } }
+  function stopPoll() { if (poll) { clearTimeout(poll.t); poll.stop = true; poll = null; } }
+  function startLogin() {
+    stopPoll(); pending(null);
+    // Open the Telegram tab right away (in the click), then point it at the bot once we have a code.
+    var win = null; try { win = window.open('', '_blank'); } catch (e) { win = null; }
+    session().catch(function () { return null; }).then(function (s) {
+      return callFn({ action: 'start' }, s && s.user && s.user.is_anonymous ? s.access_token : null);
+    }).then(function (d) {
+      if (!d || !d.code || !d.bot) throw new Error(d && d.error || 'start');
+      var info = { code: d.code, pin: d.pin, bot: d.bot, link: 'https://t.me/' + d.bot + '?start=' + d.code, until: Date.now() + 15 * 60000 };
+      pending(info);                         // survives the page being left for Telegram (phones)
+      waitFor(info);
+      if (win && !win.closed) { try { win.location.href = info.link; } catch (e) { } } else { try { location.assign(info.link); } catch (e) { } }
+    }).catch(function () {
+      if (win && !win.closed) try { win.close(); } catch (e) { }
+      showGate('error', { msg: 'Couldn’t reach the login server. Check your connection and try again.' });
+    });
+  }
+  function waitFor(info) {
+    stopPoll();
+    showGate('waiting', info);
+    var p = poll = { stop: false, code: info.code, until: info.until };
+    var step = function () {
+      if (p.stop) return;
+      if (Date.now() > p.until) { stopPoll(); pending(null); return showGate('error', { msg: 'The login timed out. Tap Try again.' }); }
+      rpc('acct_login_status', { p_code: p.code }).then(function (st) {
+        if (p.stop) return;
+        if (st === 'approved') { stopPoll(); pending(null); return finishLogin(p.code); }
+        if (st === 'denied') { stopPoll(); pending(null); return showGate('login'); }
+        if (st === 'expired' || st === 'used' || st == null) { stopPoll(); pending(null); return showGate('error', { msg: 'That login link expired. Tap Try again.' }); }
+        p.t = setTimeout(step, document.hidden ? 4000 : 2000);
+      }, function () { p.t = setTimeout(step, 4000); });
+    };
+    p.t = setTimeout(step, 1500);
+  }
+  function finishLogin(code) {
+    callFn({ action: 'finish', code: code }).then(function (d) {
+      if (d.error === 'not_member') return showGate('left');
+      if (!d.token_hash) throw new Error(d.error || 'finish');
+      return client().then(function (sb) {
+        return sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'magiclink' }).then(function (r) {
+          if (r.error) return sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'email' });
+          return r;
+        });
+      }).then(function (r) {
+        if (r.error || !r.data || !r.data.session) throw new Error('verify');
+        remember(d.me);
+        if (claimDevice(d.me)) { location.reload(); return; }
+        return sync().then(function () { passGate(); });
+      });
+    }).catch(function () { showGate('error', { msg: 'The login didn’t finish. Tap Try again.' }); });
+  }
+  function recheck() {
+    session().then(function (s) {
+      if (!s) return showGate('login');
+      return callFn({ action: 'me' }, s.access_token).then(function (d) {
+        if (d.me) remember(d.me);
+        if (d.me && d.me.member) return sync().then(passGate);
+        showGate(d.me ? 'left' : 'login');
+      });
+    }).catch(function () { showGate('error'); });
+  }
+  function logout() {
+    stopPoll(); pending(null);
+    client().then(function (sb) { return sb.auth.signOut(); }).catch(function () { }).then(function () {
+      clearPersonal(); del(CACHE); del(OWNER); del('isatprep:acct:synced'); ME = null;
+      location.href = 'home.html';
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-acct]'); if (!b) return;
+    ev.preventDefault();
+    var a = b.getAttribute('data-acct');
+    if (a === 'login') startLogin();
+    else if (a === 'cancel') { stopPoll(); pending(null); showGate('login'); }
+    else if (a === 'recheck') recheck();
+    else if (a === 'logout') logout();
+  });
+
+  /* ------------------------------------------------------------------ the gate */
+  var passed = false, waiting = [];
+  function passGate() {
+    hideGate();
+    if (passed) return;
+    passed = true;
+    var w = waiting; waiting = [];
+    w.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+  }
+  function runGate() {
+    session().then(function (s) {
+      if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : showGate('login'); }
+      return timeout(rpc('acct_me'), 8000).then(function (me) {
+        if (!me) { remember(null); return showGate('login'); }
+        remember(me);
+        if (claimDevice(me)) { location.reload(); return; }
+        if (!me.member) return recheck();
+        var stale = !me.checked_at || Date.now() - Date.parse(me.checked_at) > 12 * 3600e3;
+        if (stale) callFn({ action: 'me' }, s.access_token).then(function (d) { if (d.me) { remember(d.me); if (!d.me.member) showGate('left'); } }, function () { });
+        var last = +get('isatprep:acct:synced') || 0;
+        var s2 = Date.now() - last > 30000 ? timeout(sync({ quiet: true }), 8000).catch(function () { }) : Promise.resolve();
+        return s2.then(passGate);
+      }, function () {
+        // Offline or the server is slow: a member checked recently may carry on (e.g. reloading mid-test).
+        if (freshEnough(ME)) return passGate();
+        showGate('error', { msg: 'Couldn’t reach the server. Check your connection and reload.' });
+      });
+    }, function () {
+      if (freshEnough(ME)) return passGate();
+      showGate('error', { msg: 'Couldn’t load the login. Check your connection and reload.' });
+    });
+  }
+
+  window.IsatGate = function (fn) {
+    if (!ON) { fn(); return; }
+    if (passed) { fn(); return; }
+    waiting.push(fn);
+    if (waiting.length === 1) runGate();
+  };
+  window.IsatAccount = {
+    on: function () { return ON; },
+    protected: function () { return ON; },
+    me: function () { return ME; },
+    username: function () { return ON && ME ? ME.username || '' : ''; },
+    displayName: function () { return displayName(); },
+    lastPull: function () { return LAST; },
+    client: client,
+    rpc: rpc,
+    sync: function () { return sync({ quiet: true }); },
+    loadContent: loadContent,
+    logout: logout,
+    claim: function (old, note) { return rpc('acct_claim', { p_old: old, p_note: note || '' }).then(function () { return sync({ quiet: true }); }); }
+  };
+  if (ON) {
+    // Push new progress when the student leaves a page (Practice answers, a finished mock).
+    document.addEventListener('visibilitychange', function () { if (document.hidden && passed && ME) sync({ quiet: true }); });
+  }
+})();

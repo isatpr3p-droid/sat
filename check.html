@@ -7,7 +7,8 @@
   <title>Check a mock · isatprep</title>
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="vendor/katex/katex.min.css?v=3f94e1b737">
-  <link rel="stylesheet" href="css/app.css?v=299b9833a8">
+  <link rel="stylesheet" href="css/app.css?v=40b286ed89">
+  <link rel="stylesheet" href="css/account.css?v=fbee195701">
   <style>
     body { background: var(--bg); }
     .ck { max-width: 1100px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 60px; }
@@ -42,8 +43,9 @@
   </main>
   <script src="vendor/katex/katex.min.js?v=4881bfc93a"></script>
   <script src="vendor/katex/auto-render.min.js?v=61e52860f7"></script>
-  <script src="js/config.js?v=4f18bc5c09"></script>
-  <script src="js/core.js?v=873801cefe"></script>
+  <script src="js/config.js?v=8718ca6db3"></script>
+  <script src="js/account.js?v=65c4a17d08"></script>
+  <script src="js/core.js?v=b0c59864dd"></script>
   <script>
   (function () {
     var C = window.SATCore;
@@ -66,6 +68,12 @@
     }, denied);
     function denied() { out.innerHTML = '<div class="ck-status bad"><b>Private page.</b> Open it with the link in PREVIEW_LINK.txt.</div>'; }
     function load() {
+    if (window.IsatAccount && IsatAccount.protected()) {   // locked files: log in with Telegram first (js/account.js)
+      return IsatGate(function () {
+        IsatAccount.loadContent('tests/' + id, Date.now()).then(function (t) { window.SAT_TESTS = window.SAT_TESTS || {}; window.SAT_TESTS[id] = t; run(t); },
+          function () { out.innerHTML = '<div class="ck-status bad"><b>Couldn’t open</b> tests/' + id + '.enc</div>'; });
+      });
+    }
     var s = document.createElement('script');
     s.src = 'tests/' + encodeURIComponent(id) + '.js?v=' + Date.now();
     s.onerror = function () { out.innerHTML = '<div class="ck-status bad"><b>Not found:</b> tests/' + id + '.js</div>'; };

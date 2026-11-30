@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = 'dd7540d364'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = '7cddfc724e'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -210,6 +210,7 @@
       document.title = (CFG.brand || 'isatprep') + ' · ' + T.title;
       S = loadState() || freshState();
       if (!S.ui) S.ui = { timerHidden: false };
+      if (S.imported && !S.rebuilt) rebuildImported();
       route();
       if (S.status === 'testing') {
         reconcileOnLoad();
@@ -229,6 +230,13 @@
   function loadTest(id, cb) {
     window.SAT_TESTS = window.SAT_TESTS || {};
     if (window.SAT_TESTS[id]) return cb(null, window.SAT_TESTS[id]);
+    if (window.IsatAccount && IsatAccount.protected()) {     // locked file: unlocked with this member's key
+      IsatAccount.loadContent('tests/' + id, Math.floor(now() / 600000)).then(function (t) {
+        if (!t || t.id !== id) return cb(new Error('missing'));
+        window.SAT_TESTS[id] = t; cb(null, t);
+      }, function (e) { cb(e || new Error('load')); });
+      return;
+    }
     var s = document.createElement('script');
     var done = false;
     var timer = setTimeout(function () { if (!done) { done = true; cb(new Error('timeout')); } }, 20000);
@@ -263,6 +271,27 @@
   /* =================================================================== flow */
   function newMod(stage) {
     return { key: modKey(stage), answers: {}, marked: {}, struck: {}, cur: 0, view: 'q', startedAt: null, endsAt: null, submittedAt: null, raw: null, warned: false, dirShown: false };
+  }
+
+  // A result copied from the results sheet when the student logged in (js/account.js): rebuild the answers so the
+  // score report and the question review work like a test taken on this device.
+  function rebuildImported() {
+    var im = S.imported || {}, rt = im.routes || {}, sheet = S.result || {};
+    var norm = function (r) { r = String(r || '').toLowerCase(); return /hard/.test(r) ? 'hard' : /eas/.test(r) ? 'easy' : null; };
+    S.routes = { rw: norm(rt.rw), math: norm(rt.math) };
+    var parts = String(im.answers || '').split('|').map(function (x) { return x.trim(); });
+    ['rw1', 'rw2', 'm1', 'm2'].forEach(function (st, i) {
+      var m = newMod(st), vals = (parts[i] || '').split(',');
+      questionsFor(st).forEach(function (q, j) { var v = (vals[j] || '').trim(); if (v) m.answers[q.id] = v; });
+      m.submittedAt = S.finishedAt || now();
+      S.mods[st] = m;
+    });
+    S.result = computeResult();
+    if (!String(im.answers || '').replace(/[|,\s]/g, '')) {   // the sheet row had no answers: keep its scores
+      if (sheet.total != null) { S.result.total = sheet.total; S.result.rw = sheet.rw; S.result.math = sheet.math; }
+    }
+    S.rebuilt = true;
+    save();
   }
 
   function startTest(name, tg) {
@@ -353,6 +382,7 @@
     screenResults(true);
     trySubmit();
     checkUnlock(rerenderIfUnlocked);
+    if (window.IsatAccount && IsatAccount.on()) setTimeout(IsatAccount.sync, 1500);   // save it to the student's account
   }
 
   function computeResult() {
@@ -557,6 +587,8 @@
       '<footer class="foot">Unofficial practice test. SAT® is a trademark of College Board, which is not affiliated with this site.</footer>' +
       '</main>';
     var form = $('#startForm'), btn = $('#startBtn'), nameIn = $('#fName'), tgIn = $('#fTg'), err = $('#fErr'), agree = $('#fAgree');
+    var acctTg = window.IsatAccount && IsatAccount.username();
+    if (acctTg) { tgIn.value = acctTg; tgIn.readOnly = true; tgIn.title = 'From your Telegram login'; }
     var ready = false;
     function validName() { return nameIn.value.trim().replace(/\s+/g, ' ').length >= 2; }
     function validTg() { return /^[A-Za-z0-9_]{4,32}$/.test(tgIn.value.trim()); }
@@ -1558,5 +1590,5 @@
     var b = $('.mark-btn'); if (b) { var on = !!m.marked[q.id]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.innerHTML = (on ? I.bookmarkOn : I.bookmark) + '<span>Mark for Review</span>'; }
   }
 
-  boot();
+  if (window.IsatGate) IsatGate(boot); else boot();   // with Telegram accounts on, wait for the login (js/account.js)
 })();

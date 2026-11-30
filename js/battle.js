@@ -281,6 +281,11 @@
     if (BANK[sec]) return cb(true);
     if (loading[sec]) { loading[sec].push(cb); return; }
     loading[sec] = [cb];
+    if (window.IsatAccount && IsatAccount.protected()) {     // locked bank: unlocked with this member's key
+      var fin = function (ok) { var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
+      IsatAccount.loadContent('practice/bank-' + sec, BANK_VER).then(function (b) { if (Array.isArray(b)) BANK[sec] = b; fin(!!BANK[sec]); }, function () { fin(false); });
+      return;
+    }
     var s = document.createElement('script');
     s.src = 'practice/bank-' + sec + '.js?v=' + BANK_VER;
     s.onload = function () { var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(!!BANK[sec]); }); };
@@ -336,6 +341,8 @@
   function noop() { }
   function sbClient() {
     if (NET.sb) return Promise.resolve(NET.sb);
+    // With Telegram accounts on, use the account's client so battles run under the student's account.
+    if (window.IsatAccount && IsatAccount.on() && !SLOT) return IsatAccount.client().then(function (sb) { NET.sb = sb; return sb; });
     if (NET.loading) return NET.loading;
     NET.loading = new Promise(function (res, rej) {
       var go = function () {
@@ -1456,20 +1463,23 @@
   });
 
   /* =================================================================== boot */
-  applyTheme();
-  if (PREVIEW) window.__battle = { fallbackNow: fallback, levelUp: levelUp, profile: function () { return P; }, battle: function () { return B; } };
-  var roomCode = (QS.match(/[?&]room=([A-Za-z0-9]{4,8})/) || [])[1];
-  if (roomCode && window.history && history.replaceState) history.replaceState(null, '', location.pathname + QS.replace(/([?&])room=[^&]*&?/, '$1').replace(/[?&]$/, ''));
-  if (B && B.status === 'live' && B.list && B.list.length) { resumeBattle(); if (roomCode) toast('Finish this battle first, then open the room link again.'); }
-  else if (roomCode && ONLINE) { screenHub(); joinRoom(roomCode.toUpperCase()); }
-  else {
-    screenHub();
-    if (roomCode) toast('Friend battles open soon. Battle a bot for now!');
-  }
-  liveStart();
-  // Signed in before? Load the card from the account (rating, XP from other devices).
-  if (ONLINE) hasSession().then(function (yes) {
-    if (!yes && !P.nick) return;            // no card yet: the library is loaded, sign-in waits for the card
-    netReady().then(function () { refreshCard(); }, noop);
-  }, noop);
+  // With Telegram accounts on, wait for the login (js/account.js) before drawing anything.
+  (window.IsatGate || function (f) { f(); })(function () {
+    applyTheme();
+    if (PREVIEW) window.__battle = { fallbackNow: fallback, levelUp: levelUp, profile: function () { return P; }, battle: function () { return B; } };
+    var roomCode = (QS.match(/[?&]room=([A-Za-z0-9]{4,8})/) || [])[1];
+    if (roomCode && window.history && history.replaceState) history.replaceState(null, '', location.pathname + QS.replace(/([?&])room=[^&]*&?/, '$1').replace(/[?&]$/, ''));
+    if (B && B.status === 'live' && B.list && B.list.length) { resumeBattle(); if (roomCode) toast('Finish this battle first, then open the room link again.'); }
+    else if (roomCode && ONLINE) { screenHub(); joinRoom(roomCode.toUpperCase()); }
+    else {
+      screenHub();
+      if (roomCode) toast('Friend battles open soon. Battle a bot for now!');
+    }
+    liveStart();
+    // Signed in before? Load the card from the account (rating, XP from other devices).
+    if (ONLINE) hasSession().then(function (yes) {
+      if (!yes && !P.nick) return;            // no card yet: the library is loaded, sign-in waits for the card
+      netReady().then(function () { refreshCard(); }, noop);
+    }, noop);
+  });
 })();

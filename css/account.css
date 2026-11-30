@@ -1,0 +1,41 @@
+/* isatprep · "Log in with Telegram" screen (js/account.js). Ledger look, same tokens as hub.css / ledger.css. */
+.acct-screen {
+  --a-bg: #f7f7f5; --a-paper: #fff; --a-ink: #141414; --a-soft: #62625d; --a-hair: #dcdcd6; --a-fog: #eeeee9; --a-acc: #0f5c3e; --a-accbg: #e6efe9;
+  position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--a-bg); color: var(--a-ink);
+  font: 15px/1.5 "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+}
+html[data-theme="dark"] .acct-screen { --a-bg: #121312; --a-paper: #1a1b1a; --a-ink: #ededea; --a-soft: #a3a39c; --a-hair: #30312f; --a-fog: #242523; --a-acc: #6cc79a; --a-accbg: #1c3328; }
+body.acct-locked { overflow: hidden; }
+body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
+.acct-screen * { box-sizing: border-box; }
+.acct-wrap { max-width: 560px; margin: 0 auto; padding: 0 16px 32px; min-height: 100%; display: flex; flex-direction: column; }
+.acct-top { padding: 16px 0; border-bottom: 1px solid var(--a-hair); margin-bottom: clamp(24px, 8vh, 64px); }
+.acct-logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 18px; letter-spacing: -.02em; }
+.acct-logo i { width: 10px; height: 10px; background: var(--a-acc); display: block; }
+.acct-card { background: var(--a-paper); border: 1px solid var(--a-hair); border-radius: 10px; padding: clamp(22px, 5vw, 32px); }
+.acct-screen .cap { font: 500 12px/1.4 "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--a-soft); }
+.acct-kick { color: var(--a-acc) !important; }
+.acct-card h1 { font-size: clamp(26px, 6vw, 34px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 10px; }
+.acct-card p { color: var(--a-soft); margin: 0 0 16px; }
+.acct-card p b { color: var(--a-ink); font-weight: 600; }
+.acct-steps { list-style: none; counter-reset: s; margin: 22px 0 18px; padding: 0; border-top: 1px solid var(--a-hair); }
+.acct-steps li { counter-increment: s; position: relative; padding: 16px 0 16px 40px; border-bottom: 1px solid var(--a-hair); }
+.acct-steps li::before { content: counter(s); position: absolute; left: 0; top: 15px; width: 26px; height: 26px; border: 1px solid var(--a-ink); border-radius: 50%; display: grid; place-items: center; font: 500 13px "Geist Mono", monospace; }
+.acct-steps b { display: block; font-weight: 600; }
+.acct-steps span { display: block; color: var(--a-soft); font-size: 14px; margin-bottom: 12px; }
+.acct-screen .acct-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--a-ink); color: var(--a-bg); border: 1px solid var(--a-ink); border-radius: 6px; padding: 12px 20px; font-weight: 600; font-size: 15px; font-family: inherit; text-decoration: none; cursor: pointer; }
+.acct-screen .acct-btn:hover { opacity: .88; }
+.acct-screen .acct-btn svg { width: 18px; height: 18px; }
+.acct-screen .acct-btn.ghost { background: var(--a-paper); color: var(--a-ink); border-color: var(--a-hair); }
+.acct-screen .acct-btn.ghost:hover { border-color: var(--a-ink); opacity: 1; }
+.acct-screen .acct-btn:focus-visible { outline: 2px solid var(--a-acc); outline-offset: 2px; }
+.acct-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+.acct-pin { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--a-hair); border-bottom: 1px solid var(--a-hair); padding: 14px 0; margin: 18px 0; }
+.acct-pin b { font: 500 30px "Geist Mono", ui-monospace, monospace; letter-spacing: .18em; }
+.acct-wait { display: flex; align-items: center; gap: 10px; }
+.acct-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-acc); animation: acctPulse 1.2s ease-in-out infinite; }
+@keyframes acctPulse { 50% { opacity: .25; } }
+.acct-fine { font-size: 13px; margin: 16px 0 0 !important; }
+.acct-fine a { color: var(--a-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.acct-foot { color: var(--a-soft); font-size: 12.5px; text-align: center; margin-top: auto; padding-top: 28px; }
+@media (prefers-reduced-motion: reduce) { .acct-dot { animation: none; } }
