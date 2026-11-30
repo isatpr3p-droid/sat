@@ -46,7 +46,7 @@
   function theme() { return get('isatprep:theme') === 'dark' ? 'dark' : 'light'; }
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', theme());
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', theme() === 'dark' ? '#17141f' : '#f6f1ff');
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', theme() === 'dark' ? '#121312' : '#f7f7f5');
   }
 
   /* ------------------------------------------------------------ data */
@@ -131,32 +131,59 @@
   /* ------------------------------------------------------------ shared bits */
   function header(active) {
     var nm = name(), tabs = (window.IsatNav && IsatNav.tabs) || [];
-    return '<header class="top"><a class="logo" href="home.html"><i>i</i>' + esc(CFG.brand || 'isatprep') + '</a>' +
+    return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
       '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === active ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
       '<a class="me" href="profile.html" aria-label="Your profile">' + esc((nm || '?').charAt(0).toUpperCase()) + '</a></header>';
   }
-  function spark(scores, color) {
-    if (scores.length < 2) return '';
-    var lo = Math.min.apply(null, scores), hi = Math.max.apply(null, scores), span = Math.max(40, hi - lo), w = 120, h = 36;
-    var pts = scores.map(function (s, i) { return [4 + i * (w - 8) / (scores.length - 1), h - 3 - (s - lo) / span * (h - 8)]; });
-    var last = pts[pts.length - 1];
-    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') +
-      '" fill="none" stroke="' + (color || '#111') + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4" fill="' + (color || '#111') + '"/></svg>';
+  function todayLine() { try { return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (e) { return ''; } }
+  function greet() {
+    var h; try { h = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date()); } catch (e) { h = new Date().getHours(); }
+    return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening';
   }
-  function shield(c) {
-    return '<svg class="shield" viewBox="0 0 40 44" width="54" height="60" aria-hidden="true"><path d="M20 2l16 7v13c0 9.5-7 16-16 20C11 38 4 31.5 4 22V9z" fill="' + (c || '#fff') + '" stroke="#111" stroke-width="2.5"/>' +
-      (c ? '<path d="M20 12l6 7-6 9-6-9z" fill="#fff" stroke="#111" stroke-width="2"/>' : '<text x="20" y="28" text-anchor="middle" font-size="16" font-weight="800" fill="#111" font-family="system-ui,sans-serif">?</text>') + '</svg>';
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  // Score line for finished mocks (oldest to newest by mock number). Colours come from hub.css so night mode works.
+  function chart(done) {
+    var pts = done.slice().sort(function (a, b) { return a.e.n - b.e.n; }).slice(-10);
+    if (pts.length < 2) return '<p class="empty">Finish two mocks to see your score line here.</p>';
+    var sc = pts.map(function (m) { return m.score; });
+    var lo = Math.floor((Math.min.apply(null, sc) - 20) / 50) * 50, hi = Math.ceil((Math.max.apply(null, sc) + 20) / 50) * 50;
+    if (hi - lo < 100) hi = lo + 100;
+    var W = 640, H = 210, L = 46, R = 64, T = 18, B = 34;
+    var x = function (i) { return L + 10 + i * (W - L - R - 10) / (pts.length - 1); };
+    var y = function (s) { return T + (hi - s) / (hi - lo) * (H - T - B); };
+    var grid = '', ax = '';
+    [hi, (hi + lo) / 2, lo].forEach(function (v) {
+      grid += '<line x1="' + L + '" y1="' + y(v).toFixed(1) + '" x2="' + (W - 8) + '" y2="' + y(v).toFixed(1) + '"/>';
+      ax += '<text x="0" y="' + (y(v) + 4).toFixed(1) + '">' + Math.round(v) + '</text>';
+    });
+    pts.forEach(function (m, i) { ax += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">#' + m.e.n + '</text>'; });
+    var line = pts.map(function (m, i) { return x(i).toFixed(1) + ',' + y(m.score).toFixed(1); }).join(' ');
+    var dots = pts.slice(0, -1).map(function (m, i) { return '<circle class="dt" cx="' + x(i).toFixed(1) + '" cy="' + y(m.score).toFixed(1) + '" r="4"/>'; }).join('');
+    var lx = x(pts.length - 1), ly = y(sc[sc.length - 1]);
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Scores: ' + pts.map(function (m) { return '#' + m.e.n + ' ' + m.score; }).join(', ') + '">' +
+      '<g class="gl">' + grid + '</g><g class="ax">' + ax + '</g><polyline class="ln" points="' + line + '"/>' + dots +
+      '<circle class="lt" cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="5"/><text class="lv" x="' + (lx + 12).toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '">' + sc[sc.length - 1] + '</text></svg>';
   }
-  function ticket(m) {
-    var e = m.e, big, small, badge;
-    if (m.st === 'done') { big = String(m.score); small = m.ans.open ? 'Review answers' : m.ans.text; badge = 'Done'; }
-    else if (m.st === 'testing') { big = 'Continue →'; small = 'Saved on this device'; badge = 'Started'; }
-    else if (m.st === 'closed') { big = 'Closed'; small = 'Closed ' + fmtDay(dayKey(Date.parse(e.closesAt))); badge = ''; }
-    else if (m.st === 'soon') { big = 'Soon'; small = 'Opens ' + fmtWhen(e.opensAt); badge = ''; }
-    else { big = 'Start →'; small = m.ans.text; badge = dayKey(now()) === e.date ? 'New' : ''; }
-    return '<a class="tk ' + m.st + '" href="' + m.href + '"><div class="no">#' + e.n + '</div>' + (badge ? '<span class="st">' + badge + '</span>' : '') +
-      '<span class="lb">' + esc(e.label) + ' · ' + fmtDay(e.date) + '</span><hr><div class="sc">' + esc(big) + '</div><span class="sm">' + esc(small) + '</span></a>';
+  function status(m) {
+    var e = m.e;
+    if (m.st === 'done') return { pill: 'Done', cls: '', note: m.ans.open ? '' : m.ans.text, act: m.ans.open ? 'Review' : 'Results' };
+    if (m.st === 'testing') return { pill: 'In progress', cls: 'w', note: 'Saved on this device', act: 'Continue' };
+    if (m.st === 'closed') return { pill: 'Closed', cls: '', note: 'Closed ' + fmtDay(dayKey(Date.parse(e.closesAt))), act: '' };
+    if (m.st === 'soon') return { pill: 'Soon', cls: '', note: 'Opens ' + fmtWhen(e.opensAt), act: '' };
+    return { pill: dayKey(now()) === e.date ? 'New' : 'Open', cls: 'o', note: m.ans.text, act: 'Start' };
   }
+  function mockTable(list) {
+    return '<table class="tbl"><thead><tr><th>No.</th><th>Mock</th><th class="hm">Date</th><th class="num">Score</th><th class="hm">Status</th><th class="act"><span class="sr">Action</span></th></tr></thead><tbody>' +
+      list.map(function (m) {
+        var s = status(m);
+        return '<tr class="r-' + m.st + '"><td class="mono">' + pad2(m.e.n) + '</td>' +
+          '<td><a class="rl" href="' + m.href + '">' + esc(m.e.label) + '</a>' + (s.note ? '<small>' + esc(s.note) + '</small>' : '') + '</td>' +
+          '<td class="hm">' + fmtDay(m.e.date) + '</td><td class="num mono">' + (m.st === 'done' ? m.score : '—') + '</td>' +
+          '<td class="hm"><span class="pill ' + s.cls + '">' + s.pill + '</span></td>' +
+          '<td class="act">' + (s.act ? '<a href="' + m.href + '">' + s.act + '</a>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function cell(lab, val, extra) { return '<div class="m"><div class="cap">' + lab + '</div><div class="val">' + val + '</div>' + (extra || '') + '</div>'; }
   var timers = [];
   function tickClocks() {
     document.querySelectorAll('[data-until]').forEach(function (el) {
@@ -175,81 +202,76 @@
     var last = byFinish[byFinish.length - 1], prev = byFinish[byFinish.length - 2];
     var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
 
-    var hello;
-    if (!tm) hello = 'Hey ' + esc(nm || 'there') + ',<br>welcome to <u>isatprep</u>.';
-    else if (tm.st === 'done') hello = 'Nice work, ' + esc(nm || 'you') + '.<br>Mock #' + tm.e.n + ' is <u>done</u>.';
-    else if (tm.st === 'testing') hello = 'Hey ' + esc(nm || 'there') + ',<br>let’s <u>finish</u> it.';
-    else if (tm.e.tag) hello = 'Hey ' + esc(nm || 'there') + ',<br>today’s one is <u>spicy</u>.';
-    else hello = 'Hey ' + esc(nm || 'there') + ',<br>mock #' + tm.e.n + ' is <u>live</u>.';
+    var sub;
+    if (!tm) sub = 'Welcome to isatprep.';
+    else if (tm.st === 'done') sub = 'Mock #' + tm.e.n + ' is done. Nice work.';
+    else if (tm.st === 'testing') sub = 'You have a mock in progress.';
+    else if (tm.st === 'closed') sub = 'Today’s mock has closed.';
+    else if (tm.st === 'soon') sub = 'Mock #' + tm.e.n + ' opens ' + fmtWhen(tm.e.opensAt) + '.';
+    else sub = 'Mock #' + tm.e.n + ' is open' + (tm.e.tag ? ', and it’s the ' + esc(String(tm.e.tag).toLowerCase()) + ' one' : '') + '.';
 
-    // Today tile
+    // Today panel: what it is | key facts | the button
     var today = '';
     if (tm) {
-      var e = tm.e, cls = 'today ' + tm.st + (e.tag ? ' has-tag' : ''), lab, h2, p, cta, chips = '', clock = '';
+      var e = tm.e, kick, h2, p, kv = [], cta, clock = '';
       var hrs = Math.floor(e.minutes / 60) + 'h ' + (e.minutes % 60) + 'm';
       if (tm.st === 'done') {
-        lab = 'Mock #' + e.n + ' · done'; h2 = 'You scored ' + tm.score + '.';
-        p = 'Reading & Writing ' + tm.rw + ' · Math ' + tm.math + '.' + (best === tm.score && done.length > 1 ? ' Your best yet.' : '');
-        cta = '<a class="btn" href="' + tm.href + '">See your results →</a>';
+        kick = 'Mock ' + e.n + ' · Done'; h2 = 'You scored ' + tm.score + '.';
+        p = best === tm.score && done.length > 1 ? 'Your best score so far.' : 'Your score report is ready.';
+        kv = [['Reading &amp; Writing', tm.rw], ['Math', tm.math], ['Total', tm.score]];
+        cta = '<a class="btn" href="' + tm.href + '">See results</a>';
       } else if (tm.st === 'testing') {
-        lab = 'Mock #' + e.n + ' · in progress'; h2 = 'You’re mid-test.';
+        kick = 'Mock ' + e.n + ' · In progress'; h2 = 'You’re mid-test.';
         p = 'Your answers are saved on this device. Pick up right where you left off.';
-        cta = '<a class="btn" href="' + tm.href + '">Continue →</a>';
+        cta = '<a class="btn" href="' + tm.href + '">Continue</a>';
       } else if (tm.st === 'closed') {
-        lab = 'Mock #' + e.n + ' · closed'; h2 = 'This one has closed.'; p = 'A new mock drops every day. Older mocks are in the Mocks tab.';
-        cta = '<a class="btn" href="mocks.html">All mocks →</a>';
+        kick = 'Mock ' + e.n + ' · Closed'; h2 = 'This one has closed.'; p = 'A new mock opens every day. Older mocks are on the Mocks page.';
+        cta = '<a class="btn" href="mocks.html">All mocks</a>';
       } else {
-        lab = 'Mock #' + e.n + ' · ' + (tm.st === 'soon' ? 'opens ' + fmtWhen(e.opensAt) : 'open now'); h2 = esc(e.headline); p = esc(e.blurb);
-        chips = '<div class="chips"><span>' + e.questions + ' questions</span><span>' + hrs + '</span><span>Adaptive</span></div>';
-        cta = '<a class="btn" href="' + tm.href + '">Let’s go →</a>';
+        kick = 'Today · Mock ' + e.n + (e.tag ? ' · ' + esc(e.tag) : '') + (tm.st === 'soon' ? ' · opens ' + fmtWhen(e.opensAt) : '');
+        h2 = esc(e.headline); p = esc(e.blurb);
+        kv = [['Questions', e.questions], ['Time', hrs], ['Format', 'Adaptive']];
+        cta = '<a class="btn" href="' + tm.href + '">Start mock</a>';
       }
-      if (!tm.ans.open && tm.ans.at) clock = '<div class="clock">Answers drop in <b data-until="' + tm.ans.at + '">--:--:--</b></div>';
-      today = '<section class="t ' + cls + '">' + (e.tag ? '<span class="sticker">' + esc(e.tag) + ' ★</span>' : '') +
-        '<div class="lab">' + lab + '</div><h2>' + h2 + '</h2><p>' + p + '</p>' + chips + cta + clock + '<div class="blob"></div><div class="blob2"></div></section>';
+      if (!tm.ans.open && tm.ans.at) clock = '<div class="clock cap">Answers open in<b data-until="' + tm.ans.at + '">--:--:--</b></div>';
+      today = '<section class="today s-' + tm.st + (kv.length ? '' : ' nokv') + '">' +
+        '<div class="td-main"><div class="cap kick">' + kick + '</div><h2>' + h2 + '</h2><p>' + p + '</p></div>' +
+        (kv.length ? '<div class="td-kv">' + kv.map(function (r) { return '<div class="kv"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' : '') +
+        '<div class="td-act">' + cta + clock + '</div></section>';
     }
 
-    // Score tile
-    var score = '<section class="t score"><div class="lab">Last score</div>';
-    if (last) {
-      var delta = prev ? last.score - prev.score : null;
-      score += '<span class="big-num">' + last.score + '</span><span class="cap">' + (delta == null ? 'Mock #' + last.e.n : (delta >= 0 ? '+' : '−') + Math.abs(delta) + ' vs #' + prev.e.n) + (last.score === best && done.length > 1 ? ' · your best' : '') + '</span>' +
-        spark(list.filter(function (m) { return m.st === 'done'; }).map(function (m) { return m.score; }));
-    } else score += '<span class="big-num">—</span><span class="cap">Finish a mock to get your score.</span>';
-    score += '</section>';
-
-    // Streak tile
-    var flames = ''; for (var i = 6; i >= 0; i--) flames += '<i' + (seen[shiftDay(dayKey(now()), -i)] ? '' : ' class="off"') + ' title="' + fmtDay(shiftDay(dayKey(now()), -i)) + '"></i>';
-    var streak = '<section class="t streak"><div class="lab">Streak</div><span class="big-num">' + sk.n + (sk.n === 1 ? ' day' : ' days') + '</span><span class="cap">' +
-      (sk.n === 0 ? 'Do one thing today to start one.' : sk.today ? 'You showed up today.' : 'Don’t break it today.') + '</span><div class="flames" aria-label="Last 7 days">' + flames + '</div></section>';
+    // Numbers row
+    var delta = last && prev ? last.score - prev.score : null;
+    var m1 = cell('Last score', last ? last.score + (delta != null ? '<span class="delta' + (delta < 0 ? ' neg' : '') + '">' + (delta >= 0 ? '+' : '−') + Math.abs(delta) + '</span>' : '') : '—',
+      '<p class="sub">' + (last ? (last.score === best && done.length > 1 ? 'Your best so far' : 'Mock #' + last.e.n) : 'Finish a mock to get a score') + '</p>');
+    var sq = ''; for (var i = 6; i >= 0; i--) sq += '<i' + (seen[shiftDay(dayKey(now()), -i)] ? ' class="on"' : '') + ' title="' + fmtDay(shiftDay(dayKey(now()), -i)) + '"></i>';
+    var m2 = cell('Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), '<div class="sq" aria-label="Last 7 days">' + sq + '</div><p class="sub">' +
+      (sk.n === 0 ? 'Do one thing today to start one.' : sk.today ? 'You showed up today.' : 'Don’t break it today.') + '</p>');
+    var bval, bsub;
+    if (bt && bt.rank) { bval = esc(bt.rank.name); bsub = bt.rating + (bt.next ? ' · ' + (bt.next.min - bt.rating) + ' to ' + bt.next.name : ' · top rank'); }
+    else if (bt && bt.battles) { bval = 'Level ' + bt.level; bsub = bt.w + ' wins so far'; }
+    else { bval = '—'; bsub = 'No battles yet'; }
+    var m3 = cell('Battle rank', bval, '<p class="sub">' + bsub + ' · <a class="tl" href="battle.html">' + (bt && bt.battles ? 'Play' : 'Start') + '</a></p>');
+    var m4 = cell('Mocks done', done.length + ' of ' + list.length, '<p class="sub">' + (tm && (tm.st === 'open' || tm.st === 'testing') ? 'Next: Mock #' + tm.e.n : 'A new one every day') + '</p>');
 
     // Weak spots
-    var weak = weakAreas(list), wk = '<section class="t weak wide"><div class="lab">Your weak spots</div>';
+    var weak = weakAreas(list), wk;
     if (weak.length) {
       var w0 = weak[0];
-      wk += '<ul>' + weak.map(function (g) { return '<li><span>' + esc(DOMAIN_SHORT[g.d] || g.d) + '<small>' + (g.sec === 'math' ? 'Math' : 'Reading & Writing') + ' · ' + g.c + ' of ' + g.t + ' right</small></span><span class="p">' + Math.round(g.p * 100) + '%</span></li>'; }).join('') + '</ul>' +
-        '<a class="mini" href="practice.html?sec=' + (w0.sec === 'math' ? 'math' : 'rw') + '">Practice ' + (w0.sec === 'math' ? 'Math' : 'R&amp;W') + ' →</a>';
-    } else wk += '<p class="note">Finish a mock and your three weakest areas show up here.</p><a class="mini" href="practice.html">Open Practice →</a>';
-    wk += '</section>';
+      wk = '<div class="panel"><h3>Weak spots <a class="tl" href="practice.html?sec=' + (w0.sec === 'math' ? 'math' : 'rw') + '">Practise ' + (w0.sec === 'math' ? 'Math' : 'R&amp;W') + '</a></h3>' +
+        weak.map(function (g) {
+          var pc = Math.round(g.p * 100);
+          return '<div class="wk"><span>' + esc(DOMAIN_SHORT[g.d] || g.d) + '<small>' + (g.sec === 'math' ? 'Math' : 'Reading &amp; Writing') + ' · ' + g.c + ' of ' + g.t + ' right</small></span><b>' + pc + '%</b><span class="bar"><i style="width:' + pc + '%"></i></span></div>';
+        }).join('') + '</div>';
+    } else wk = '<div class="panel"><h3>Weak spots <a class="tl" href="practice.html">Open Practice</a></h3><p class="empty">Finish a mock and your three weakest areas show up here.</p></div>';
+    var hist = '<div class="panel"><h3>Score history' + (done.length ? ' <span class="cap">' + done.length + ' finished</span>' : '') + '</h3><div class="box">' + chart(done) + '</div></div>';
 
-    // Battle
-    var bx = '<section class="t battle wide">';
-    if (bt && bt.rank) {
-      bx += shield(bt.rank.c) + '<div class="lab">Battle rank</div><b class="rank">' + esc(bt.rank.name) + ' · ' + bt.rating + '</b>' +
-        '<p class="note" style="margin-bottom:4px">' + (bt.next ? (bt.next.min - bt.rating) + ' points to ' + bt.next.name + '.' : 'Top rank. Legend.') + ' Level ' + bt.level + '.</p>';
-    } else if (bt && bt.battles) {
-      bx += shield('') + '<div class="lab">Battle</div><b class="rank">Level ' + bt.level + '</b><p class="note" style="margin-bottom:4px">' + bt.w + ' wins so far. Play Quick Match to get a rank.</p>';
-    } else {
-      bx += shield('') + '<div class="lab">Battle mode</div><b class="rank">1v1 SAT battles</b><p class="note">Race a friend or a bot. Win XP, badges and a rank.</p>';
-    }
-    if (bt && bt.battles) bx += '<div class="xpbar" aria-label="XP to next level"><i style="width:' + Math.round(bt.into / bt.need * 100) + '%"></i></div>';
-    bx += '<a class="mini" href="battle.html">' + (bt && bt.battles ? 'Battle again ⚔' : 'Start a battle ⚔') + '</a></section>';
-
-    var tickets = list.slice().reverse().map(ticket).join('');
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
-      '<h1 class="hello">' + hello + '</h1>' +
-      '<div class="bento">' + today + score + streak + wk + bx + '</div>' +
-      '<div class="sec"><h3>Your mocks</h3><a class="mini" href="mocks.html">See all</a></div>' +
-      '<div class="tickets">' + tickets + '</div>' +
+      '<div class="cap">' + todayLine() + '</div>' +
+      '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.</h1><p class="sub">' + sub + '</p>' +
+      today + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' +
+      '<div class="two">' + hist + wk + '</div>' +
+      '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>' +
       '<p class="foot">Your progress is saved on this device.</p></div>';
   }
 
@@ -262,11 +284,11 @@
     var shown = list.filter(function (m) { return filter === 'all' ? true : filter === 'done' ? m.st === 'done' : (m.st === 'open' || m.st === 'testing'); });
     var f = function (id, label) { return '<button data-filter="' + id + '" aria-pressed="' + (filter === id) + '">' + label + '</button>'; };
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('mocks') +
-      '<h1 class="hello">Every <u>mock</u>,<br>one place.</h1>' +
-      '<p class="sub">' + done.length + ' of ' + list.length + ' done' + (best ? ' · best ' + best : '') + ' · a new one every day</p>' +
+      '<div class="cap">' + done.length + ' of ' + list.length + ' done' + (best ? ' · best ' + best : '') + '</div>' +
+      '<h1 class="hello">Mocks</h1><p class="sub">A new mock every day. Open one to start, continue or review it.</p>' +
       '<div class="filters" role="group" aria-label="Show">' + f('all', 'All') + f('todo', 'To do') + f('done', 'Done') + '</div>' +
-      (shown.length ? '<div class="tgrid">' + shown.map(ticket).join('') + '</div>' : '<div class="empty">' + (filter === 'done' ? 'Nothing finished yet. Start with the newest mock.' : 'You’re all caught up. The next mock drops tomorrow.') + '</div>') +
-      '<p class="foot">Tap a mock to start, continue or review it. Each mock link you’ve shared before still works.</p></div>';
+      (shown.length ? '<div class="panel">' + mockTable(shown) + '</div>' : '<div class="empty">' + (filter === 'done' ? 'Nothing finished yet. Start with the newest mock.' : 'You’re all caught up. The next mock opens tomorrow.') + '</div>') +
+      '<p class="foot">Every mock link you’ve shared before still works.</p></div>';
   }
 
   /* ------------------------------------------------------------ Me */
@@ -274,27 +296,29 @@
     var list = allMocks(), pr = practice(), bt = battle(), seen = activeDays(list, pr, bt), sk = streakOf(seen), nm = name();
     var done = list.filter(function (m) { return m.st === 'done'; });
     var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
-    var stat = function (cls, lab, big, cap) { return '<section class="t ' + cls + '"><div class="lab">' + lab + '</div><b>' + big + '</b><span class="cap">' + cap + '</span></section>'; };
-    var hist = done.length ? '<div class="hist">' + done.slice().reverse().map(function (m) {
-      var w = Math.max(4, Math.min(100, (m.score - 400) / 12));
-      return '<a class="hrow" href="' + m.href + '"><span class="n">#' + m.e.n + '</span><span><div class="bar"><i style="width:' + w.toFixed(1) + '%"></i></div><div class="meta">' + esc(m.e.label) + ' · ' + fmtDay(m.e.date) + ' · R&amp;W ' + m.rw + ' · Math ' + m.math + '</div></span><span class="s">' + m.score + '</span></a>';
-    }).join('') + '</div>' : '<div class="empty">No finished mocks on this device yet.</div>';
+    var sub = function (t) { return '<p class="sub">' + t + '</p>'; };
+    var rows = done.slice().reverse().map(function (m) {
+      return '<tr><td class="mono">' + pad2(m.e.n) + '</td><td><a class="rl" href="' + m.href + '">' + esc(m.e.label) + '</a></td><td class="hm">' + fmtDay(m.e.date) + '</td>' +
+        '<td class="num mono hm">' + m.rw + '</td><td class="num mono hm">' + m.math + '</td><td class="num mono">' + m.score + '</td><td class="act"><a href="' + m.href + '">Review</a></td></tr>';
+    }).join('');
+    var table = done.length ? '<table class="tbl"><thead><tr><th>No.</th><th>Mock</th><th class="hm">Date</th><th class="num hm">R&amp;W</th><th class="num hm">Math</th><th class="num">Total</th><th class="act"><span class="sr">Action</span></th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<p class="empty">No finished mocks on this device yet.</p>';
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('me') +
-      '<div class="idrow"><span class="me big" aria-hidden="true">' + esc((nm || '?').charAt(0).toUpperCase()) + '</span><div><h1>' + esc(nm || 'You') + '</h1>' +
-      '<form class="namefm" id="nameFm" style="margin-top:10px"><label class="sr" for="nameIn">Your name</label><input id="nameIn" maxlength="40" autocomplete="name" placeholder="Your name" value="' + esc(get('isatprep:name') || '') + '"><button class="mini" type="submit">Save</button></form></div></div>' +
-      '<div class="stat4">' +
-        stat('score', 'Best score', best || '—', done.length + ' of ' + list.length + ' mocks done') +
-        stat('streak', 'Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), sk.today ? 'Active today' : 'Not yet today') +
-        stat('weak', 'Practice', pr.answered, pr.answered ? Math.round(pr.ok / pr.answered * 100) + '% right' : 'questions answered') +
-        stat('battle', 'Battle', bt && bt.rank ? esc(bt.rank.name) : bt && bt.battles ? 'Lvl ' + bt.level : '—', bt && bt.battles ? bt.w + 'W · ' + bt.l + 'L · ' + bt.d + 'D' : 'No battles yet') +
-      '</div>' +
-      '<div class="sec"><h3>Score history</h3></div>' + hist +
-      '<div class="sec"><h3>Settings</h3></div>' +
-      '<section class="t plain">' +
-        '<div class="setrow"><span><b>Night mode</b><br><span class="cap" style="color:var(--soft)">Same setting as the mocks, Practice and Battle.</span></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
-        (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><br><span class="cap" style="color:var(--soft)">New mocks are posted there every day.</span></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
-        '<div class="setrow"><span><b>Where your progress lives</b><br><span class="cap" style="color:var(--soft)">On this device and browser only, for now. Accounts that sync across devices are coming.</span></span></div>' +
-      '</section><p class="foot">isatprep</p></div>';
+      '<div class="idrow"><span class="me big" aria-hidden="true">' + esc((nm || '?').charAt(0).toUpperCase()) + '</span><div><div class="cap">Your profile</div><h1>' + esc(nm || 'You') + '</h1>' +
+      '<form class="namefm" id="nameFm"><label class="sr" for="nameIn">Your name</label><input id="nameIn" maxlength="40" autocomplete="name" placeholder="Your name" value="' + esc(get('isatprep:name') || '') + '"><button class="mini" type="submit">Save</button></form></div></div>' +
+      '<section class="metrics">' +
+        cell('Best score', best || '—', sub(done.length + ' of ' + list.length + ' mocks done')) +
+        cell('Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), sub(sk.today ? 'Active today' : 'Not yet today')) +
+        cell('Practice', pr.answered, sub(pr.answered ? Math.round(pr.ok / pr.answered * 100) + '% right' : 'Questions answered')) +
+        cell('Battle', bt && bt.rank ? esc(bt.rank.name) : bt && bt.battles ? 'Level ' + bt.level : '—', sub(bt && bt.battles ? bt.w + 'W · ' + bt.l + 'L · ' + bt.d + 'D' : 'No battles yet')) +
+      '</section>' +
+      '<div class="two"><div class="panel"><h3>Score history</h3><div class="box">' + chart(done) + '</div></div>' +
+      '<div class="panel"><h3>Finished mocks</h3>' + table + '</div></div>' +
+      '<div class="panel"><h3>Settings</h3><div class="setbox">' +
+        '<div class="setrow"><span><b>Night mode</b><small>Same setting as the mocks, Practice and Battle.</small></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
+        (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
+        '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only, for now. Accounts that sync across devices are coming.</small></span></div>' +
+      '</div></div><p class="foot">isatprep</p></div>';
     $('#nameFm').addEventListener('submit', function (ev) {
       ev.preventDefault(); var v = ($('#nameIn').value || '').trim().slice(0, 40);
       if (v) set('isatprep:name', v); else { try { localStorage.removeItem('isatprep:name'); } catch (e) { } }

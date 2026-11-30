@@ -46,7 +46,7 @@
   if (!document.querySelector('link[data-isat-font]')) {
     var f = document.createElement('link');
     f.rel = 'stylesheet'; f.setAttribute('data-isat-font', '1');
-    f.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap';
+    f.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap';
     document.head.appendChild(f);
   }
 

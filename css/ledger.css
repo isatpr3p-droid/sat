@@ -1,0 +1,302 @@
+/* isatprep · "Ledger" look for the start, results and hub screens of the mock, Practice and Battle pages.
+   Only screens tagged .stk get it (app.js, practice.js, battle.js add the class). Test screens, breaks, battle
+   questions, matchmaking and the VS intro keep their plain look on purpose. Loaded after app.css / practice.css / battle.css.
+   Tokens match css/hub.css (Home, Mocks, Me). */
+
+/* ------------------------------------------------------------------ tokens */
+.app.stk, body:has(> .app.stk) {
+  --l-bg: #f7f7f5; --l-paper: #fff; --l-ink: #141414; --l-soft: #62625d; --l-hair: #dcdcd6; --l-fog: #eeeee9;
+  --l-acc: #0f5c3e; --l-accbg: #e6efe9; --l-red: #a3321f; --l-redbg: #f6e4df; --l-warn: #7a5200; --l-warnbg: #f5ecd7;
+  --l-font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --l-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* re-point the old palette so anything not restyled below (pop-ups, review panels) still fits */
+  --ink: var(--l-ink); --ink-2: var(--l-soft); --muted: var(--l-soft); --line: var(--l-hair); --line-2: var(--l-hair);
+  --bg: var(--l-bg); --panel: var(--l-paper);
+  --brand: var(--l-ink); --brand-ink: var(--l-ink); --brand-50: var(--l-fog); --brand-100: var(--l-hair); --brand-200: #b9b9b2;
+  --grad: var(--l-ink); --shadow: none;
+}
+html[data-theme="dark"] .app.stk, html[data-theme="dark"] body:has(> .app.stk) {
+  --l-bg: #121312; --l-paper: #1a1b1a; --l-ink: #ededea; --l-soft: #a3a39c; --l-hair: #30312f; --l-fog: #242523;
+  --l-acc: #6cc79a; --l-accbg: #1c3328; --l-red: #ec8a76; --l-redbg: #3b231e; --l-warn: #e0b25c; --l-warnbg: #3a2f1a;
+  --brand-200: #55564f;
+}
+.app.stk { font-family: var(--l-font); background: var(--l-bg); color: var(--l-ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+body:has(> .app.stk) { background: var(--l-bg); }
+.app.stk button, .app.stk input, .app.stk select { font-family: inherit; }
+.app.stk a { color: inherit; }
+.app.stk :focus-visible { outline: 2px solid var(--l-acc); outline-offset: 2px; }
+.app.stk h1, .app.stk h2, .app.stk h3 { letter-spacing: -.025em; }
+.app.stk .foot { color: var(--l-soft); }
+
+/* ------------------------------------------------------------------ header */
+.app.stk .brandbar { border-bottom: 1px solid var(--l-hair); max-width: none; padding-left: max(16px, calc((100% - 1180px) / 2 + 16px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 16px)); margin-bottom: 8px; }
+.app.stk .wordmark { color: var(--l-ink); font-weight: 600; font-size: 18px; letter-spacing: -.02em; gap: 9px; }
+.app.stk .wm-mark { display: inline-block; width: 10px; height: 10px; background: var(--l-acc); }
+.app.stk .wm-mark svg { display: none; }
+.app.stk .theme-pill, .app.stk .btn.ghost, .app.stk .back-btn {
+  background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); box-shadow: none; border-radius: 6px; font-weight: 500;
+}
+.app.stk .theme-pill:hover, .app.stk .btn.ghost:hover:not(:disabled), .app.stk .back-btn:hover { border-color: var(--l-ink); background: var(--l-paper); }
+.app.stk .pill.warn { background: var(--l-warnbg); color: var(--l-warn); border: 0; border-radius: 4px; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .upload { background: var(--l-paper); border: 1px solid var(--l-hair); border-radius: 4px; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .upload.ok { background: var(--l-accbg); color: var(--l-acc); border-color: transparent; }
+.app.stk .upload.bad { background: var(--l-redbg); color: var(--l-red); border-color: transparent; }
+.app.stk .upload:empty { display: none; }
+
+/* ------------------------------------------------------------------ buttons */
+.app.stk .btn { border-radius: 6px; font-weight: 600; box-shadow: none; }
+.app.stk .btn.primary { background: var(--l-ink); color: var(--l-bg); border: 1px solid var(--l-ink); }
+.app.stk .btn.primary:hover:not(:disabled) { background: var(--l-ink); opacity: .88; }
+.app.stk .btn.primary:disabled { opacity: .45; }
+.app.stk .btn.primary .spin { border-color: color-mix(in srgb, var(--l-bg) 30%, transparent); border-top-color: var(--l-bg); }
+.app.stk .btn.white { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); }
+.app.stk .btn.glass { background: transparent; color: var(--l-ink); border: 1px solid var(--l-hair); }
+.app.stk .btn.glass:hover, .app.stk .btn.white:hover { border-color: var(--l-ink); }
+.app.stk .link-btn { color: var(--l-ink); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.app.stk .mini-btn { border: 1px solid var(--l-hair); border-radius: 6px; font-weight: 600; }
+.app.stk .pill-btn { border: 1px solid var(--l-hair); background: var(--l-paper); color: var(--l-ink); border-radius: 6px; font-weight: 500; }
+
+/* ------------------------------------------------------------------ welcome (mock + practice) */
+.app.stk .hero { gap: 20px; }
+.app.stk .hero-copy { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .hero-copy::before, .app.stk .hero-copy::after { display: none; }
+.app.stk .eyebrow { background: none; color: var(--l-acc); padding: 0; border-radius: 0; font: 500 12px var(--l-mono); letter-spacing: .06em; }
+.app.stk .eyebrow svg { display: none; }
+.app.stk .hero h1 { font-weight: 600; letter-spacing: -.03em; line-height: 1.08; margin-top: 12px; }
+.app.stk .hero-copy p { color: var(--l-soft); }
+.app.stk .chips { gap: 0; border-top: 1px solid var(--l-hair); border-bottom: 1px solid var(--l-hair); }
+.app.stk .chips span { background: none; color: var(--l-ink); border: 0; border-radius: 0; padding: 10px 18px 10px 0; font: 500 14px var(--l-mono); }
+.app.stk .chips span + span { padding-left: 18px; border-left: 1px solid var(--l-hair); }
+.app.stk .chips svg { color: var(--l-soft); }
+.app.stk .chips .dd { box-shadow: none; }
+.app.stk .pill.soft { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font-weight: 500; margin: 0 0 18px; }
+.app.stk .rules-card { background: none; color: var(--l-ink); border: 0; border-top: 1px solid var(--l-hair); border-radius: 0; padding: 16px 0 0; box-shadow: none; }
+.app.stk .rules-card h2 { font: 500 12px var(--l-mono); letter-spacing: .06em; color: var(--l-soft); opacity: 1; }
+.app.stk .rl-ico { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .rule-list b { font-weight: 600; }
+.app.stk .rule-list p { opacity: 1; color: var(--l-soft); }
+
+.app.stk .start-card { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .start-card h2 { font-size: 22px; font-weight: 600; }
+.app.stk .field > span, .app.stk .field-lbl { color: var(--l-ink); font-weight: 600; }
+.app.stk .field input { border: 1px solid var(--l-hair); border-radius: 6px; background: var(--l-paper); color: var(--l-ink); }
+.app.stk .field input:focus { border-color: var(--l-ink); box-shadow: 0 0 0 3px var(--l-accbg); }
+.app.stk .at-input b { color: var(--l-soft); font-weight: 500; }
+.app.stk .agree { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .agree input { accent-color: var(--l-ink); }
+.app.stk .field-err { color: var(--l-red); font-weight: 500; }
+.app.stk .fine { color: var(--l-soft); }
+.app.stk .fine a { font-weight: 600; }
+.app.stk .warn-text { color: var(--l-red); }
+
+/* practice: mode cards + stats */
+.app.stk .mode-card { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 8px; box-shadow: none; }
+.app.stk .mode-card:hover { border-color: var(--l-ink); }
+.app.stk .mode-card.on { background: var(--l-paper); border-color: var(--l-ink); box-shadow: inset 0 0 0 1px var(--l-ink); }
+.app.stk .mode-card small { color: var(--l-soft); }
+.app.stk .mc-ico, .app.stk .mc-ico.untimed, .app.stk .mc-ico.rush { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .mode-card.on .mc-ico { background: var(--l-accbg); color: var(--l-acc); border-color: transparent; }
+.app.stk .wb-stats { gap: 0; border-top: 1px solid var(--l-hair); border-bottom: 1px solid var(--l-hair); }
+.app.stk .wb-stats > div { background: none; border: 0; border-radius: 0; padding: 12px 12px 12px 0; }
+.app.stk .wb-stats > div + div { padding-left: 12px; border-left: 1px solid var(--l-hair); }
+.app.stk .wb-stats b { font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.app.stk .wb-stats span { color: var(--l-soft); font: 500 11.5px var(--l-mono); letter-spacing: .04em; text-transform: uppercase; }
+
+/* ------------------------------------------------------------------ message screens (opens soon / closed / not found) */
+.app.stk .msg-card { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .msg-card h1 { font-weight: 600; font-size: 26px; }
+.app.stk .msg-card p { color: var(--l-soft); }
+.app.stk .msg-ico { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 8px; }
+.app.stk .countdown { color: var(--l-ink); font: 500 40px var(--l-mono); letter-spacing: 0; }
+
+/* ------------------------------------------------------------------ results (mock + practice report) */
+.app.stk .score-hero { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .score-hero::before { display: none; }
+.app.stk .score-hero h1 { font-weight: 600; letter-spacing: -.03em; }
+.app.stk .score-hero p { opacity: 1; color: var(--l-soft); }
+.app.stk .eyebrow.light { background: none; }
+.app.stk .sh-score, .app.stk .rring { background: none; border: 0; box-shadow: none; }
+.app.stk .sr-bg { stroke: var(--l-hair); }
+.app.stk .sr-fg { stroke: var(--l-ink); }
+.app.stk .rring:nth-child(2) .sr-fg { stroke: var(--l-acc); }
+.app.stk .sr-txt, .app.stk .rring > div { color: var(--l-ink); }
+.app.stk .sr-txt b { font-weight: 500; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+.app.stk .sec-card, .app.stk .panel, .app.stk .locked { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .sec-card .sc-top { font: 500 12px var(--l-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--l-soft); }
+.app.stk .panel h2 { font-weight: 600; font-size: 17px; }
+.app.stk .sc-score { font-weight: 500; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.app.stk .sc-bar, .app.stk .dom-bar { height: 4px; background: var(--l-hair); border: 0; border-radius: 0; }
+.app.stk .sc-bar i, .app.stk .dom-bar i { border-radius: 0; border: 0; background: var(--l-ink); }
+.app.stk .dom-bar i.hi { background: var(--l-acc); }
+.app.stk .dom-bar i.mid { background: #b8892b; }
+.app.stk .dom-bar i.lo { background: var(--l-red); }
+.app.stk .route { border: 0; border-radius: 4px; color: var(--l-ink); background: var(--l-fog); font-family: var(--l-mono); font-weight: 500; }
+.app.stk .route.hard { background: var(--l-accbg); color: var(--l-acc); }
+.app.stk .route.easy { background: var(--l-fog); color: var(--l-soft); }
+.app.stk .meta-row { border-bottom-color: var(--l-hair); }
+.app.stk .meta-row span { color: var(--l-soft); }
+.app.stk .domains h3 { font: 500 12px var(--l-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--l-soft); }
+
+.app.stk .tabs { border-bottom: 1px solid var(--l-hair); gap: 22px; padding: 0; }
+.app.stk .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--l-soft); padding: 10px 0; margin: 0 0 -1px; font-weight: 500; box-shadow: none; }
+.app.stk .tab.on { color: var(--l-ink); border-bottom-color: var(--l-ink); background: none; }
+.app.stk .res-cell, .app.stk .rr-n { border: 1px solid var(--l-hair); border-radius: 4px; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .res-cell.ok, .app.stk .rr-n.ok { background: var(--l-accbg); color: var(--l-acc); border-color: transparent; }
+.app.stk .res-cell.bad, .app.stk .rr-n.bad { background: var(--l-redbg); color: var(--l-red); border-color: transparent; }
+.app.stk .res-cell.om, .app.stk .rr-n.om { background: var(--l-fog); color: var(--l-soft); border-color: transparent; }
+.app.stk .res-cell:hover { box-shadow: 0 0 0 1px var(--l-ink); }
+.app.stk .res-row { color: var(--l-ink); border-bottom-color: var(--l-hair); }
+.app.stk .res-row:hover { background: var(--l-fog); }
+.app.stk .res-rows { border-top-color: var(--l-ink); }
+.app.stk .rr-a b { color: var(--l-ink); }
+.app.stk .k.ok { color: var(--l-acc); } .app.stk .k.bad { color: var(--l-red); }
+.app.stk .locked { border-style: dashed; }
+.app.stk .locked svg { color: var(--l-soft); }
+
+/* practice report extras */
+.app.stk .share-card { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .scard-top .wm-text { color: var(--l-ink); }
+.app.stk .scard-top > span:not(.wm-mark):not(.wm-text) { background: var(--l-fog); border: 0; border-radius: 4px; font-family: var(--l-mono); }
+.app.stk .scard-grid > div { background: none; border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .ti-chip { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; font-weight: 500; }
+.app.stk .ti-chip:hover { border-color: var(--l-ink); background: var(--l-paper); color: var(--l-ink); }
+.app.stk .sk-row .mini-btn { color: var(--l-ink); }
+.app.stk .dtag { border: 0; border-radius: 4px; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .dtag.e { background: var(--l-accbg); color: var(--l-acc); }
+.app.stk .dtag.m { background: var(--l-warnbg); color: var(--l-warn); }
+.app.stk .dtag.h { background: var(--l-redbg); color: var(--l-red); }
+
+/* ------------------------------------------------------------------ battle: hub */
+.app.stk .gbtn { --c: var(--l-ink); background: var(--l-ink); color: var(--l-bg); border: 1px solid var(--l-ink); border-radius: 6px; box-shadow: none; font-weight: 600; letter-spacing: 0; height: 46px; }
+.app.stk .gbtn:hover:not(:disabled) { filter: none; opacity: .88; }
+.app.stk .gbtn:active:not(:disabled) { transform: none; box-shadow: none; }
+.app.stk .gbtn.sm { box-shadow: none; height: 40px; border-radius: 6px; }
+.app.stk .gbtn.white, .app.stk .gbtn.glass3, .app.stk .gbtn.green, .app.stk .gbtn.tg { background: var(--l-paper); color: var(--l-ink); border-color: var(--l-hair); box-shadow: none; }
+.app.stk .gbtn.white:hover:not(:disabled), .app.stk .gbtn.glass3:hover:not(:disabled), .app.stk .gbtn.green:hover:not(:disabled), .app.stk .gbtn.tg:hover:not(:disabled) { border-color: var(--l-ink); opacity: 1; }
+.app.stk .gbtn:disabled { background: var(--l-fog); color: var(--l-soft); border-color: var(--l-hair); box-shadow: none; }
+
+.app.stk .resume-card { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-left: 3px solid var(--l-warn); border-radius: 8px; box-shadow: none; }
+.app.stk .resume-card span { color: var(--l-soft); }
+.app.stk .pcard { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .pc-glow { display: none; }
+.app.stk .pc-av .av { box-shadow: none; border: 1px solid var(--l-hair); }
+.app.stk .lr-bg { stroke: var(--l-hair); }
+.app.stk .lr-fg { stroke: var(--l-ink); }
+.app.stk .pc-lvl { background: var(--l-ink); color: var(--l-bg); border: 2px solid var(--l-paper); font-family: var(--l-mono); font-weight: 500; }
+.app.stk .pc-name { font-weight: 600; letter-spacing: -.03em; }
+.app.stk .pc-edit { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .pc-edit:hover { border-color: var(--l-ink); background: var(--l-paper); }
+.app.stk .pc-lv { font-weight: 500; }
+.app.stk .pc-lv span { opacity: 1; color: var(--l-soft); }
+.app.stk .xpbar { height: 4px; background: var(--l-hair); border: 0; border-radius: 0; }
+.app.stk .xpbar i { background: var(--l-ink); box-shadow: none; border-radius: 0; }
+.app.stk .xpbar.big { background: var(--l-hair); border: 0; }
+.app.stk .xpbar.big i { background: var(--l-acc); border: 0; }
+.app.stk .pc-rank { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font-weight: 500; }
+.app.stk .pc-rank:hover { background: var(--l-hair); }
+.app.stk .pc-stats { gap: 0; border-top: 1px solid var(--l-hair); border-bottom: 1px solid var(--l-hair); }
+.app.stk .st { background: none; color: var(--l-ink); border: 0; border-radius: 0; text-align: left; padding: 10px 12px; }
+.app.stk .st + .st { border-left: 1px solid var(--l-hair); }
+.app.stk .st b { font-weight: 500; letter-spacing: -.03em; }
+.app.stk .st small { opacity: 1; color: var(--l-soft); font: 500 11px var(--l-mono); letter-spacing: .04em; text-transform: uppercase; }
+
+.app.stk .hub-h h2 { font-size: 22px; font-weight: 600; }
+.app.stk .daily { background: var(--l-accbg); color: var(--l-acc); border: 0; border-radius: 4px; font: 500 12px var(--l-mono); transform: none; }
+.app.stk .mode { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; min-height: 0; }
+.app.stk .mode::before, .app.stk .mode::after { display: none; }
+.app.stk .mode:hover:not(.soon) { transform: none; box-shadow: none; border-color: var(--l-ink); }
+.app.stk .mode:active:not(.soon) { transform: none; box-shadow: none; }
+.app.stk .mode:hover:not(.soon) .mode-ico { animation: none; }
+.app.stk .mode-art { background: var(--l-fog); border: 1px solid var(--l-hair); border-radius: 8px; box-shadow: none; width: 52px; height: 52px; }
+.app.stk .mode-ico svg { filter: none; color: var(--l-ink); width: 26px; height: 26px; }
+.app.stk .m-quick .mode-art { background: var(--l-accbg); border-color: transparent; }
+.app.stk .m-quick .mode-ico svg { color: var(--l-acc); }
+.app.stk .mode-txt b { font-weight: 600; letter-spacing: -.025em; font-size: 20px; }
+.app.stk .mode-txt small { opacity: 1; color: var(--l-soft); font: 500 11.5px var(--l-mono); letter-spacing: .06em; }
+.app.stk .mode-desc { opacity: 1; color: var(--l-soft); }
+.app.stk .mode-cta { background: var(--l-ink); color: var(--l-bg); border: 0; border-radius: 6px; box-shadow: none; font-weight: 600; }
+.app.stk .mode-soon { background: var(--l-fog); color: var(--l-soft); border: 0; border-radius: 4px; font-weight: 500; }
+.app.stk .mode.soon { filter: none; opacity: .75; }
+
+.app.stk .hpanel, .app.stk .howto { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .hp-head h3 { font-weight: 600; font-size: 16px; }
+.app.stk .hp-head h3 svg, .app.stk .howto summary svg { color: var(--l-soft); }
+.app.stk .chip-soft { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font-weight: 500; }
+.app.stk .hp-p, .app.stk .howto ul { color: var(--l-soft); }
+.app.stk .ld small, .app.stk .bdg small { color: var(--l-soft); }
+.app.stk .bdg i { border-radius: 8px; box-shadow: none; }
+.app.stk .bdg.got i { border: 1px solid transparent; background: var(--l-accbg); color: var(--l-acc); box-shadow: none; }
+.app.stk .bdg.got small { color: var(--l-ink); }
+.app.stk .rc-row { border-bottom-color: var(--l-hair); }
+.app.stk .rc-res { border: 0; border-radius: 4px; color: var(--l-soft); background: var(--l-fog); font-family: var(--l-mono); font-weight: 500; }
+.app.stk .rc-res.w { background: var(--l-accbg); color: var(--l-acc); } .app.stk .rc-res.l { background: var(--l-redbg); color: var(--l-red); }
+.app.stk .rc-txt small { color: var(--l-soft); }
+.app.stk .joinbar { border: 1px solid var(--l-hair); box-shadow: none; background: var(--l-paper); color: var(--l-ink); border-radius: 10px; }
+.app.stk .joinbar input { border: 1px solid var(--l-hair); background: var(--l-paper); color: var(--l-ink); border-radius: 6px; font-family: var(--l-mono); }
+.app.stk .joinbar input:focus { border-color: var(--l-ink); box-shadow: 0 0 0 3px var(--l-accbg); }
+.app.stk .joinbar .jb-ico { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 6px; }
+.app.stk .live-pill { background: var(--l-accbg); color: var(--l-acc); border: 0; border-radius: 4px; font-weight: 500; }
+.app.stk .live-pill i { background: var(--l-acc); }
+.app.stk .lb-tabs { border: 1px solid var(--l-hair); background: var(--l-paper); border-radius: 6px; }
+.app.stk .lbt { font-weight: 500; border-radius: 4px; }
+.app.stk .lbt.on { background: var(--l-ink); color: var(--l-bg); box-shadow: none; }
+.app.stk .lb-row { border-radius: 6px; }
+.app.stk .lb-row.me { background: var(--l-accbg); color: var(--l-ink); border: 0; }
+
+/* ------------------------------------------------------------------ battle: subject + opponent pick */
+.app.stk .flow-step, .app.stk .flow-step.m-quick, .app.stk .flow-step.m-friend { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font: 500 12.5px var(--l-mono); }
+.app.stk .flow-title { font-weight: 600; letter-spacing: -.03em; }
+.app.stk .flow-sub { color: var(--l-soft); }
+.app.stk .subj, .app.stk .oc { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: none; }
+.app.stk .subj:hover, .app.stk .oc:hover { transform: none; box-shadow: none; border-color: var(--l-ink); }
+.app.stk .subj:active, .app.stk .oc:active { transform: none; box-shadow: none; }
+.app.stk .oc:hover .opp-face { animation: none; }
+.app.stk .subj-ico { background: var(--l-fog); color: var(--l-ink); border: 1px solid var(--l-hair); box-shadow: none; border-radius: 10px; width: 64px; height: 64px; }
+.app.stk .s-mixed .subj-ico { background: var(--l-accbg); color: var(--l-acc); border-color: transparent; }
+.app.stk .subj b, .app.stk .oc b { font-weight: 600; letter-spacing: -.02em; }
+.app.stk .subj small, .app.stk .oc small { color: var(--l-soft); }
+.app.stk .subj-time, .app.stk .opp-rec { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .subj-last, .app.stk .oc .opp-last { background: var(--l-accbg); color: var(--l-acc); border: 0; border-radius: 4px; transform: none; font-family: var(--l-mono); font-weight: 500; }
+.app.stk .opp-xp { background: var(--l-fog); color: var(--l-ink); border: 0; border-radius: 4px; font-family: var(--l-mono); }
+.app.stk .o-rookie, .app.stk .o-ace, .app.stk .o-legend { background: var(--l-paper); box-shadow: none; }
+
+/* ------------------------------------------------------------------ battle: results */
+.app.stk .res-top { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-top: 3px solid var(--l-soft); border-radius: 10px; box-shadow: none; }
+.app.stk .res-top.w { border-top-color: var(--l-acc); }
+.app.stk .res-top.l { border-top-color: var(--l-red); }
+.app.stk .res-top::before { display: none; }
+.app.stk .res-banner, .app.stk .res-top.w .res-banner { color: var(--l-ink); text-shadow: none; font-weight: 600; letter-spacing: -.03em; }
+.app.stk .res-top.w .res-banner { color: var(--l-acc); }
+.app.stk .res-sub { opacity: 1; color: var(--l-soft); font-weight: 500; }
+.app.stk .fb-side { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 8px; box-shadow: none; }
+.app.stk .fb-side.win { background: var(--l-accbg); border-color: var(--l-acc); box-shadow: none; }
+.app.stk .fb-side .av, .app.stk .fb-side .bot-face { box-shadow: none; }
+.app.stk .fb-side .av { border: 1px solid var(--l-hair); }
+.app.stk .fb-vs { opacity: 1; color: var(--l-soft); font-family: var(--l-mono); }
+.app.stk .rewards .rw-total, .app.stk .rw-line b, .app.stk .rw-lv.up { color: var(--l-ink); }
+.app.stk .rw-line b { color: var(--l-acc); font-family: var(--l-mono); font-weight: 500; }
+.app.stk .rw-line, .app.stk .bs-row { background: none; border: 0; border-bottom: 1px solid var(--l-hair); border-radius: 0; }
+.app.stk .new-badges { background: var(--l-accbg); border: 0; border-radius: 8px; color: var(--l-ink); }
+.app.stk .new-badges small, .app.stk .new-badges .bdg small { color: var(--l-ink); }
+.app.stk .rw-rank { color: var(--l-soft); }
+
+/* ------------------------------------------------------------------ pop-ups opened from these screens (not from tests) */
+body:has(> .app.stk) .modal { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); border-radius: 10px; box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .35); font-family: var(--l-font); }
+body:has(> .app.stk) .modal-head h2 { font-weight: 600; letter-spacing: -.02em; }
+body:has(> .app.stk) .modal .btn { border-radius: 6px; font-weight: 600; box-shadow: none; }
+body:has(> .app.stk) .modal .btn.primary { background: var(--l-ink); color: var(--l-bg); border: 1px solid var(--l-ink); }
+body:has(> .app.stk) .modal .btn.ghost { background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); }
+body:has(> .app.stk) .modal .field input { border: 1px solid var(--l-hair); border-radius: 6px; background: var(--l-paper); color: var(--l-ink); }
+body:has(> .app.stk) .modal .field input:focus { border-color: var(--l-ink); box-shadow: 0 0 0 3px var(--l-accbg); }
+body:has(> .app.stk) .pf-av { border-radius: 8px; }
+body:has(> .app.stk) .pf-av.on { border-color: var(--l-ink); background: var(--l-accbg); }
+
+/* ------------------------------------------------------------------ dark rules in app.css / battle.css that are stronger than the ones above */
+html[data-theme="dark"] .app.stk .btn.ghost:hover:not(:disabled) { background: var(--l-paper); color: var(--l-ink); border-color: var(--l-ink); }
+html[data-theme="dark"] .app.stk .res-top .gbtn.white { background: var(--l-paper); color: var(--l-ink); border-color: var(--l-hair); }
+@media (max-width: 640px) {
+  .app.stk .chips { flex-direction: column; }
+  .app.stk .chips span { padding: 9px 0; }
+  .app.stk .chips span + span { padding-left: 0; border-left: 0; border-top: 1px solid var(--l-hair); }
+}
