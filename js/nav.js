@@ -9,6 +9,8 @@
     { id: 'practice', href: 'practice.html', label: 'Practice', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>' },
     { id: 'battle', href: 'battle.html', label: 'Battle', icon: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>' },
     { id: 'community', href: 'community.html', label: 'Community', icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>' },
+    // top: only in the page header's tab row (wide screens); phones reach Messages from the chat icon in the header
+    { id: 'messages', href: 'messages.html', label: 'Messages', top: true, icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/>' },
     { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
   ];
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
@@ -18,7 +20,7 @@
   function el() {
     var n = document.createElement('nav');
     n.className = 'isat-tabbar'; n.setAttribute('aria-label', 'Main');
-    n.innerHTML = TABS.map(function (t) {
+    n.innerHTML = TABS.filter(function (t) { return !t.top; }).map(function (t) {
       return '<a href="' + t.href + '"' + (t.id === ACTIVE ? ' class="on" aria-current="page"' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t.icon + '</svg>' + t.label + '</a>';
     }).join('');
@@ -68,6 +70,8 @@
       link.setAttribute('aria-label', unread ? 'Messages, ' + unread + ' unread' : 'Messages');
       link.innerHTML = DM_ICON + (unread ? '<span class="isat-badge">' + (unread > 9 ? '9+' : unread) + '</span>' : '');
     }
+    var tabLink = document.querySelector('#app .dnav a[href="messages.html"]');   // header tab row: count next to "Messages"
+    if (tabLink) tabLink.innerHTML = 'Messages' + (unread ? '<span class="isat-count">' + (unread > 9 ? '9+' : unread) + '</span>' : '');
     var meTab = bar.querySelector('a[href="profile.html"]');
     if (meTab) {
       var dot = meTab.querySelector('.isat-dot');
@@ -85,7 +89,7 @@
       setInterval(function () { if (!document.hidden) refreshBadge(); }, 60000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshBadge(); });
       var appEl = document.getElementById('app');
-      if (appEl && window.MutationObserver) new MutationObserver(function () { if (!appEl.querySelector('.top .isat-dm')) paintDm(); }).observe(appEl, { childList: true, subtree: true });
+      if (appEl && window.MutationObserver) new MutationObserver(function () { if (!appEl.querySelector('.top .isat-dm') || (unread && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
     });
   }
 

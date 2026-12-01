@@ -30,3 +30,7 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .isat-tabbar a { position: relative; }
 .isat-tabbar a .isat-dot { position: absolute; top: 7px; left: calc(50% + 7px); width: 8px; height: 8px; border-radius: 50%; background: #a3321f; }
 @media print { .isat-tabbar { display: none; } }
+
+/* "Messages" in the header tab row (wide screens): unread count, and no duplicate chat icon there */
+.isat-count { display: inline-block; margin-left: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red, #a3321f); color: #fff; font: 600 11px/18px var(--font, system-ui); text-align: center; box-sizing: border-box; vertical-align: 1px; }
+@media (min-width: 900px) { .top:has(.dnav a[href="messages.html"]) .isat-dm { display: none; } .top:has(.dnav a[href="messages.html"]) .isat-dm + .me { margin-left: auto; } }

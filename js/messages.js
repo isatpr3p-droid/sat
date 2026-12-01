@@ -60,7 +60,7 @@
   function header() {
     var tabs = (window.IsatNav && IsatNav.tabs) || [];
     return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
-      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '">' + t.label + '</a>'; }).join('') + '</nav>' +
+      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'messages' ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
       '<a class="me" href="profile.html" aria-label="Your profile">' + initial(me().first_name) + '</a></header>';
   }
   function toast(msg) {
