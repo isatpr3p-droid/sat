@@ -441,3 +441,6 @@ a.tool { text-decoration: none; }
 body.has-tabbar .sk-bar { bottom: calc(70px + env(safe-area-inset-bottom)); padding-bottom: 12px; }
 /* phones: the toolbar gained "Skills"; Battle stays reachable from the tab bar and the home screen */
 @media (max-width: 480px) { .ptb a.tool[href="battle.html"] { display: none; } }
+/* figures from question packs (images, loaded when the question opens) */
+.qfig { display: block; max-width: 100%; height: auto; margin: 4px auto 14px; border-radius: 4px; }
+.tile.w4 { font-size: 11px; letter-spacing: -.02em; }

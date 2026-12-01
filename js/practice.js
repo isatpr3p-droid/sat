@@ -196,7 +196,11 @@
     if (loading[sec]) { loading[sec].push(cb); return; }
     loading[sec] = [cb];
     if (window.IsatAccount && IsatAccount.protected()) {     // locked bank: unlocked with this member's key
-      var fin = function (ok) { if (ok) migrate(sec); var go = function () { if (ok) addMocks(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); }; if (ok) loadMocks(go); else go(); };
+      var fin = function (ok) {
+        if (ok) migrate(sec);
+        var go = function () { if (ok) { addMocks(sec); addPacks(sec); } var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
+        if (ok) loadMocks(function () { loadPacks(sec, go); }); else go();
+      };
       IsatAccount.loadContent('practice/bank-' + sec, BANK_VER).then(function (b) { if (Array.isArray(b)) BANK[sec] = b; fin(!!BANK[sec]); }, function () { fin(false); });
       return;
     }
@@ -228,7 +232,9 @@
     if (!m || m.len !== L.length) { m = IDX[sec] = { len: L.length, by: {} }; L.forEach(function (q) { m.by[q.n] = q; }); }
     return m.by[n];
   }
-  function qLabel(q) { return q.day ? 'D' + q.day + '·' + q.seq : String(q.n); }
+  // Bank questions show their number; past-mock and pack questions carry a group (g), its label (gl), a short tag and a number (s).
+  function qLabel(q) { return q.lb || String(q.n); }
+  function qNum(q) { return q.g ? q.s : q.n; }
 
   /* =================================================================== past mocks in the bank */
   // Every mock whose answers are open for everyone (revealAt passed, or no reveal date and closed/never closing) is
@@ -286,15 +292,49 @@
           seq++;
           var k = normText((q.passage || '') + (q.prompt || '')); if (!k || seen[k]) return; seen[k] = 1;   // Module 2 versions share questions
           var t = mockSkill(sec, day, mk, q);
-          B.push({ id: 'm' + day + '-' + q.id, n: day * 1000 + seq, day: day, seq: seq, mod: mk, d: mockDiff(m.e, mk), dom: t.dom, sk: t.sk,
+          B.push({ id: 'm' + day + '-' + q.id, n: day * 1000 + seq, day: day, seq: seq, s: seq, g: 'm' + day, gl: 'Day ' + day + ' mock', tag: 'Day ' + day + ' mock', lb: 'D' + day + '·' + seq, mod: mk, d: mockDiff(m.e, mk), dom: t.dom, sk: t.sk,
             t: q.type === 'spr' ? 'spr' : 'mcq', p: q.passage || '', q: q.prompt || '', x: q.explanation || '', c: q.choices, kv: q.type === 'spr' ? [].concat(q.answer).map(String) : q.answer });
         });
       });
     });
     B.withMocks = true; IDX[sec] = null;
   }
-  function bankCount(sec) { return qs(sec).filter(function (q) { return !q.day; }).length || SEC[sec].count; }
+  function bankCount(sec) { return qs(sec).filter(function (q) { return !q.g; }).length || SEC[sec].count; }
   function mockCount(sec) { return qs(sec).filter(function (q) { return q.day; }).length; }
+  function packCount(sec) { return qs(sec).filter(function (q) { return q.pk; }).length; }
+
+  function packTotal(sec) { return (window.PRACTICE_PACKS_META || []).reduce(function (t, p) { return t + (p.sec === sec ? p.count : 0); }, 0); }
+  function fmtN(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /* =================================================================== question packs (books added to Practice) */
+  // js/packs.js lists them; each is a locked file unlocked like the bank.
+  // They come after the bank and the past mocks; a pack question that is also a mock question is shown once (as the mock's).
+  var PACKS = { rw: { st: 0, wait: [], list: [] }, math: { st: 0, wait: [], list: [] } };
+  function loadPacks(sec, cb) {
+    var S = PACKS[sec];
+    if (S.st === 2) return cb();
+    S.wait.push(cb); if (S.st === 1) return; S.st = 1;
+    var fin = function () { S.st = 2; var w = S.wait; S.wait = []; w.forEach(function (f) { f(); }); };
+    var meta = (window.PRACTICE_PACKS_META || []).filter(function (p) { return p.sec === sec; });
+    if (!meta.length || !(window.IsatAccount && IsatAccount.protected())) return fin();
+    var got = {}, left = meta.length;
+    meta.forEach(function (p) {
+      IsatAccount.loadContent('practice/pack-' + p.id, p.v).then(function (pk) { if (pk && pk.qs) got[p.id] = pk; }, function () { })
+        .then(function () { if (--left === 0) { S.list = meta.map(function (p) { return got[p.id]; }).filter(Boolean); fin(); } });
+    });
+  }
+  function addPacks(sec) {
+    var B = BANK[sec]; if (!B || B.withPacks) return;
+    var seen = {}; B.forEach(function (q) { seen[normText(q.p + q.q)] = 1; });
+    PACKS[sec].list.forEach(function (pk) {
+      pk.qs.forEach(function (q) {
+        var k = normText(q.p + q.q); if (seen[k]) return; seen[k] = 1;
+        q.g = pk.id; q.gl = pk.title; q.tag = pk.tag; q.pk = pk.id; q.lb = pk.tag + ' · ' + q.s;
+        B.push(q);
+      });
+    });
+    B.withPacks = true; IDX[sec] = null;
+  }
 
   /* =================================================================== weak areas */
   // Accuracy per skill from this student's finished mocks (only mocks whose answers are open) and Practice first tries.
@@ -345,12 +385,12 @@
     var list = skillTable(sec), weak = list.filter(function (r) { return r.weak; }).sort(function (a, b) { return a.p - b.p; });
     var hasMock = list.some(function (r) { return r.mDone; });
     var doms = DOMS[sec].concat(list.map(function (r) { return r.dom; }).filter(function (d, i, a) { return DOMS[sec].indexOf(d) < 0 && a.indexOf(d) === i; }));
-    var mc = mockCount(sec);
+    var mc = mockCount(sec), pc = packCount(sec);
     $app.className = 'app page stk';
     $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="' + (P.user ? 'go' : 'home') + '">' + I.chevLeft + ' Back</button></div></header>' +
       '<main class="results skills-page">' +
       '<section class="sk-hero"><div class="eyebrow">' + I.target + ' Weak areas</div><h1>What do you want to work on?</h1>' +
-        '<p>Pick one skill or a few. You’ll only get questions from those skills, starting with the ones you haven’t tried.' + (mc ? ' Includes ' + mc + ' questions from past mocks.' : '') + '</p></section>' +
+        '<p>Pick one skill or a few. You’ll only get questions from those skills, starting with the ones you haven’t tried.' + (mc || pc ? ' Includes ' + [mc ? mc + ' from past mocks' : '', pc ? pc + ' from Question bank 2' : ''].filter(Boolean).join(' and ') + '.' : '') + '</p></section>' +
       '<div class="tabs sk-tabs">' + ['rw', 'math'].map(function (s) { return '<button class="tab' + (s === sec ? ' on' : '') + '" data-action="sk-sec" data-sec="' + s + '">' + SEC[s].name + '</button>'; }).join('') + '</div>' +
       (weak.length ? '<div class="sk-suggest"><div><b>Suggested for you</b><span>' + weak.map(function (r) { return esc(r.sk) + ' <em>' + pct(r.ok, r.done) + '%</em>'; }).join(' · ') + '</span><small>From ' + (hasMock ? 'your mock answers and ' : '') + 'your Practice first tries.</small></div><button class="btn ghost" data-action="sk-weak">Pick these</button></div>'
         : '<div class="sk-suggest quiet"><div><b>No suggestions yet</b><small>Finish a mock or answer a few questions in Practice and your weakest skills will show up here.</small></div></div>') +
@@ -431,7 +471,7 @@
         '<div class="hero-copy">' +
           '<div class="eyebrow">' + I.spark + ' Practice Mode</div>' +
           '<h1>SAT Question Bank</h1>' +
-          '<div class="chips"><span>' + I.book + ' 355 questions + past mocks</span><span>' + I.grid + ' R&amp;W 185 · Math 170</span><span><i class="dd e"></i><i class="dd m"></i><i class="dd h"></i> Easy · Medium · Hard</span></div>' +
+          '<div class="chips"><span>' + I.book + ' ' + fmtN(packTotal('rw') + packTotal('math') + 355) + ' questions + past mocks</span><span>' + I.grid + ' R&amp;W ' + fmtN(185 + packTotal('rw')) + ' · Math ' + fmtN(170 + packTotal('math')) + '</span><span><i class="dd e"></i><i class="dd m"></i><i class="dd h"></i> Easy · Medium · Hard</span></div>' +
           '<div class="rules-card"><h2>How it works</h2><ol class="rule-list">' + rules.map(function (r, i) {
             return '<li><span class="rl-ico">' + r[0] + '</span><div><b>' + (i + 1) + '. ' + r[1] + '</b><p>' + r[2] + '</p></div></li>';
           }).join('') + '</ol></div>' +
@@ -540,9 +580,9 @@
         (P.mode === 'rush' || hasTimeouts() ? '<span><i class="lg-b">' + BADGE.to + '</i>Timed out</span>' : '') + '</div>' +
       (list.length ? '<div class="tiles">' + list.map(function (q, i) {
         var s = status(sec, q.n), r = P.at[sec + ':' + q.n], prev = list[i - 1], g = '';
-        var grouped = list[list.length - 1].day;      // headings only when past-mock questions are in the list
-        if (grouped && (!prev || (prev.day || 0) !== (q.day || 0))) g = '<div class="tgroup">' + (q.day ? 'Day ' + q.day + ' mock' : 'Question bank') + '</div>';
-        return g + '<button class="tile d' + q.d + (s ? ' s-' + s : '') + (q.n === P.cur[sec] ? ' cur' : '') + '" data-action="goto" data-n="' + q.n + '" title="' + (q.day ? 'Day ' + q.day + ' mock · ' : '') + DIFF[q.d] + ' · ' + esc(q.sk) + '" aria-label="Question ' + qLabel(q) + ', ' + DIFF[q.d] + (s ? ', ' + statusWord(s) : ', not tried') + '">' + (q.day ? q.seq : q.n) +
+        var grouped = list[list.length - 1].g;      // headings only when past-mock or pack questions are in the list
+        if (grouped && (!prev || (prev.g || '') !== (q.g || ''))) g = '<div class="tgroup">' + esc(q.g ? q.gl : 'Question bank') + '</div>';
+        return g + '<button class="tile d' + q.d + (s ? ' s-' + s : '') + (q.n === P.cur[sec] ? ' cur' : '') + (qNum(q) > 999 ? ' w4' : '') + '" data-action="goto" data-n="' + q.n + '" title="' + (q.g ? esc(q.tag) + ' · ' : '') + DIFF[q.d] + ' · ' + esc(q.sk) + '" aria-label="Question ' + esc(qLabel(q)) + ', ' + DIFF[q.d] + (s ? ', ' + statusWord(s) : ', not tried') + '">' + qNum(q) +
           (s ? '<i class="tbadge ' + s + '">' + BADGE[s] + '</i>' : '') + (r && r.mk ? '<i class="tflag">' + I.bookmarkOn + '</i>' : '') + '</button>';
       }).join('') + '</div>' : '<div class="qm-empty">No questions match these filters.<button class="mini-btn" data-action="fclear">Show all</button></div>');
     var st = $('#fSt'), sk = $('#fSk');
@@ -565,8 +605,8 @@
     view.qStart = now();
     view.pendingAnswer = r.a != null && !r.rev && (r.wr || []).indexOf(r.a) < 0 ? r.a : null;
     view.rushLeft = null; view.lastTick = now();
-    var tags = '<span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="sktag">' + esc(q.sk) + '</span>' + (q.day ? '<span class="srctag">Day ' + q.day + ' mock</span>' : '');
-    var qhead = '<div class="qhead"><div class="qnum' + (q.day ? ' mk' : '') + '">' + (q.day ? q.seq : q.n) + '</div>' +
+    var tags = '<span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="sktag">' + esc(q.sk) + '</span>' + (q.g ? '<span class="srctag">' + esc(q.tag) + '</span>' : '');
+    var qhead = '<div class="qhead"><div class="qnum' + (q.g ? ' mk' : '') + '">' + qNum(q) + '</div>' +
       '<button class="mark-btn' + (r.mk ? ' on' : '') + '" data-action="mark" aria-pressed="' + !!r.mk + '">' + (r.mk ? I.bookmarkOn : I.bookmark) + '<span>Mark for Review</span></button>' +
       (dmOn() ? '<button class="mark-btn send-q" data-action="dm-share" title="Send this question to a friend">' + I.send + '<span>Send</span></button>' : '') +
       (q.t === 'mcq' ? '<button class="abc-btn' + (P.ui.abc ? ' on' : '') + '" data-action="abc" aria-pressed="' + !!P.ui.abc + '" title="Cross out choices">' + abcIcon(P.ui.abc) + '</button>' : '') + '</div>' +
@@ -994,7 +1034,7 @@
   function paintTutorHead() {
     var q = curQ(), r = P.at[chatKey()], ctx = $('#tuCtx'), left = $('#tuLeft'); if (!ctx) return;
     left.textContent = aiLeft() + ' / ' + AI_DAILY + ' left today';
-    ctx.innerHTML = '<span>' + SEC[P.sec].short + ' · Question ' + qLabel(q) + (q.day ? ' (Day ' + q.day + ' mock)' : '') + ' · ' + DIFF[q.d] + '</span>' + (revealed(r) ? '<em>Full explanations on</em>' : '<em>Hints only until you check your answer</em>');
+    ctx.innerHTML = '<span>' + SEC[P.sec].short + ' · Question ' + esc(q.g ? q.tag + ' #' + q.s : String(q.n)) + ' · ' + DIFF[q.d] + '</span>' + (revealed(r) ? '<em>Full explanations on</em>' : '<em>Hints only until you check your answer</em>');
     paintLog();
     var chips = $('#tuChips'); if (chips) chips.remove();
     if (!(chats[chatKey()] || []).length) {
