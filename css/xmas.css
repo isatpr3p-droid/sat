@@ -1,0 +1,106 @@
+/* isatprep · winter look (js/xmas.js turns it on with html.xmas until mid-January).
+   Snow behind the page, glass-bulb lights under the header, a Santa hat on the logo, stockings on the main
+   button of each start screen, holly on the main card, and a drawn snowflake on the loading screen.
+   Never shown on test, break, question or battle screens: those screens don't have the classes used here. */
+
+/* ------------------------------------------------------------------ snow (canvas drawn by js/xmas.js) */
+.xm-snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; display: block; }
+/* the Ledger screens paint their own background, which would hide the snow; the body has the same colour */
+html.xmas.xm-snowing .app.stk { background: transparent; }
+
+/* ------------------------------------------------------------------ loading screen */
+html.xmas .boot-mark {
+  width: 54px; height: 54px; border: 0; border-radius: 0; background: var(--xm-acc, #0f5c3e);
+  -webkit-mask: var(--xm-flake) center / contain no-repeat; mask: var(--xm-flake) center / contain no-repeat;
+  animation: xmSpin 6s linear infinite;
+}
+html.xmas .boot::before {
+  content: "isatprep"; order: 1; font: 600 19px/1 "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -.02em;
+  color: var(--xm-ink, #141414); padding-left: 20px;
+  background: linear-gradient(var(--xm-acc, #0f5c3e), var(--xm-acc, #0f5c3e)) left center / 11px 11px no-repeat;
+}
+html.xmas .boot:not(:has(.boot-mark))::before { content: none; }   /* error screens ("Couldn't load…"): text only */
+html.xmas .boot > .boot-mark { order: 0; }
+html.xmas .boot > :not(.boot-mark) { order: 2; }
+html.xmas .boot p { margin: 0; letter-spacing: .02em; }
+:root { --xm-flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-32 -32 64 64' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cg transform='rotate(0)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Cg transform='rotate(60)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Cg transform='rotate(120)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Cg transform='rotate(180)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Cg transform='rotate(240)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Cg transform='rotate(300)'%3E%3Cpath d='M0 0V-27M0-11L6.5-17.5M0-11L-6.5-17.5M0-19.5L5-24.5M0-19.5L-5-24.5'/%3E%3Ccircle cy='-28' r='1.4' fill='%23000'/%3E%3C/g%3E%3Ccircle r='4.2'/%3E%3C/svg%3E"); }
+html.xmas[data-theme="dark"] { --xm-acc: #6cc79a; --xm-ink: #ededea; }
+html.xmas[data-theme="dark"] .boot { color: #a3a39c; }
+@keyframes xmSpin { to { transform: rotate(360deg); } }
+
+/* ------------------------------------------------------------------ lights under the header (svg added by js/xmas.js) */
+html.xmas .top, html.xmas .app.stk .brandbar { position: relative; }
+html.xmas .app.stk .brandbar { margin-bottom: 32px; }
+.xm-lights { position: absolute; left: 0; right: 0; top: calc(100% - 4px); height: 26px; width: 100%; pointer-events: none; overflow: hidden; z-index: 1; }
+.xm-lights .xw { stroke: #3d3d3a; }
+.xm-lights .xc { fill: #5a5a54; }
+[data-theme="dark"] .xm-lights .xw { stroke: #6a6d68; }
+[data-theme="dark"] .xm-lights .xc { fill: #9a9d98; }
+.xm-lights .t0 { animation: xmTw 2.4s ease-in-out infinite; }
+.xm-lights .t1 { animation: xmTw 2.4s ease-in-out .8s infinite; }
+.xm-lights .t2 { animation: xmTw 2.4s ease-in-out 1.6s infinite; }
+@keyframes xmTw { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+
+/* ------------------------------------------------------------------ Santa hat on the logo square */
+html.xmas .logo i, html.xmas .app.stk .wordmark .wm-mark { position: relative; overflow: visible; }
+html.xmas .logo i::before, html.xmas .app.stk .wordmark .wm-mark::before {
+  content: ""; position: absolute; left: -8px; top: -14px; width: 26px; height: 20px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 15C5 6 11 1 18 3c2 1 3 4 4 7l-3-1c-2-2-5-2-7 1l-3 6z' fill='%23c0392b'/%3E%3Cpath d='M6 12c3-5 7-8 11-8' stroke='%23e0584a' stroke-width='.8' fill='none' opacity='.7'/%3E%3Cpath d='M4 13c5-1 11-1 17 0v4c-6-1-12-1-17 0z' fill='%23fff' stroke='%23ddd' stroke-width='.6'/%3E%3Ccircle cx='21.5' cy='10.5' r='2.2' fill='%23fff' stroke='%23ddd' stroke-width='.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ------------------------------------------------------------------ stockings on the main buttons */
+html.xmas .today .btn, html.xmas .app.stk #startBtn, html.xmas .app.stk .start-card .btn.primary.big { position: relative; overflow: visible; }
+html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after {
+  content: ""; position: absolute; right: -13px; top: -11px; width: 27px; height: 38px; pointer-events: none;
+  transform-origin: 50% 2px; animation: xmSway 3.4s ease-in-out infinite;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 24 34'%3E%3Cpath d='M4 9h16v11l3 4c2 7-5 8-5 8h-7c-7 0-7-7-7-7z' fill='%23b8322a'/%3E%3Cpath d='M4 12.5h16M4 15.5h16M4 18.5h16' stroke='%238f231c' stroke-width='.7' stroke-dasharray='1.2 1'/%3E%3Cpath d='M15.5 26c2.3-1 4.7-1 7.1.6.4 3-2 4.6-4.6 5.2h-3.2c.2-2 .3-3.8.7-5.8z' fill='%238f231c'/%3E%3Cpath d='M4 25.5c1.7-.5 3.3-.3 5 .8-.2 2.3.5 4 1.6 5.6C4.6 32 4 27 4 27z' fill='%238f231c'/%3E%3Cpath d='M6 21c4 .7 8.7.5 13-.5' stroke='%23d65046' stroke-width='.6' fill='none' opacity='.8'/%3E%3Cpath d='M2 3c6.7-1.3 13.3-1.3 20 0v6c-6.7-1-13.3-1-20 0z' fill='%23fff' stroke='%23e2e2e2' stroke-width='.5'/%3E%3Ccircle cx='4.5' cy='5.8' r='1.8' fill='%23fff'/%3E%3Ccircle cx='9.5' cy='5.4' r='1.9' fill='%23fff'/%3E%3Ccircle cx='14.5' cy='5.5' r='1.8' fill='%23fff'/%3E%3Ccircle cx='19.5' cy='5.9' r='1.7' fill='%23fff'/%3E%3Ccircle cx='7' cy='7.6' r='1.3' fill='%23f2f2f2'/%3E%3Ccircle cx='17' cy='7.6' r='1.3' fill='%23f2f2f2'/%3E%3Cpath d='M12 9v2' stroke='%23a07a2a' stroke-width='.6'/%3E%3Ccircle cx='12' cy='12.4' r='1.7' fill='%23e6b84a'/%3E%3Ccircle cx='11.4' cy='11.8' r='.5' fill='%23fff' opacity='.8'/%3E%3Cpath d='M12 3c-1-2.5 0-4 1-5' stroke='%23888' fill='none' stroke-width='.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@keyframes xmSway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+
+/* ------------------------------------------------------------------ holly on the main card */
+html.xmas .today, html.xmas .app.stk .start-card, html.xmas .app.stk .msg-card { position: relative; }
+html.xmas .today::before, html.xmas .app.stk .start-card::before, html.xmas .app.stk .msg-card::before {
+  content: ""; position: absolute; left: -13px; top: -13px; width: 42px; height: 42px; pointer-events: none; z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M8 20c1-6 5-9 11-8-2 2-1 4 1 5-5 1-8 4-12 3z' fill='%232e7d4f'/%3E%3Cpath d='M9.5 18.5c2.5-3 5.5-4.5 9-5' stroke='%231f5a37' stroke-width='.6' fill='none'/%3E%3Cpath d='M20 8c5-1 9 2 10 8-2-1-4 0-5 2-1-5-3-7-5-10z' fill='%23256b43'/%3E%3Cpath d='M21.5 9.5c3 1 5.5 3 7 5.5' stroke='%231a4f31' stroke-width='.6' fill='none'/%3E%3Ccircle cx='20' cy='18' r='2.6' fill='%23c0392b'/%3E%3Ccircle cx='23.5' cy='20' r='2.4' fill='%23d24435'/%3E%3Ccircle cx='19' cy='21.8' r='2.2' fill='%23b5332a'/%3E%3Ccircle cx='19.3' cy='17.3' r='.7' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='22.8' cy='19.3' r='.6' fill='%23fff' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.xmas .boot-mark, .xm-lights .t0, .xm-lights .t1, .xm-lights .t2,
+  html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after { animation: none; }
+}
+@media print { .xm-snow, .xm-lights { display: none; } }
+
+/* ------------------------------------------------------------------ winter music button (drag it anywhere; js/xmas.js) */
+.xm-music { --xm-p: #fff; --xm-i: #141414; --xm-s: #62625d; --xm-h: #dcdcd6; --xm-a: #0f5c3e;
+  position: fixed; z-index: 60; width: 46px; height: 46px; font-family: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; }
+[data-theme="dark"] .xm-music { --xm-p: #1a1b1a; --xm-i: #ededea; --xm-s: #a3a39c; --xm-h: #30312f; --xm-a: #6cc79a; }
+.xm-music[hidden] { display: none; }
+.xm-mbtn { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--xm-h); background: var(--xm-p); color: var(--xm-i);
+  display: grid; place-items: center; padding: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: transform .12s, box-shadow .12s; }
+.xm-mbtn:hover { box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }
+.xm-mbtn:focus-visible { outline: 2px solid var(--xm-a); outline-offset: 2px; }
+.xm-music.drag .xm-mbtn { cursor: grabbing; transform: scale(1.08); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.xm-mbtn svg { width: 19px; height: 19px; }
+.xm-mbtn.on { color: var(--xm-a); border-color: var(--xm-a); }
+.xm-eq { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+.xm-eq i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: xmEq 1s ease-in-out infinite; }
+.xm-eq i:nth-child(2) { animation-delay: -.35s; } .xm-eq i:nth-child(3) { animation-delay: -.7s; }
+@keyframes xmEq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.xm-mpanel { position: absolute; left: 0; top: 54px; width: 232px; background: var(--xm-p); color: var(--xm-i); border: 1px solid var(--xm-h);
+  border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.xm-music.xm-right .xm-mpanel { left: auto; right: 0; }
+.xm-music.xm-low .xm-mpanel { top: auto; bottom: 54px; }
+.xm-mpanel[hidden] { display: none; }
+.xm-mrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.xm-mrow b { font-weight: 600; }
+.xm-msw { width: 40px; height: 22px; border: 1px solid var(--xm-i); border-radius: 99px; background: var(--xm-p); position: relative; cursor: pointer; flex: none; padding: 0; }
+.xm-msw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--xm-i); transition: left .15s; }
+.xm-msw[aria-checked="true"] { background: var(--xm-i); }
+.xm-msw[aria-checked="true"]::after { left: 21px; background: var(--xm-p); }
+.xm-mvolrow { display: flex; align-items: center; gap: 10px; margin: 12px 0 6px; color: var(--xm-s); }
+.xm-mvolrow svg { width: 18px; height: 18px; flex: none; }
+.xm-mvol { flex: 1; min-width: 0; accent-color: var(--xm-a); height: 20px; }
+.xm-mhint { display: block; color: var(--xm-s); font-size: 12px; line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .xm-eq i { animation: none; transform: scaleY(.7); } }
+@media print { .xm-music { display: none; } }

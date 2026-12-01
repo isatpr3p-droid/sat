@@ -1,0 +1,295 @@
+/* isatprep · winter look, on until mid-January (styles in css/xmas.css).
+   Loaded in <head> so the loading screen already shows the snowflake. Adds:
+   - snow behind the page (dots and drawn crystals on one canvas), only on Home/Mocks/Me/Community/Messages and on the
+     start/results screens of the mock, Practice and Battle pages (the ones tagged .stk), never during a test,
+     a break, a practice question or a battle;
+   - glass-bulb lights hanging under the page header.
+   Students can turn it all off on the Me page (key isatprep:xmas = "off"). Reduced-motion users get no snow. */
+(function () {
+  'use strict';
+  var END = new Date(2027, 0, 11);                       // gone by itself after 10 January
+  var KEY = 'isatprep:xmas';
+  function off() { try { return localStorage.getItem(KEY) === 'off'; } catch (e) { return false; } }
+  var root = document.documentElement;
+  var inSeason = Date.now() < END.getTime();
+  window.IsatXmas = {
+    season: inSeason,
+    on: function () { return inSeason && !off(); },
+    set: function (on) { try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, 'off'); } catch (e) { } apply(); }
+  };
+  if (!inSeason) return;
+
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv = null, cx = null, W = 0, H = 0, DPR = 1, P = [], running = false, raf = 0, sprites = {};
+
+  /* ---------------------------------------------------------------- where the snow may fall */
+  function snowAllowed() {
+    if (!IsatXmas.on() || reduce) return false;
+    if (document.body && document.body.classList.contains('hub')) return true;
+    var app = document.getElementById('app');
+    if (!app) return false;
+    if (app.querySelector(':scope > .boot')) return true;
+    return app.classList.contains('stk') && !app.classList.contains('break-page');
+  }
+  function dark() { return root.getAttribute('data-theme') === 'dark'; }
+
+  /* ---------------------------------------------------------------- snow */
+  function sprite(color) {                                // one crystal, drawn once per colour and reused
+    if (sprites[color]) return sprites[color];
+    var c = document.createElement('canvas'), s = 64; c.width = c.height = s;
+    var g = c.getContext('2d'); g.translate(s / 2, s / 2); g.strokeStyle = color; g.lineWidth = 3; g.lineCap = 'round';
+    var r = 28;
+    for (var i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3); g.beginPath();
+      g.moveTo(0, 0); g.lineTo(0, -r);
+      g.moveTo(0, -r * .5); g.lineTo(r * .3, -r * .78); g.moveTo(0, -r * .5); g.lineTo(-r * .3, -r * .78);
+      g.stroke();
+    }
+    return (sprites[color] = c);
+  }
+  function flake(anywhere) {
+    var crystal = Math.random() < .3;
+    return { x: Math.random() * W, y: anywhere ? Math.random() * H : -14, r: crystal ? 4.5 + Math.random() * 5 : 1 + Math.random() * 1.9, c: crystal,
+      v: .25 + Math.random() * .6, d: Math.random() * 6.28, s: (Math.random() - .5) * .015, a: Math.random() * 6.28, o: .45 + Math.random() * .55 };
+  }
+  function size() {
+    if (!cv) return;
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var n = Math.max(30, Math.min(110, Math.round(W * H / 10000)));   // about the same density on a phone and a laptop
+    while (P.length < n) P.push(flake(true));
+    P.length = n;
+    for (var i = 0; i < P.length; i++) if (P[i].x > W) P[i].x = Math.random() * W;
+  }
+  function frame() {
+    raf = 0; if (!running) return;
+    cx.clearRect(0, 0, W, H);
+    var dk = dark(), base = dk ? '236,241,246' : '120,145,175', k = dk ? .78 : .58, spr = sprite(dk ? '#eef2f6' : '#7891af');
+    for (var i = 0; i < P.length; i++) {
+      var p = P[i];
+      p.y += p.v * (p.c ? .75 : 1); p.d += .01; p.x += Math.sin(p.d) * .35; p.a += p.s;
+      if (p.y > H + 14) { P[i] = flake(false); continue; }
+      if (p.c) {
+        cx.save(); cx.globalAlpha = k * p.o; cx.translate(p.x, p.y); cx.rotate(p.a);
+        cx.drawImage(spr, -p.r, -p.r, p.r * 2, p.r * 2); cx.restore();
+      } else {
+        cx.fillStyle = 'rgba(' + base + ',' + (k * p.o).toFixed(2) + ')';
+        cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function snow() {
+    var want = snowAllowed() && !document.hidden;
+    root.classList.toggle('xm-snowing', snowAllowed());
+    if (want && !cv) {
+      cv = document.createElement('canvas'); cv.className = 'xm-snow'; cv.setAttribute('aria-hidden', 'true');
+      cx = cv.getContext('2d'); document.body.insertBefore(cv, document.body.firstChild); size();
+    }
+    if (cv) cv.style.display = snowAllowed() ? '' : 'none';
+    if (want && !running) { running = true; if (!raf) raf = requestAnimationFrame(frame); }
+    if (!want && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; if (cx) cx.clearRect(0, 0, W, H); }
+  }
+
+  /* ---------------------------------------------------------------- lights under the header */
+  var LIGHTS = (function () {
+    var w = 2400, cols = ['#e0493c', '#f0b93f', '#3a9a63', '#4a86e0', '#c45ad1'], h = '', d = '';
+    function wy(x) { return 3 + 8 * Math.abs(Math.sin(Math.PI * x / 90)); }
+    for (var x = 0; x <= w; x += 4) d += (x ? ' L' : 'M') + x + ' ' + wy(x).toFixed(1);
+    h += '<path class="xw" d="' + d + '" stroke-width="1.2" fill="none"/>';
+    for (var i = 0, bx = 15; bx < w; i++, bx += 30) {
+      var y = wy(bx), c = cols[i % 5], f = function (n) { return n.toFixed(1); };
+      h += '<g class="t' + (i % 3) + '"><circle cx="' + bx + '" cy="' + f(y + 11) + '" r="8" fill="' + c + '" opacity=".2"/>' +
+        '<path d="M' + f(bx - 3.2) + ' ' + f(y + 4) + 'Q' + f(bx - 5) + ' ' + f(y + 11) + ' ' + bx + ' ' + f(y + 15.5) + 'Q' + f(bx + 5) + ' ' + f(y + 11) + ' ' + f(bx + 3.2) + ' ' + f(y + 4) + 'Z" fill="' + c + '"/>' +
+        '<path d="M' + f(bx - 1.4) + ' ' + f(y + 6) + 'Q' + f(bx - 2.5) + ' ' + f(y + 9.5) + ' ' + f(bx - 1) + ' ' + f(y + 12) + '" stroke="#fff" stroke-width="1" opacity=".55" fill="none"/></g>' +
+        '<rect class="xc" x="' + f(bx - 2.6) + '" y="' + f(y + .4) + '" width="5.2" height="4" rx=".8"/>';
+    }
+    return '<svg class="xm-lights" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">' + h + '</svg>';
+  })();
+  function lights() {
+    var on = IsatXmas.on();
+    var heads = document.querySelectorAll('.top, .app.stk .brandbar');
+    for (var i = 0; i < heads.length; i++) {
+      var has = heads[i].querySelector(':scope > .xm-lights');
+      if (on && !has) heads[i].insertAdjacentHTML('beforeend', LIGHTS);
+      if (!on && has) has.parentNode.removeChild(has);
+    }
+  }
+
+
+  /* ---------------------------------------------------------------- winter music (audio/winter.m4a)
+     Two copies of the track crossfade into each other, so the loop has no gap: the next copy starts 12 s before the end
+     (where the song is already fading out) and fades in over 8 s. Volume goes through Web Audio gain nodes, because
+     iPhones ignore audio.volume. Browsers only allow sound after a tap or key press, so it starts on the first one.
+     Plays only where the snow may fall (never during a test or a practice question), pauses in a hidden tab,
+     and carries on from the same second on the next page. A round button (drag it anywhere) holds the volume and the off switch. */
+  var MK = 'isatprep:music', VK = 'isatprep:music-vol', PK = 'isatprep:music-pos', TK = 'isatprep:music-t';
+  var SRC = 'audio/winter.m4a', CROSS = 12, FADE_IN = 8;
+  function sget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function sset(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+  var M = { ctx: null, master: null, t: [], cur: 0, playing: false, crossing: false, iv: 0, ui: null,
+    vol: (function () { var v = parseFloat(sget(VK)); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.35; })() };
+  function musicWanted() { return sget(MK) !== 'off'; }
+  function musicAllowed() {
+    if (!IsatXmas.on() || !document.body) return false;
+    if (document.body.classList.contains('hub')) return true;
+    var app = document.getElementById('app');
+    if (!app) return false;
+    if (app.querySelector(':scope > .boot')) return true;
+    return app.classList.contains('stk') && !app.classList.contains('break-page');
+  }
+  function track() {
+    var el = new Audio(); el.preload = 'auto'; el.src = SRC; el.setAttribute('playsinline', '');
+    var tr = { el: el, g: null };
+    if (M.ctx) { try { tr.g = M.ctx.createGain(); tr.g.gain.value = 0; M.ctx.createMediaElementSource(el).connect(tr.g); tr.g.connect(M.master); } catch (e) { tr.g = null; } }
+    return tr;
+  }
+  function setup() {
+    if (M.t.length) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { try { M.ctx = new AC(); M.master = M.ctx.createGain(); M.master.gain.value = M.vol; M.master.connect(M.ctx.destination); } catch (e) { M.ctx = null; } }
+    M.t = [track(), track()];
+    var at = parseFloat((function () { try { return sessionStorage.getItem(TK); } catch (e) { return null; } })());
+    if (isFinite(at) && at > 0) { var el = M.t[0].el; var seek = function () { if (at < (el.duration || 0) - CROSS - 1) el.currentTime = at; }; if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true }); }
+  }
+  function ramp(tr, to, secs) {                          // fade one copy's level
+    if (tr.g && M.ctx) { var g = tr.g.gain, now = M.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + secs); return; }
+    var el = tr.el, from = el.volume, steps = Math.max(1, Math.round(secs * 20)), i = 0;   // no Web Audio: step the element volume
+    clearInterval(tr.fi); tr.fi = setInterval(function () { i++; el.volume = Math.max(0, Math.min(1, (from + (to - from) * i / steps))) * (tr.g ? 1 : M.vol); if (i >= steps) clearInterval(tr.fi); }, 50);
+  }
+  function tick() {
+    var a = M.t[M.cur], b = M.t[1 - M.cur], d = a.el.duration;
+    if (!M.playing) return;
+    try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { }
+    if (!M.crossing && d && a.el.currentTime >= d - CROSS) {
+      M.crossing = true;
+      b.el.currentTime = 0; var p = b.el.play(); if (p && p.catch) p.catch(function () { });
+      ramp(b, 1, FADE_IN); ramp(a, 0, CROSS);
+      var tok = M.tok = (M.tok || 0) + 1;
+      setTimeout(function () { if (M.tok !== tok) return; a.el.pause(); M.cur = 1 - M.cur; M.crossing = false; }, CROSS * 1000);
+    }
+  }
+  function play() {
+    if (M.playing || !musicWanted() || !musicAllowed() || document.hidden) return;
+    setup();
+    if (M.ctx && M.ctx.state === 'suspended') { M.ctx.resume(); }
+    var a = M.t[M.cur], p = a.el.play();
+    M.playing = true; paintMusic();
+    ramp(a, 1, 1.5);
+    if (p && p.catch) p.catch(function () { M.playing = false; paintMusic(); });   // blocked until the first tap
+    clearInterval(M.iv); M.iv = setInterval(tick, 250);
+  }
+  function pause() {
+    if (!M.playing) return;
+    M.playing = false; M.crossing = false; M.tok = (M.tok || 0) + 1; clearInterval(M.iv); paintMusic();
+    var both = M.t.slice();
+    both.forEach(function (tr) { ramp(tr, 0, .5); });
+    setTimeout(function () { if (!M.playing) both.forEach(function (tr) { tr.el.pause(); }); }, 550);
+  }
+  function setVol(v) {
+    M.vol = v; sset(VK, String(v));
+    if (M.master && M.ctx) M.master.gain.setTargetAtTime(v, M.ctx.currentTime, .05);
+    else M.t.forEach(function (tr) { if (!tr.g) tr.el.volume = v; });
+  }
+  // the first tap / key press anywhere starts it (browsers block sound before that)
+  function onGesture() { if (musicWanted() && musicAllowed()) play(); if (M.playing) ['pointerup', 'touchend', 'keydown', 'click'].forEach(function (e) { removeEventListener(e, onGesture, true); }); }
+  ['pointerup', 'touchend', 'keydown', 'click'].forEach(function (e) { addEventListener(e, onGesture, true); });
+
+  var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+  var BARS = '<span class="xm-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+  var MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M3 3l18 18"/></svg>';
+  function placeMusic(x, y) {
+    var w = M.ui, s = 46, W2 = innerWidth, H2 = innerHeight;
+    x = Math.max(8, Math.min(W2 - s - 8, x)); y = Math.max(8, Math.min(H2 - s - 8, y));
+    w.style.left = x + 'px'; w.style.top = y + 'px';
+    w.classList.toggle('xm-right', x > W2 / 2); w.classList.toggle('xm-low', y > H2 / 2);
+    return { x: x, y: y };
+  }
+  function savedPlace() {
+    var p = null; try { p = JSON.parse(sget(PK) || 'null'); } catch (e) { }
+    if (p && isFinite(p.x) && isFinite(p.y)) return { x: p.x * innerWidth, y: p.y * innerHeight };
+    return { x: innerWidth - 46 - 16, y: innerHeight - 46 - (innerWidth < 900 || document.body.classList.contains('has-tabbar') ? 96 : 24) };
+  }
+  function paintMusic() {
+    if (!M.ui) return;
+    var on = musicWanted();
+    var b = M.ui.querySelector('.xm-mbtn');
+    b.innerHTML = !on ? MUTE : (M.playing ? BARS : NOTE);
+    b.classList.toggle('on', on && M.playing);
+    M.ui.querySelector('.xm-msw').setAttribute('aria-checked', String(on));
+    var hint = M.ui.querySelector('.xm-mhint');
+    hint.textContent = on && !M.playing ? 'Tap anywhere on the page to start it.' : 'Drag the button to move it.';
+  }
+  function buildMusic() {
+    var w = document.createElement('div'); w.className = 'xm-music';
+    w.innerHTML = '<button type="button" class="xm-mbtn" aria-label="Background music" aria-expanded="false" title="Background music"></button>' +
+      '<div class="xm-mpanel" role="dialog" aria-label="Background music" hidden>' +
+        '<div class="xm-mrow"><b>Winter music</b><button type="button" class="xm-msw" role="switch" aria-label="Music on"></button></div>' +
+        '<label class="xm-mvolrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>' +
+        '<input type="range" class="xm-mvol" min="0" max="100" step="1" aria-label="Volume"></label>' +
+        '<small class="xm-mhint"></small></div>';
+    document.body.appendChild(w); M.ui = w;
+    var btn = w.querySelector('.xm-mbtn'), panel = w.querySelector('.xm-mpanel'), vol = w.querySelector('.xm-mvol');
+    vol.value = Math.round(M.vol * 100);
+    vol.addEventListener('input', function () { setVol(vol.value / 100); if (!M.playing && musicWanted()) play(); });
+    w.querySelector('.xm-msw').addEventListener('click', function () {
+      if (musicWanted()) { sset(MK, 'off'); pause(); } else { sset(MK, null); play(); }
+      paintMusic();
+    });
+    function openPanel(o) { panel.hidden = !o; btn.setAttribute('aria-expanded', String(o)); }
+    // drag to move; a tap without moving opens the panel
+    var st = null;
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var r = w.getBoundingClientRect(); st = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+      try { btn.setPointerCapture(e.pointerId); } catch (er) { }
+    });
+    btn.addEventListener('pointermove', function (e) {
+      if (!st) return;
+      if (!st.moved && Math.abs(e.clientX - st.x) + Math.abs(e.clientY - st.y) < 6) return;
+      if (!st.moved) { st.moved = true; openPanel(false); w.classList.add('drag'); }
+      placeMusic(e.clientX - st.dx, e.clientY - st.dy);
+    });
+    function up() {
+      if (!st) return;
+      var moved = st.moved; st = null; w.classList.remove('drag');
+      if (moved) { var r = w.getBoundingClientRect(); sset(PK, JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); }
+      else openPanel(panel.hidden);
+    }
+    btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', function () { st = null; w.classList.remove('drag'); });
+    btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPanel(panel.hidden); } });
+    document.addEventListener('pointerdown', function (e) { if (!w.contains(e.target)) openPanel(false); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openPanel(false); });
+    var p = savedPlace(); placeMusic(p.x, p.y); paintMusic();
+  }
+  function music() {
+    var ok = musicAllowed();
+    if (ok && !M.ui) buildMusic();
+    if (M.ui) M.ui.hidden = !ok;
+    if (!ok || document.hidden) pause(); else if (musicWanted() && (M.t.length || navigator.userActivation && navigator.userActivation.hasBeenActive)) play();
+  }
+  IsatXmas.music = function () { return { playing: M.playing, crossing: M.crossing, cur: M.cur, vol: M.vol, ctx: M.ctx && M.ctx.state, t: M.t.map(function (tr) { return { at: +tr.el.currentTime.toFixed(1), paused: tr.el.paused, dur: tr.el.duration, g: tr.g ? +tr.g.gain.value.toFixed(2) : null }; }) }; };   // status, for checking
+  addEventListener('pagehide', function () { var a = M.t[M.cur]; if (a) try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { } });
+
+  /* ---------------------------------------------------------------- keep it in step with the page */
+  function apply() {
+    root.classList.toggle('xmas', IsatXmas.on());
+    if (!document.body) return;
+    lights(); snow(); music();
+  }
+  root.classList.toggle('xmas', IsatXmas.on());
+  var queued = false;
+  function soon() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; apply(); }); }
+  function start() {
+    apply();
+    if (window.MutationObserver) {
+      new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+    var t = 0;
+    addEventListener('resize', function () { clearTimeout(t); t = setTimeout(size, 150); });
+    document.addEventListener('visibilitychange', function () { snow(); music(); });
+    addEventListener('resize', function () { if (M.ui) { var r = M.ui.getBoundingClientRect(); placeMusic(r.left, r.top); } });
+    addEventListener('storage', function (e) { if (e.key === KEY) apply(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

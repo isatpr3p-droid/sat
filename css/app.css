@@ -26,7 +26,12 @@ a { color: var(--brand); }
 
 /* ------------------------------------------------------------------ boot / misc */
 .boot { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); }
-.boot-mark { width: 46px; height: 46px; border-radius: 14px; background: var(--grad); animation: pulse 1.2s ease-in-out infinite; }
+.boot-mark { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid #dcdcd6; border-top-color: #141414; animation: spin .9s linear infinite; }
+/* loading screens match the Ledger pages (light #f7f7f5, night #121312), not the old blue test colours */
+body:has(> #app > .boot) { background: #f7f7f5; }
+html[data-theme="dark"] body:has(> #app > .boot) { background: #121312; }
+html[data-theme="dark"] .boot { color: #a3a39c; }
+html[data-theme="dark"] .boot-mark { border-color: #30312f; border-top-color: #ededea; }
 @keyframes pulse { 50% { transform: scale(.88); opacity: .7; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%); } }
