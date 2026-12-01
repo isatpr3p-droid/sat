@@ -21,6 +21,21 @@
     okr: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#f2b705" stroke="#c98f00" stroke-width="1"/><rect x="4.6" y="8.4" width="10.8" height="3.2" rx=".6" fill="#fff"/></svg>',
     to: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#7a5ad8"/><path d="M10 5.6V10l2.8 1.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
   };
+  // Past mocks join the bank once their answers open for everyone. Days 1–5 math files only carry the domain,
+  // so their skills are listed here ('<module>-<no>:<code>'; module 1 = Module 1, 2e/2h = easier/harder Module 2).
+  var MOCK_SK = {1:'1-01:lat,1-02:ne,1-03:lat,1-04:l1,1-05:lf,1-06:nf,1-07:td,1-08:nf,1-09:li,1-10:nf,1-11:is,1-12:lf,1-13:sy,1-14:lf,1-15:ne,1-16:ci,1-17:sy,1-18:av,1-19:nf,1-20:ne,1-21:ne,1-22:pc,2e-01:ee,2e-02:ee,2e-03:lf,2e-04:nf,2e-05:li,2e-06:li,2e-07:ee,2e-08:ne,2e-09:li,2e-10:nf,2e-11:l2,2e-12:pb,2e-13:lf,2e-14:od,2e-15:rt,2e-16:od,2e-17:pb,2e-18:lf,2e-19:ne,2e-20:lat,2e-21:sy,2e-22:nf,2h-01:li,2h-02:nf,2h-03:ra,2h-04:ee,2h-05:ne,2h-06:ci,2h-07:lat,2h-08:sy,2h-09:l1,2h-10:sy,2h-11:nf,2h-12:l2,2h-13:lat,2h-14:av,2h-15:l2,2h-16:nf,2h-17:od,2h-18:lf,2h-19:ee,2h-20:ee,2h-21:pc,2h-22:rt',2:'1-01:sy,1-02:l1,1-03:od,1-04:pc,1-05:li,1-06:td,1-07:sy,1-08:lf,1-09:pb,1-10:lat,1-11:ne,1-12:nf,1-13:od,1-14:av,1-15:ne,1-16:ci,1-17:nf,1-18:ne,1-19:l2,1-20:ne,1-21:l1,1-22:nf,2e-01:nf,2e-02:nf,2e-03:ra,2e-04:l2,2e-05:l1,2e-06:l2,2e-07:lf,2e-08:ne,2e-09:lat,2e-10:rt,2e-11:l2,2e-12:lf,2e-13:ne,2e-14:lf,2e-15:lat,2e-16:nf,2e-17:nf,2e-18:td,2e-19:nf,2e-20:ra,2e-21:pc,2e-22:ci,2h-01:lat,2h-02:l2,2h-03:rt,2h-04:ne,2h-05:l2,2h-06:ne,2h-07:lf,2h-08:nf,2h-09:l1,2h-10:nf,2h-11:lat,2h-12:nf,2h-13:lf,2h-14:nf,2h-15:ee,2h-16:lat,2h-17:ra,2h-18:l2,2h-19:l2,2h-20:av,2h-21:pc,2h-22:ee',3:'1-01:pc,1-02:lf,1-03:ee,1-04:ra,1-05:lat,1-06:nf,1-07:lf,1-08:nf,1-09:od,1-10:l1,1-11:ee,1-12:lf,1-13:ci,1-14:sy,1-15:lat,1-16:ee,1-17:ne,1-18:li,1-19:pc,1-20:ee,1-21:ci,1-22:ee,2e-01:pc,2e-02:av,2e-03:li,2e-04:lf,2e-05:l2,2e-06:ra,2e-07:ee,2e-08:ci,2e-09:ra,2e-10:lf,2e-11:lf,2e-12:nf,2e-13:l1,2e-14:ne,2e-15:l2,2e-16:is,2e-17:ne,2e-18:li,2e-19:nf,2e-20:ee,2e-21:ee,2e-22:lat,2h-01:li,2h-02:pc,2h-03:l1,2h-04:ne,2h-05:sy,2h-06:od,2h-07:pc,2h-08:ee,2h-09:rt,2h-10:pc,2h-11:ci,2h-12:nf,2h-13:pc,2h-14:lat,2h-15:nf,2h-16:ne,2h-17:rt,2h-18:ee,2h-19:lat,2h-20:nf,2h-21:nf,2h-22:ee',4:'1-01:l1,1-02:lat,1-03:ra,1-04:l2,1-05:nf,1-06:nf,1-07:lf,1-08:sy,1-09:av,1-10:lf,1-11:nf,1-12:ee,1-13:ne,1-14:lat,1-15:ci,1-16:li,1-17:pb,1-18:l2,1-19:od,1-20:lat,1-21:nf,1-22:ra,2e-01:pc,2e-02:lf,2e-03:li,2e-04:l2,2e-05:sy,2e-06:l1,2e-07:lf,2e-08:ra,2e-09:rt,2e-10:od,2e-11:sy,2e-12:td,2e-13:lat,2e-14:ee,2e-15:ee,2e-16:nf,2e-17:nf,2e-18:ne,2e-19:ne,2e-20:lf,2e-21:ne,2e-22:ne,2h-01:li,2h-02:lat,2h-03:lf,2h-04:td,2h-05:l2,2h-06:ee,2h-07:lf,2h-08:sy,2h-09:nf,2h-10:ne,2h-11:nf,2h-12:ci,2h-13:nf,2h-14:ne,2h-15:ne,2h-16:pc,2h-17:od,2h-18:l2,2h-19:ne,2h-20:av,2h-21:pc,2h-22:ee',5:'1-01:l1,1-02:l1,1-03:sy,1-04:l2,1-05:sy,1-06:nf,1-07:l1,1-08:ne,1-09:pc,1-10:lf,1-11:pc,1-12:pb,1-13:nf,1-14:ra,1-15:lat,1-16:av,1-17:ee,1-18:ci,1-19:nf,1-20:av,1-21:ee,1-22:ne,2e-01:sy,2e-02:sy,2e-03:li,2e-04:ne,2e-05:li,2e-06:li,2e-07:ee,2e-08:l2,2e-09:pb,2e-10:rt,2e-11:rt,2e-12:li,2e-13:nf,2e-14:ra,2e-15:ra,2e-16:ne,2e-17:nf,2e-18:ci,2e-19:pc,2e-20:nf,2e-21:av,2e-22:ne,2h-01:l2,2h-02:lf,2h-03:li,2h-04:sy,2h-05:lf,2h-06:lf,2h-07:l2,2h-08:ee,2h-09:pc,2h-10:nf,2h-11:od,2h-12:ne,2h-13:ne,2h-14:ra,2h-15:av,2h-16:rt,2h-17:td,2h-18:nf,2h-19:rt,2h-20:ne,2h-21:lat,2h-22:ee'};
+  var SK_CODE = { lat: 'Lines, angles, and triangles', av: 'Area and volume', rt: 'Right triangles and trigonometry', ci: 'Circles',
+    ra: 'Ratios, rates, proportional relationships, and units', pc: 'Percentages', od: 'One-variable data: Distributions and measures of center and spread',
+    td: 'Two-variable data: Models and scatterplots', pb: 'Probability and conditional probability', is: 'Inference from sample statistics and margin of error',
+    es: 'Evaluating statistical claims: Observational studies and experiments', l1: 'Linear equations in one variable', lf: 'Linear functions',
+    l2: 'Linear equations in two variables', sy: 'Systems of two linear equations in two variables', li: 'Linear inequalities in one or two variables',
+    ne: 'Nonlinear equations in one variable and systems of equations in two variables', nf: 'Nonlinear functions', ee: 'Equivalent expressions' };
+  var SK_DOM = { lat: 'Geometry and Trigonometry', av: 'Geometry and Trigonometry', rt: 'Geometry and Trigonometry', ci: 'Geometry and Trigonometry',
+    ra: 'Problem-Solving and Data Analysis', pc: 'Problem-Solving and Data Analysis', od: 'Problem-Solving and Data Analysis', td: 'Problem-Solving and Data Analysis',
+    pb: 'Problem-Solving and Data Analysis', is: 'Problem-Solving and Data Analysis', es: 'Problem-Solving and Data Analysis',
+    l1: 'Algebra', lf: 'Algebra', l2: 'Algebra', sy: 'Algebra', li: 'Algebra', ne: 'Advanced Math', nf: 'Advanced Math', ee: 'Advanced Math' };
+  var DOMS = { rw: ['Information and Ideas', 'Craft and Structure', 'Expression of Ideas', 'Standard English Conventions'],
+    math: ['Algebra', 'Advanced Math', 'Problem-Solving and Data Analysis', 'Geometry and Trigonometry'] };
   var KHEX = '3ecfa63da7d6047e8b1b5b694cac2db0bc8f1335bbf514537a0acf2ac2bf13b0';
 
   /* =================================================================== utilities */
@@ -65,6 +80,7 @@
   var KB = (function () { var a = []; for (var i = 0; i < KHEX.length; i += 2) a.push(parseInt(KHEX.substr(i, 2), 16)); return a; })();
   var keyCache = {};
   function keyOf(sec, q) {
+    if (q.kv != null) return q.kv;           // past-mock question: key comes from the unlocked test file
     var ck = sec + q.n; if (ck in keyCache) return keyCache[ck];
     var bin = atob(q.k), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ KB[i % KB.length];
@@ -112,6 +128,7 @@
     chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M8 16v-5M12 16V8M16 16v-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
     bot: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="7.5" width="15" height="11" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9.5" cy="13" r="1.4" fill="currentColor"/><circle cx="14.5" cy="13" r="1.4" fill="currentColor"/><path d="M12 7.5V4.5M10 4.5h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+    target: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
     fire: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.1 0-3.3 2.3-5.4 3.6-8.4.5 2 1.6 3.1 2.9 3.8.2-2.6 1.3-5 3.5-6.8-.1 3.8 3 5.7 3 10 0 4.3-2.7 7.5-6.5 7.5z" fill="currentColor"/></svg>',
     redo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8.5A7.5 7.5 0 1 0 19.5 15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19.5 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16l-6.2 7.3v5.7l-3.6 1.8v-7.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
@@ -179,7 +196,7 @@
     if (loading[sec]) { loading[sec].push(cb); return; }
     loading[sec] = [cb];
     if (window.IsatAccount && IsatAccount.protected()) {     // locked bank: unlocked with this member's key
-      var fin = function (ok) { if (ok) migrate(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
+      var fin = function (ok) { if (ok) migrate(sec); var go = function () { if (ok) addMocks(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); }; if (ok) loadMocks(go); else go(); };
       IsatAccount.loadContent('practice/bank-' + sec, BANK_VER).then(function (b) { if (Array.isArray(b)) BANK[sec] = b; fin(!!BANK[sec]); }, function () { fin(false); });
       return;
     }
@@ -205,7 +222,169 @@
     P.mig[sec] = 1; save();
   }
   function qs(sec) { return BANK[sec] || []; }
-  function qAt(sec, n) { return qs(sec)[n - 1]; }
+  var IDX = {};
+  function qAt(sec, n) {
+    var L = qs(sec), m = IDX[sec];
+    if (!m || m.len !== L.length) { m = IDX[sec] = { len: L.length, by: {} }; L.forEach(function (q) { m.by[q.n] = q; }); }
+    return m.by[n];
+  }
+  function qLabel(q) { return q.day ? 'D' + q.day + '·' + q.seq : String(q.n); }
+
+  /* =================================================================== past mocks in the bank */
+  // Every mock whose answers are open for everyone (revealAt passed, or no reveal date and closed/never closing) is
+  // unlocked like the mock page does it and its questions are added after the bank: n = day * 1000 + position.
+  var MOCKS = { st: 0, list: [], wait: [] };
+  function answersOpen(e) { var t = now(); if (e.revealAt) return t >= Date.parse(e.revealAt); return !e.closesAt || t >= Date.parse(e.closesAt); }
+  function loadMocks(cb) {
+    if (MOCKS.st === 2) return cb();
+    MOCKS.wait.push(cb); if (MOCKS.st === 1) return; MOCKS.st = 1;
+    var fin = function () { MOCKS.list.sort(function (a, b) { return a.e.n - b.e.n; }); MOCKS.st = 2; var w = MOCKS.wait; MOCKS.wait = []; w.forEach(function (f) { f(); }); };
+    var list = (window.SAT_CATALOG || []).filter(answersOpen);
+    if (!list.length || !(window.IsatAccount && IsatAccount.protected())) return fin();
+    var left = list.length, ver = Math.floor(now() / 600000);
+    list.forEach(function (e) {
+      IsatAccount.loadContent('tests/' + e.id, ver).then(function (T) {
+        if (T && T.id === e.id && T.modules) { try { C.prepareTest(T); MOCKS.list.push({ e: e, T: T }); } catch (x) { } }
+      }, function () { }).then(function () { if (--left === 0) fin(); });
+    });
+  }
+  var MODS = { rw: ['rw1', 'rw2Easy', 'rw2Hard'], math: ['math1', 'math2Easy', 'math2Hard'] };
+  function normText(h) { return String(h || '').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  var bankSkills = {};
+  function skillName(sec, s) {
+    if (!s) return '';
+    if (/^command of evidence/i.test(s)) return 'Command of Evidence';
+    var k = s.toLowerCase(), names = bankSkills[sec] || {};
+    return names[k] || s;
+  }
+  function mockTag(day, mk, id) {
+    var src = MOCK_SK[day]; if (!src) return null;
+    var short = mk.replace('math', '').replace('Easy', 'e').replace('Hard', 'h') + '-' + id.split('-').pop();
+    var m = src.match(new RegExp('(?:^|,)' + short + ':([a-z0-9]+)'));
+    return m ? m[1] : null;
+  }
+  function mockDiff(e, mk) {
+    var hardest = /hardest/i.test(e.tag || e.label || '');
+    if (/Hard$/.test(mk)) return 'H';
+    if (/Easy$/.test(mk)) return hardest ? 'M' : 'E';
+    return hardest ? 'H' : 'M';
+  }
+  // The skill and domain of a mock question, with the same names the bank uses.
+  function mockSkill(sec, day, mk, q) {
+    var code = !q.skill ? mockTag(day, mk, q.id) : null;
+    if (code) return { sk: SK_CODE[code], dom: SK_DOM[code] };
+    return { sk: skillName(sec, q.skill) || 'Other', dom: q.domain || '' };
+  }
+  function addMocks(sec) {
+    var B = BANK[sec]; if (!B || B.withMocks) return;
+    var names = bankSkills[sec] = {}; B.forEach(function (q) { names[q.sk.toLowerCase()] = q.sk; });
+    var seen = {}; B.forEach(function (q) { seen[normText(q.p + q.q)] = 1; });
+    MOCKS.list.forEach(function (m) {
+      var day = m.e.n, seq = 0;
+      MODS[sec].forEach(function (mk) {
+        (m.T.modules[mk] || []).forEach(function (q) {
+          seq++;
+          var k = normText((q.passage || '') + (q.prompt || '')); if (!k || seen[k]) return; seen[k] = 1;   // Module 2 versions share questions
+          var t = mockSkill(sec, day, mk, q);
+          B.push({ id: 'm' + day + '-' + q.id, n: day * 1000 + seq, day: day, seq: seq, mod: mk, d: mockDiff(m.e, mk), dom: t.dom, sk: t.sk,
+            t: q.type === 'spr' ? 'spr' : 'mcq', p: q.passage || '', q: q.prompt || '', x: q.explanation || '', c: q.choices, kv: q.type === 'spr' ? [].concat(q.answer).map(String) : q.answer });
+        });
+      });
+    });
+    B.withMocks = true; IDX[sec] = null;
+  }
+  function bankCount(sec) { return qs(sec).filter(function (q) { return !q.day; }).length || SEC[sec].count; }
+  function mockCount(sec) { return qs(sec).filter(function (q) { return q.day; }).length; }
+
+  /* =================================================================== weak areas */
+  // Accuracy per skill from this student's finished mocks (only mocks whose answers are open) and Practice first tries.
+  function mockSkillStats(sec) {
+    var out = {};
+    MOCKS.list.forEach(function (m) {
+      var a = null; try { a = JSON.parse(Store.get('isatprep:attempt:' + m.e.id) || 'null'); } catch (x) { }
+      if (!a || a.v !== 1 || a.testId !== m.e.id || !a.mods) return;
+      (sec === 'rw' ? ['rw1', 'rw2'] : ['m1', 'm2']).forEach(function (st) {
+        var mod = a.mods[st]; if (!mod || !mod.answers || !(mod.submittedAt || a.status === 'done')) return;
+        var rt = a.routes ? (st === 'rw2' ? a.routes.rw : st === 'm2' ? a.routes.math : null) : null;
+        var mk = C.moduleKey(st, rt);
+        (m.T.modules[mk] || []).forEach(function (q) {
+          var sk = mockSkill(sec, m.e.n, mk, q).sk, o = out[sk] || (out[sk] = { done: 0, ok: 0 });
+          o.done++; if (C.isCorrect(q, mod.answers[q.id])) o.ok++;
+        });
+      });
+    });
+    return out;
+  }
+  function skillTable(sec) {
+    var ms = mockSkillStats(sec), rows = {}, order = [];
+    qs(sec).forEach(function (q) {
+      var r = rows[q.sk];
+      if (!r) { r = rows[q.sk] = { sk: q.sk, dom: q.dom, total: 0, fresh: 0, pDone: 0, pOk: 0, mDone: 0, mOk: 0 }; order.push(q.sk); }
+      r.total++;
+      var a = P.at[sec + ':' + q.n];
+      if (!a || !a.s) r.fresh++;
+      else { r.pDone++; if (a.first === 'ok') r.pOk++; }
+    });
+    Object.keys(ms).forEach(function (k) { if (rows[k]) { rows[k].mDone = ms[k].done; rows[k].mOk = ms[k].ok; } });
+    var list = order.map(function (k) { var r = rows[k]; r.done = r.pDone + r.mDone; r.ok = r.pOk + r.mOk; r.p = r.done ? r.ok / r.done : -1; return r; });
+    // Suggested: the three weakest skills with at least 3 answers, below 75%.
+    list.filter(function (r) { return r.done >= 3 && r.p < 0.75; }).sort(function (a, b) { return a.p - b.p || b.done - a.done; })
+      .slice(0, 3).forEach(function (r) { r.weak = true; });
+    return list;
+  }
+  var skSel = { sec: '', on: [] };
+  function screenSkills(sec) {
+    stopTicker(); closeTutor(true);
+    sec = sec || P.sec;
+    if (!BANK[sec]) {
+      $app.className = 'app page'; $app.innerHTML = '<div class="boot"><div class="boot-mark"></div><p>Loading your skills…</p></div>';
+      loadBank(sec, function (ok) { if (ok) screenSkills(sec); else { $app.innerHTML = '<div class="boot"><p>Couldn’t load the questions. Check your connection.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>'; } });
+      return;
+    }
+    if (skSel.sec !== sec) skSel = { sec: sec, on: P.sec === sec && P.f.sks ? P.f.sks.slice() : [] };
+    var list = skillTable(sec), weak = list.filter(function (r) { return r.weak; }).sort(function (a, b) { return a.p - b.p; });
+    var hasMock = list.some(function (r) { return r.mDone; });
+    var doms = DOMS[sec].concat(list.map(function (r) { return r.dom; }).filter(function (d, i, a) { return DOMS[sec].indexOf(d) < 0 && a.indexOf(d) === i; }));
+    var mc = mockCount(sec);
+    $app.className = 'app page stk';
+    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="' + (P.user ? 'go' : 'home') + '">' + I.chevLeft + ' Back</button></div></header>' +
+      '<main class="results skills-page">' +
+      '<section class="sk-hero"><div class="eyebrow">' + I.target + ' Weak areas</div><h1>What do you want to work on?</h1>' +
+        '<p>Pick one skill or a few. You’ll only get questions from those skills, starting with the ones you haven’t tried.' + (mc ? ' Includes ' + mc + ' questions from past mocks.' : '') + '</p></section>' +
+      '<div class="tabs sk-tabs">' + ['rw', 'math'].map(function (s) { return '<button class="tab' + (s === sec ? ' on' : '') + '" data-action="sk-sec" data-sec="' + s + '">' + SEC[s].name + '</button>'; }).join('') + '</div>' +
+      (weak.length ? '<div class="sk-suggest"><div><b>Suggested for you</b><span>' + weak.map(function (r) { return esc(r.sk) + ' <em>' + pct(r.ok, r.done) + '%</em>'; }).join(' · ') + '</span><small>From ' + (hasMock ? 'your mock answers and ' : '') + 'your Practice first tries.</small></div><button class="btn ghost" data-action="sk-weak">Pick these</button></div>'
+        : '<div class="sk-suggest quiet"><div><b>No suggestions yet</b><small>Finish a mock or answer a few questions in Practice and your weakest skills will show up here.</small></div></div>') +
+      doms.map(function (d) {
+        var rs = list.filter(function (r) { return r.dom === d; }); if (!rs.length) return '';
+        return '<section class="sk-dom"><h2>' + esc(d) + '</h2><div class="sk-grid">' + rs.map(skTile).join('') + '</div></section>';
+      }).join('') +
+      '<div class="sk-bar" id="skBar"></div>' +
+      '<footer class="foot">Accuracy counts your first try in Practice and your answers in mocks whose answers are open.</footer>' +
+      '</main>';
+    paintSkBar();
+  }
+  function skTile(r) {
+    var on = skSel.on.indexOf(r.sk) >= 0;
+    return '<button class="sk-tile' + (on ? ' on' : '') + (r.weak ? ' weak' : '') + '" data-action="sk-pick" data-sk="' + esc(r.sk) + '" aria-pressed="' + on + '">' +
+      '<span class="skt-top"><b>' + esc(r.sk) + '</b><i class="skt-check">' + I.check + '</i></span>' +
+      '<span class="skt-acc">' + (r.done ? '<b>' + pct(r.ok, r.done) + '%</b>' : '<b class="muted">—</b>') + (r.weak ? '<em>Weak</em>' : '') + '</span>' +
+      '<span class="dom-bar"><i class="' + lvl(r.ok, r.done) + '" style="width:' + (r.done ? pct(r.ok, r.done) : 0) + '%"></i></span>' +
+      '<small>' + (r.done ? r.done + ' answered' + (r.mDone ? ' (' + r.mDone + ' in mocks)' : '') : 'Not tried yet') + ' · ' + r.total + ' questions</small></button>';
+  }
+  function paintSkBar() {
+    var bar = $('#skBar'); if (!bar) return;
+    var sec = skSel.sec, n = 0, fresh = 0, set = skSel.on;
+    skillTable(sec).forEach(function (r) { if (set.indexOf(r.sk) >= 0) { n += r.total; fresh += r.fresh; } });
+    bar.innerHTML = '<div class="skb-in"><span>' + (set.length ? '<b>' + set.length + ' skill' + (set.length > 1 ? 's' : '') + '</b> · ' + n + ' questions · ' + fresh + ' new' : 'Tap the skills you want to practice') + '</span>' +
+      (set.length ? '<button class="btn ghost" data-action="sk-none">Clear</button>' : '') +
+      '<button class="btn primary" data-action="sk-start"' + (set.length ? '' : ' disabled') + '>Start practice ' + I.chevRight + '</button></div>';
+  }
+  function startDrill(sec, skills) {
+    P.sec = sec; P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: '', sks: skills.slice() };
+    var list = filtered(sec), next = list.filter(function (q) { return !status(sec, q.n); })[0] || list[0];
+    if (next) P.cur[sec] = next.n;
+    save(); startPractice();
+  }
 
   /* =================================================================== welcome */
   function screenWelcome() {
@@ -225,9 +404,10 @@
     if (u) {
       form = '<div class="start-card" id="startForm">' +
         '<h2>Welcome back, ' + esc(u.name.split(' ')[0]) + '!</h2>' +
-        '<div class="wb-stats"><div><b>' + done + '</b><span>of 355 done</span></div><div><b>' + pct(correctCount('rw') + correctCount('math'), done) + '%</b><span>correct</span></div><div><b>' + P.best + '</b><span>best streak</span></div></div>' +
+        '<div class="wb-stats"><div><b>' + done + '</b><span>questions done</span></div><div><b>' + pct(correctCount('rw') + correctCount('math'), done) + '%</b><span>correct</span></div><div><b>' + P.best + '</b><span>best streak</span></div></div>' +
         '<span class="field-lbl">Mode</span>' + modes +
         '<button class="btn primary big block" data-action="go">Continue practicing ' + I.chevRight + '</button>' +
+        '<button class="btn ghost block" data-action="skills">' + I.target + ' Practice my weak areas</button>' +
         '<button class="btn ghost block" data-action="report">' + I.chart + ' My report</button>' +
         '<a class="btn ghost block" href="battle.html">' + I.swords + ' Battle Mode</a>' +
         '<p class="fine">' + I.info + '<span>Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></span></p>' +
@@ -251,7 +431,7 @@
         '<div class="hero-copy">' +
           '<div class="eyebrow">' + I.spark + ' Practice Mode</div>' +
           '<h1>SAT Question Bank</h1>' +
-          '<div class="chips"><span>' + I.book + ' 355 questions</span><span>' + I.grid + ' R&amp;W 185 · Math 170</span><span><i class="dd e"></i><i class="dd m"></i><i class="dd h"></i> Easy · Medium · Hard</span></div>' +
+          '<div class="chips"><span>' + I.book + ' 355 questions + past mocks</span><span>' + I.grid + ' R&amp;W 185 · Math 170</span><span><i class="dd e"></i><i class="dd m"></i><i class="dd h"></i> Easy · Medium · Hard</span></div>' +
           '<div class="rules-card"><h2>How it works</h2><ol class="rule-list">' + rules.map(function (r, i) {
             return '<li><span class="rl-ico">' + r[0] + '</span><div><b>' + (i + 1) + '. ' + r[1] + '</b><p>' + r[2] + '</p></div></li>';
           }).join('') + '</ol></div>' +
@@ -311,6 +491,7 @@
           (sec === 'math' ? '<button class="tool" data-action="calc" aria-pressed="' + (P.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span><b class="full">Calculator</b><b class="short">Calc</b></span></button><button class="tool" data-action="reference">' + I.ref + '<span><b class="full">Reference</b><b class="short">Ref</b></span></button>' : '') +
           '<button class="tool" data-action="hl-help" title="Highlight text">' + I.marker + '<span>Highlight</span></button>' +
           '<button class="tool" data-action="tutor" aria-pressed="false">' + I.bot + '<span><b class="full">AI tutor</b><b class="short">Tutor</b></span></button>' +
+          '<button class="tool" data-action="skills" aria-pressed="' + drillOn() + '">' + I.target + '<span><b class="full">Weak areas</b><b class="short">Skills</b></span></button>' +
           '<button class="tool" data-action="report">' + I.chart + '<span>Report</span></button>' +
           '<a class="tool" href="battle.html" title="Battle Mode">' + I.swords + '<span>Battle</span></a>' + themeBtn('tool theme-tool') +
         '</div>' +
@@ -333,6 +514,7 @@
     return qs(sec).filter(function (q) {
       if (!f.d[q.d]) return false;
       if (f.sk && q.sk !== f.sk) return false;
+      if (f.sks && f.sks.length && f.sks.indexOf(q.sk) < 0) return false;
       var s = status(sec, q.n), r = P.at[sec + ':' + q.n];
       if (f.st === 'new') return !s;
       if (f.st === 'wrong') return s === 'bad' || s === 'to';
@@ -351,13 +533,16 @@
         '<label class="qm-pill">' + I.listCheck + '<select id="fSt" aria-label="Show">' + [['all', 'All questions'], ['new', 'Not tried yet'], ['wrong', 'My mistakes'], ['marked', 'For review'], ['right', 'Correct']].map(function (o) { return '<option value="' + o[0] + '"' + (P.f.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<button class="icon-btn qm-ftog" data-action="ftoggle" aria-pressed="' + (showFilters || fActive()) + '" aria-label="Filter by difficulty or skill">' + I.filter + '</button>' +
         '<button class="icon-btn qm-close" data-action="panel" aria-label="Close question map">' + I.close + '</button></div>' +
+      (drillOn() ? '<div class="qm-drill"><span class="cap">' + I.target + ' Weak areas</span><b>' + P.f.sks.map(esc).join(' · ') + '</b><div><button class="mini-btn" data-action="skills">Change</button><button class="mini-btn" data-action="drill-end">All questions</button></div></div>' : '') +
       (showFilters || fActive() ? '<div class="qm-filters"><div class="dchips">' + ['E', 'M', 'H'].map(function (k) { return '<button class="dchip ' + k.toLowerCase() + (P.f.d[k] ? ' on' : '') + '" data-action="fd" data-d="' + k + '" aria-pressed="' + !!P.f.d[k] + '">' + DIFF[k] + '</button>'; }).join('') + '</div>' +
         '<select id="fSk" class="qm-skill" aria-label="Skill"><option value="">All skills</option>' + skills.map(function (s) { return '<option' + (P.f.sk === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' : '') +
       '<div class="qm-legend"><span><i class="lg-b">' + BADGE.ok + '</i>Correct</span><span><i class="lg-b">' + BADGE.bad + '</i>Incorrect</span><span><i class="lg-f">' + I.bookmarkOn + '</i>For Review</span><span><i class="lg-b">' + BADGE.okr + '</i>Correct (incorrect attempts)</span>' +
         (P.mode === 'rush' || hasTimeouts() ? '<span><i class="lg-b">' + BADGE.to + '</i>Timed out</span>' : '') + '</div>' +
-      (list.length ? '<div class="tiles">' + list.map(function (q) {
-        var s = status(sec, q.n), r = P.at[sec + ':' + q.n];
-        return '<button class="tile d' + q.d + (s ? ' s-' + s : '') + (q.n === P.cur[sec] ? ' cur' : '') + '" data-action="goto" data-n="' + q.n + '" title="' + DIFF[q.d] + ' · ' + esc(q.sk) + '" aria-label="Question ' + q.n + ', ' + DIFF[q.d] + (s ? ', ' + statusWord(s) : ', not tried') + '">' + q.n +
+      (list.length ? '<div class="tiles">' + list.map(function (q, i) {
+        var s = status(sec, q.n), r = P.at[sec + ':' + q.n], prev = list[i - 1], g = '';
+        var grouped = list[list.length - 1].day;      // headings only when past-mock questions are in the list
+        if (grouped && (!prev || (prev.day || 0) !== (q.day || 0))) g = '<div class="tgroup">' + (q.day ? 'Day ' + q.day + ' mock' : 'Question bank') + '</div>';
+        return g + '<button class="tile d' + q.d + (s ? ' s-' + s : '') + (q.n === P.cur[sec] ? ' cur' : '') + '" data-action="goto" data-n="' + q.n + '" title="' + (q.day ? 'Day ' + q.day + ' mock · ' : '') + DIFF[q.d] + ' · ' + esc(q.sk) + '" aria-label="Question ' + qLabel(q) + ', ' + DIFF[q.d] + (s ? ', ' + statusWord(s) : ', not tried') + '">' + (q.day ? q.seq : q.n) +
           (s ? '<i class="tbadge ' + s + '">' + BADGE[s] + '</i>' : '') + (r && r.mk ? '<i class="tflag">' + I.bookmarkOn + '</i>' : '') + '</button>';
       }).join('') + '</div>' : '<div class="qm-empty">No questions match these filters.<button class="mini-btn" data-action="fclear">Show all</button></div>');
     var st = $('#fSt'), sk = $('#fSk');
@@ -367,6 +552,7 @@
   }
   var showFilters = false;
   function fActive() { return !!(P.f.sk || !(P.f.d.E && P.f.d.M && P.f.d.H)); }
+  function drillOn() { return !!(P.f.sks && P.f.sks.length); }
   function hasTimeouts() { return Object.keys(P.at).some(function (k) { return P.at[k].s === 'to'; }); }
   function statusWord(s) { return { ok: 'correct', okr: 'correct on retry', bad: 'wrong', to: 'timed out' }[s] || 'not tried'; }
 
@@ -374,13 +560,13 @@
   function curQ() { return qAt(P.sec, P.cur[P.sec]); }
   function paintQuestion() {
     var sec = P.sec, q = curQ(), stage = $('#stage');
-    if (!q) { P.cur[sec] = 1; q = curQ(); }
+    if (!q) { var f0 = filtered(sec)[0] || qs(sec)[0]; P.cur[sec] = f0 ? f0.n : 1; q = curQ(); }
     var r = rec(sec, q.n, false) || {};
     view.qStart = now();
     view.pendingAnswer = r.a != null && !r.rev && (r.wr || []).indexOf(r.a) < 0 ? r.a : null;
     view.rushLeft = null; view.lastTick = now();
-    var tags = '<span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="sktag">' + esc(q.sk) + '</span>';
-    var qhead = '<div class="qhead"><div class="qnum">' + q.n + '</div>' +
+    var tags = '<span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="sktag">' + esc(q.sk) + '</span>' + (q.day ? '<span class="srctag">Day ' + q.day + ' mock</span>' : '');
+    var qhead = '<div class="qhead"><div class="qnum' + (q.day ? ' mk' : '') + '">' + (q.day ? q.seq : q.n) + '</div>' +
       '<button class="mark-btn' + (r.mk ? ' on' : '') + '" data-action="mark" aria-pressed="' + !!r.mk + '">' + (r.mk ? I.bookmarkOn : I.bookmark) + '<span>Mark for Review</span></button>' +
       (dmOn() ? '<button class="mark-btn send-q" data-action="dm-share" title="Send this question to a friend">' + I.send + '<span>Send</span></button>' : '') +
       (q.t === 'mcq' ? '<button class="abc-btn' + (P.ui.abc ? ' on' : '') + '" data-action="abc" aria-pressed="' + !!P.ui.abc + '" title="Cross out choices">' + abcIcon(P.ui.abc) + '</button>' : '') + '</div>' +
@@ -538,7 +724,7 @@
     r.x = r.x || {}; r.x[L] = !r.x[L]; if (r.x[L] && view.pendingAnswer === L) view.pendingAnswer = null; save(); paintAnswer(); renderMath($('#answerArea')); paintCheckBtn();
   }
   function goTo(n) {
-    var sec = P.sec, list = qs(sec); n = Math.max(1, Math.min(list.length, n));
+    var sec = P.sec; if (!qAt(sec, n)) return;
     var q = curQ(); if (q) { var r = rec(sec, q.n, false); if (r) { addTime(r); if (view.rushLeft != null && !r.rev) r.rl = view.rushLeft; } }
     P.cur[sec] = n; save();
     $$('.tile.cur').forEach(function (t) { t.classList.remove('cur'); });
@@ -562,7 +748,7 @@
   function paintBottom() {
     var sec = P.sec, list = filtered(sec), cur = P.cur[sec], bb = $('#bb'); if (!bb) return;
     var pos = 0; list.forEach(function (q, i) { if (q.n === cur) pos = i + 1; });
-    var label = P.f.st !== 'all' || P.f.sk || !(P.f.d.E && P.f.d.M && P.f.d.H) ? (pos ? pos + ' of ' + list.length + ' (filtered)' : 'Not in list') : cur + ' of ' + qs(sec).length;
+    var label = P.f.st !== 'all' || P.f.sk || drillOn() || !(P.f.d.E && P.f.d.M && P.f.d.H) ? (pos ? pos + ' of ' + list.length + (drillOn() ? ' (weak areas)' : ' (filtered)') : 'Not in list') : (pos || cur) + ' of ' + qs(sec).length;
     bb.innerHTML = '<div class="bb-left"><button class="qnav-btn map-btn" data-action="panel" aria-haspopup="dialog" aria-label="Open the question map"><span>' + label + '</span>' + I.chevUp + '</button></div>' +
       '<div class="bb-center"><span class="who">' + esc(P.user ? P.user.name : '') + '</span></div>' +
       '<div class="bb-right"><button class="btn ghost" data-action="back">' + I.chevLeft + '<span>Back</span></button><button class="btn primary" data-action="next"><span>Next</span>' + I.chevRight + '</button></div>' +
@@ -662,7 +848,7 @@
     $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="go">' + I.chevLeft + ' Back to practice</button></div></header>' +
       '<main class="results report">' +
       '<section class="score-hero rep-hero"><div><div class="eyebrow light">' + I.chart + ' My report</div><h1>' + esc(name.split(' ')[0] || 'Your') + '’s progress</h1>' +
-        '<p>' + done + ' of 355 questions done · <b>' + pct(ok, done) + '%</b> correct on the first try · ' + fmtLong(R.ms + M.ms) + ' practiced · best streak ' + P.best + '.</p>' +
+        '<p>' + done + ' of ' + (R.total + M.total) + ' questions done · <b>' + pct(ok, done) + '%</b> correct on the first try · ' + fmtLong(R.ms + M.ms) + ' practiced · best streak ' + P.best + '.</p>' +
         '<div class="sh-actions"><button class="btn white" data-action="share">' + I.send + ' Share card</button><button class="btn glass" data-action="go">Keep practicing</button></div></div>' +
         '<div class="rep-rings">' + ring('R&W', R) + ring('Math', M) + '</div></section>' +
       '<div class="tabs rep-tabs">' + ['rw', 'math'].map(function (s) { return '<button class="tab' + (s === rep ? ' on' : '') + '" data-action="rep-sec" data-sec="' + s + '">' + SEC[s].name + '</button>'; }).join('') + '</div>' +
@@ -678,7 +864,7 @@
       '<section class="panel"><h2>By difficulty</h2><div class="diff-bars">' + ['E', 'M', 'H'].map(function (k) {
         var d = A.diff[k]; return '<div class="dbar"><div class="dom-top"><span><i class="dd ' + k.toLowerCase() + '"></i> ' + DIFF[k] + '</span><b>' + (d[0] ? pct(d[1], d[0]) + '%' : '—') + ' <small class="muted">' + d[0] + '/' + d[2] + ' done</small></b></div><div class="dom-bar"><i class="' + lvl(d[1], d[0]) + '" style="width:' + (d[0] ? pct(d[1], d[0]) : 0) + '%"></i></div></div>';
       }).join('') + '</div></section>' +
-      '<section class="panel"><div class="panel-head"><h2>Skills</h2><small class="muted">Weakest first · tap “Practice” to drill a skill</small></div><div class="skill-list">' + skillRows(A, rep) + '</div></section>' +
+      '<section class="panel"><div class="panel-head"><h2>Skills</h2><button class="btn ghost sm" data-action="skills" data-sec="' + rep + '">' + I.target + ' Choose weak areas</button></div><p class="muted small">Weakest first · tap “Practice” to drill one skill</p><div class="skill-list">' + skillRows(A, rep) + '</div></section>' +
       '<section class="panel"><div class="panel-head"><h2>My mistakes</h2><small class="muted">Wrong or timed out · tap to open</small></div>' + mistakeRows(rep) + '</section>' +
       '<section class="panel"><div class="panel-head"><h2>Time insights</h2></div>' + timeInsights(rep) + '</section>' +
       '<footer class="foot">Accuracy counts your first attempt at each question.</footer>' +
@@ -708,7 +894,7 @@
     if (!list.length) return '<p class="muted">No open mistakes in this section. ' + (doneCount(sec) ? 'Great job!' : 'Start practicing to see them here.') + '</p>';
     return '<div class="res-rows">' + list.map(function (q) {
       var r = P.at[sec + ':' + q.n];
-      return '<button class="res-row" data-action="rep-open" data-sec="' + sec + '" data-n="' + q.n + '"><span class="rr-n bad">' + q.n + '</span><span class="rr-d">' + esc(q.sk) + ' · ' + DIFF[q.d] + '</span><span class="rr-a">' + (r.s === 'to' ? 'Timed out' : 'You: <b>' + esc(r.a || '—') + '</b> · Key: <b>' + esc(keyText(sec, q)) + '</b>') + '</span>' + I.chevRight + '</button>';
+      return '<button class="res-row" data-action="rep-open" data-sec="' + sec + '" data-n="' + q.n + '"><span class="rr-n bad">' + qLabel(q) + '</span><span class="rr-d">' + esc(q.sk) + ' · ' + DIFF[q.d] + '</span><span class="rr-a">' + (r.s === 'to' ? 'Timed out' : 'You: <b>' + esc(r.a || '—') + '</b> · Key: <b>' + esc(keyText(sec, q)) + '</b>') + '</span>' + I.chevRight + '</button>';
     }).join('') + '</div>' + '<div class="rep-cta"><button class="btn primary" data-action="redo-mistakes" data-sec="' + sec + '">' + I.redo + ' Redo my mistakes</button></div>';
   }
   function timeInsights(sec) {
@@ -716,7 +902,7 @@
     if (!rows.length) return '<p class="muted">Answer a few questions to see where your time goes.</p>';
     var slow = rows.slice().sort(function (a, b) { return b.r.ms - a.r.ms; }).slice(0, 8);
     var rushed = rows.filter(function (x) { return x.r.first !== 'ok' && x.r.ms < RUSH[sec][x.q.d] * 1000 * 0.45; }).slice(0, 8);
-    function chipList(arr, fn) { return '<div class="ti-chips">' + arr.map(function (x) { return '<button class="ti-chip" data-action="rep-open" data-sec="' + sec + '" data-n="' + x.q.n + '"><b>#' + x.q.n + '</b> ' + fn(x) + '</button>'; }).join('') + '</div>'; }
+    function chipList(arr, fn) { return '<div class="ti-chips">' + arr.map(function (x) { return '<button class="ti-chip" data-action="rep-open" data-sec="' + sec + '" data-n="' + x.q.n + '"><b>#' + qLabel(x.q) + '</b> ' + fn(x) + '</button>'; }).join('') + '</div>'; }
     return '<div class="ti-grid"><div><h3>Slowest questions</h3>' + chipList(slow, function (x) { return fmt(x.r.ms); }) + '</div>' +
       '<div><h3>Fast but wrong <small class="muted">(maybe rushed)</small></h3>' + (rushed.length ? chipList(rushed, function (x) { return fmt(x.r.ms); }) : '<p class="muted">None, nice and careful.</p>') + '</div></div>';
   }
@@ -808,7 +994,7 @@
   function paintTutorHead() {
     var q = curQ(), r = P.at[chatKey()], ctx = $('#tuCtx'), left = $('#tuLeft'); if (!ctx) return;
     left.textContent = aiLeft() + ' / ' + AI_DAILY + ' left today';
-    ctx.innerHTML = '<span>' + SEC[P.sec].short + ' · Question ' + q.n + ' · ' + DIFF[q.d] + '</span>' + (revealed(r) ? '<em>Full explanations on</em>' : '<em>Hints only until you check your answer</em>');
+    ctx.innerHTML = '<span>' + SEC[P.sec].short + ' · Question ' + qLabel(q) + (q.day ? ' (Day ' + q.day + ' mock)' : '') + ' · ' + DIFF[q.d] + '</span>' + (revealed(r) ? '<em>Full explanations on</em>' : '<em>Hints only until you check your answer</em>');
     paintLog();
     var chips = $('#tuChips'); if (chips) chips.remove();
     if (!(chats[chatKey()] || []).length) {
@@ -1054,7 +1240,14 @@
       case 'rep-sec': reportSec = t.getAttribute('data-sec'); screenReport(); break;
       case 'rep-open': openReportQuestion(t.getAttribute('data-sec'), +t.getAttribute('data-n')); break;
       case 'rep-practice': closeLayer(); P.sec = repCursor.sec; P.cur[P.sec] = repCursor.n; P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: '' }; save(); startPractice(); break;
-      case 'drill': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: t.getAttribute('data-sk') }; firstInList(); save(); startPractice(); break;
+      case 'drill': startDrill(t.getAttribute('data-sec'), [t.getAttribute('data-sk')]); break;
+      case 'skills': closeLayer(); if (!P.user) return screenWelcome(); var cq = $('#stage') && curQ(); if (cq) { addTime(rec(P.sec, cq.n, true)); save(); } screenSkills(t.getAttribute('data-sec') || P.sec); break;
+      case 'sk-sec': screenSkills(t.getAttribute('data-sec')); break;
+      case 'sk-pick': var sk1 = t.getAttribute('data-sk'), ix = skSel.on.indexOf(sk1); if (ix >= 0) skSel.on.splice(ix, 1); else skSel.on.push(sk1); t.classList.toggle('on', ix < 0); t.setAttribute('aria-pressed', ix < 0); paintSkBar(); break;
+      case 'sk-weak': skSel.on = skillTable(skSel.sec).filter(function (r) { return r.weak; }).map(function (r) { return r.sk; }); screenSkills(skSel.sec); break;
+      case 'sk-none': skSel.on = []; screenSkills(skSel.sec); break;
+      case 'sk-start': if (skSel.on.length) startDrill(skSel.sec, skSel.on); break;
+      case 'drill-end': P.f.sks = []; save(); paintMap(); paintBottom(); paintQuestion(); toast('Showing all questions again.', 'ok'); break;
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
       case 'dm-share': openSend(); break;
@@ -1069,7 +1262,7 @@
       case 'goto': goTo(+t.getAttribute('data-n')); break;
       case 'fd': var k = t.getAttribute('data-d'); P.f.d[k] = P.f.d[k] ? 0 : 1; if (!P.f.d.E && !P.f.d.M && !P.f.d.H) P.f.d[k] = 1; save(); paintMap(); paintBottom(); break;
       case 'ftoggle': showFilters = !showFilters; paintMap(); break;
-      case 'fclear': P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: '' }; save(); paintMap(); paintBottom(); break;
+      case 'fclear': P.f = { d: { E: 1, M: 1, H: 1 }, st: 'all', sk: '', sks: [] }; save(); paintMap(); paintBottom(); break;
       case 'choose': choose(t.getAttribute('data-letter')); break;
       case 'strike': strike(t.getAttribute('data-letter')); break;
       case 'abc': P.ui.abc = !P.ui.abc; save(); t.classList.toggle('on', P.ui.abc); t.innerHTML = abcIcon(P.ui.abc); paintAnswer(); renderMath($('#answerArea')); break;
@@ -1102,7 +1295,7 @@
   function switchSec(s) {
     if (s === P.sec) return;
     var q = curQ(); if (q) { var r = rec(P.sec, q.n, false); if (r) { addTime(r); if (view.rushLeft != null && !r.rev) r.rl = view.rushLeft; } }
-    P.sec = s; P.f.sk = ''; save(); closeTutor(true); startPractice();
+    P.sec = s; P.f.sk = ''; P.f.sks = []; save(); closeTutor(true); startPractice();
   }
   function switchMode() {
     modal({ title: 'Practice mode', cls: 'narrow', body: '<div class="mode-pick col">' + modeCard('untimed', I.leaf, 'Untimed practice', 'No limits. A stopwatch shows how long each question takes.') + modeCard('rush', I.bolt, 'Rush mode', 'R&W: 50 / 70 / 90 s · Math: 70 / 95 / 120 s for Easy / Medium / Hard.') + '</div>' });
