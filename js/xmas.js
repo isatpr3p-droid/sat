@@ -19,12 +19,24 @@
   };
   if (!inSeason) return;
 
+  /* ---------------------------------------------------------------- one page that never reloads (so the music never stops)
+     While music plays, a click on a link to another student page doesn't reload this page: the page hides itself and
+     opens the next one in a full-window frame. This page keeps the music and the music button; every later page change
+     happens inside the frame. The address bar, the title and the back button follow the frame. Mock tests and other pages
+     (admin, result check) always open as normal pages: they break out of the frame. */
+  var PAGES = ['home.html', 'mocks.html', 'profile.html', 'community.html', 'messages.html', 'user.html', 'practice.html', 'battle.html'];
+  function pageOf(u) { return (u.pathname.split('/').pop() || 'index.html').toLowerCase(); }
+  var SH = null;                                         // the host page, when this page runs inside its frame
+  try { if (window.parent !== window && parent.IsatXmas && parent.IsatXmas.host) SH = parent.IsatXmas; } catch (e) { SH = null; }
+  if (SH && PAGES.indexOf(pageOf(location)) < 0) { try { top.location.replace(location.href); } catch (e) { } return; }
+  if (!SH) IsatXmas.host = true;
+
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = null, cx = null, W = 0, H = 0, DPR = 1, P = [], running = false, raf = 0, sprites = {};
 
   /* ---------------------------------------------------------------- where the snow may fall */
   function snowAllowed() {
-    if (!IsatXmas.on() || reduce) return false;
+    if (!IsatXmas.on() || reduce || IsatXmas.shell) return false;
     if (document.body && document.body.classList.contains('hub')) return true;
     var app = document.getElementById('app');
     if (!app) return false;
@@ -130,8 +142,13 @@
   var M = { ctx: null, master: null, t: [], cur: 0, playing: false, crossing: false, iv: 0, ui: null,
     vol: (function () { var v = parseFloat(sget(VK)); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.35; })() };
   function musicWanted() { return sget(MK) !== 'off'; }
+  var shellOK = true;                                    // set by the page inside the frame
   function musicAllowed() {
     if (!IsatXmas.on() || !document.body) return false;
+    if (IsatXmas.shell) return shellOK;
+    return screenAllowed();
+  }
+  function screenAllowed() {
     if (document.body.classList.contains('hub')) return true;
     var app = document.getElementById('app');
     if (!app) return false;
@@ -192,7 +209,7 @@
     else M.t.forEach(function (tr) { if (!tr.g) tr.el.volume = v; });
   }
   // the first tap / key press anywhere starts it (browsers block sound before that)
-  function onGesture() { if (musicWanted() && musicAllowed()) play(); if (M.playing) ['pointerup', 'touchend', 'keydown', 'click'].forEach(function (e) { removeEventListener(e, onGesture, true); }); }
+  function onGesture() { if (SH) { try { SH.kick(); } catch (e) { } return; } if (musicWanted() && musicAllowed()) play(); if (M.playing) ['pointerup', 'touchend', 'keydown', 'click'].forEach(function (e) { removeEventListener(e, onGesture, true); }); }
   ['pointerup', 'touchend', 'keydown', 'click'].forEach(function (e) { addEventListener(e, onGesture, true); });
 
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
@@ -263,11 +280,55 @@
     var p = savedPlace(); placeMusic(p.x, p.y); paintMusic();
   }
   function music() {
+    if (SH) { try { SH.frameAllow(IsatXmas.on() && screenAllowed()); SH.frameSync(); } catch (e) { } return; }
     var ok = musicAllowed();
     if (ok && !M.ui) buildMusic();
     if (M.ui) M.ui.hidden = !ok;
     if (!ok || document.hidden) pause(); else if (musicWanted() && (M.t.length || navigator.userActivation && navigator.userActivation.hasBeenActive)) play();
   }
+  IsatXmas.kick = function () { onGesture(); };
+  IsatXmas.frameAllow = function (ok) { if (shellOK !== ok) { shellOK = ok; music(); } };
+  function frameSync() {
+    var f = IsatXmas.frame; if (!f) return;
+    try {
+      var w = f.contentWindow, h = w.location.href;
+      if (h && h !== 'about:blank' && h !== location.href) history.replaceState(history.state, '', h);
+      if (w.document.title && w.document.title !== document.title) document.title = w.document.title;
+      var th = w.document.documentElement.getAttribute('data-theme');
+      if (th && th !== root.getAttribute('data-theme')) { root.setAttribute('data-theme', th); paintMusic(); }
+    } catch (e) { }
+  }
+  IsatXmas.frameSync = frameSync;
+  function toShell(href) {
+    IsatXmas.shell = true;
+    var f = document.createElement('iframe'); f.className = 'xm-frame'; f.title = document.title || 'isatprep';
+    f.setAttribute('allow', 'fullscreen; autoplay; clipboard-write');
+    document.body.appendChild(f); IsatXmas.frame = f;
+    root.classList.add('xm-shell');
+    try { history.pushState({ xm: 1 }, '', href); } catch (e) { }
+    f.addEventListener('load', frameSync);
+    f.src = href;
+    apply();
+  }
+  // back/forward past the first page change: show that page in the frame
+  addEventListener('popstate', function () {
+    var f = IsatXmas.frame; if (!f) return;
+    try { if (f.contentWindow.location.href !== location.href) f.contentWindow.location.replace(location.href); } catch (e) { }
+  });
+  addEventListener('blur', function () { if (M.ui && IsatXmas.shell) { var pn = M.ui.querySelector('.xm-mpanel'); if (pn && !pn.hidden) { pn.hidden = true; M.ui.querySelector('.xm-mbtn').setAttribute('aria-expanded', 'false'); } } });
+  // link clicks (after the page's own handlers)
+  addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
+    if (u.origin !== location.origin) return;
+    if (u.pathname === location.pathname && u.search === location.search && u.hash) return;   // a link inside the same page
+    var student = PAGES.indexOf(pageOf(u)) >= 0;
+    if (SH) { if (!student) { e.preventDefault(); try { top.location.href = u.href; } catch (er) { location.href = u.href; } } return; }
+    if (!student || IsatXmas.shell || !(IsatXmas.on() && musicWanted() && M.playing)) return;
+    e.preventDefault(); toShell(u.href);
+  });
   IsatXmas.music = function () { return { playing: M.playing, crossing: M.crossing, cur: M.cur, vol: M.vol, ctx: M.ctx && M.ctx.state, t: M.t.map(function (tr) { return { at: +tr.el.currentTime.toFixed(1), paused: tr.el.paused, dur: tr.el.duration, g: tr.g ? +tr.g.gain.value.toFixed(2) : null }; }) }; };   // status, for checking
   addEventListener('pagehide', function () { var a = M.t[M.cur]; if (a) try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { } });
 
@@ -279,7 +340,7 @@
   }
   root.classList.toggle('xmas', IsatXmas.on());
   var queued = false;
-  function soon() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; apply(); }); }
+  function soon() { if (queued) return; queued = true; setTimeout(function () { queued = false; apply(); }, 40); }
   function start() {
     apply();
     if (window.MutationObserver) {

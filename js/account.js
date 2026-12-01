@@ -243,7 +243,7 @@
       var info = { code: d.code, pin: d.pin, bot: d.bot, link: 'https://t.me/' + d.bot + '?start=' + d.code, until: Date.now() + 15 * 60000 };
       pending(info);                         // survives the page being left for Telegram (phones)
       waitFor(info);
-      if (win && !win.closed) { try { win.location.href = info.link; } catch (e) { } } else { try { location.assign(info.link); } catch (e) { } }
+      if (win && !win.closed) { try { win.location.href = info.link; } catch (e) { } } else { try { (window.top || window).location.assign(info.link); } catch (e) { try { location.assign(info.link); } catch (e2) { } } }   // top: Telegram can't open inside the music frame
     }).catch(function () {
       if (win && !win.closed) try { win.close(); } catch (e) { }
       showGate('error', { msg: 'Couldn’t reach the login server. Check your connection and try again.' });

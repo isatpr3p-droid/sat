@@ -104,3 +104,11 @@ html.xmas .today::before, html.xmas .app.stk .start-card::before, html.xmas .app
 .xm-mhint { display: block; color: var(--xm-s); font-size: 12px; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .xm-eq i { animation: none; transform: scaleY(.7); } }
 @media print { .xm-music { display: none; } }
+
+/* ------------------------------------------------------------------ the page that keeps the music playing (js/xmas.js):
+   it hides its own content and shows the next pages in a full-window frame; the music button stays on top */
+html.xm-shell, html.xm-shell body { height: 100%; overflow: hidden; }
+html.xm-shell body { padding: 0 !important; }
+html.xm-shell body > :not(.xm-frame):not(.xm-music) { display: none !important; }
+.xm-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 50; background: #f7f7f5; }
+[data-theme="dark"] .xm-frame { background: #121312; }
