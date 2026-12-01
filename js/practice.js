@@ -683,13 +683,13 @@
   function paintFeedback() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, false) || {}, box = $('#feedback'); if (!box) return;
     var h = '', hint = '<button class="btn ghost" data-action="tutor-ask">' + I.bot + ' Get a hint</button>';
-    var xBtn = '<button class="btn ghost" data-action="show-x">' + I.spark + ' Show explanation</button>';
+    var xBtn = q.x ? '<button class="btn ghost" data-action="show-x">' + I.spark + ' Show explanation</button>' : '';     // some packs have answers only
     var after = '<button class="btn ghost" data-action="tutor-ask">' + I.bot + ' Ask the AI tutor</button><button class="btn ghost" data-action="retry">' + I.redo + ' Practice again</button><button class="btn primary" data-action="next">Next question ' + I.chevRight + '</button>';
     if (revealed(r) && !r.gave) {
       h = '<div class="fb ok">' + I.check + '<div><b>' + (r.s === 'okr' && (r.wr || []).length ? 'Correct, on a retry!' : 'Correct!') + '</b><span>' + (P.streak > 1 ? I.fire + ' ' + P.streak + ' in a row' : 'Nice work.') + '</span></div></div>' +
         (r.showX ? explainBox(q) : '') + '<div class="fb-actions">' + (r.showX ? '' : xBtn) + after + '</div>';
     } else if (revealed(r)) {
-      h = '<div class="fb bad">' + I.cross + '<div><b>The correct answer is ' + esc(keyText(sec, q)) + '.</b><span>Read the explanation, then try a similar question.</span></div></div>' +
+      h = '<div class="fb bad">' + I.cross + '<div><b>The correct answer is ' + esc(keyText(sec, q)) + '.</b><span>' + (q.x ? 'Read the explanation, then try a similar question.' : 'Ask the AI tutor why, then try a similar question.') + '</span></div></div>' +
         explainBox(q) + '<div class="fb-actions">' + after + '</div>';
     } else {
       if (r.tout) h = '<div class="fb warn">' + I.clock + '<div><b>Time’s up!</b><span>Your streak starts again. You can keep trying without the clock, or show the answer.</span></div></div>';
@@ -699,7 +699,7 @@
     }
     box.innerHTML = h; renderMath(box); paintCheckBtn();
   }
-  function explainBox(q) { return '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>'; }
+  function explainBox(q) { return q.x ? '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>' : ''; }
   function showExplanation() { var r = rec(P.sec, curQ().n, true); r.showX = true; save(); paintFeedback(); }
   function paintCheckBtn() { var b = $('#checkBtn'); if (b) b.disabled = !view.pendingAnswer; }
   // Question time stops once the question is finished; session time keeps going.
@@ -952,9 +952,9 @@
       var L = 'ABCD'.charAt(j), isKey = L === key, mine = L === r.a;
       return '<div class="choice-row' + (isKey ? ' key' : '') + (mine && !isKey ? ' wrong' : '') + '"><div class="choice"><span class="letter">' + L + '</span><span class="ctext">' + c + '</span>' + (isKey ? '<span class="tag ok">' + I.check + ' Correct</span>' : mine ? '<span class="tag bad">' + I.cross + ' Your answer</span>' : '') + '</div></div>';
     }).join('') + '</div>' : '<div class="spr-review"><div><small>Your answer</small><b class="' + (r.a ? (isRight(sec, q, r.a) ? 'ok' : 'bad') : 'om') + '">' + esc(r.a || '—') + '</b></div><div><small>Correct answer</small><b class="ok">' + esc(keyText(sec, q)) + '</b></div></div>';
-    modal({ title: SEC[sec].short + ' · Question ' + n, cls: 'wide review-modal',
+    modal({ title: SEC[sec].short + ' · Question ' + esc(q.g ? q.tag + ' #' + q.s : String(q.n)), cls: 'wide review-modal',
       body: '<div class="rq-meta"><span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="chip">' + esc(q.dom) + '</span><span class="chip">' + esc(q.sk) + '</span></div>' +
-        (q.p ? '<div class="passage boxed">' + q.p + '</div>' : '') + '<div class="prompt">' + q.q + '</div>' + choices + '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>',
+        (q.p ? '<div class="passage boxed">' + q.p + '</div>' : '') + '<div class="prompt">' + q.q + '</div>' + choices + (q.x ? explainBox(q) : '<p class="muted">No written explanation for this one. Open it and ask the AI tutor.</p>'),
       actions: (sec === 'math' ? [{ label: I.calc + ' Desmos', action: 'rev-calc', kind: 'ghost calc-btn' }] : []).concat([{ label: 'Close', action: 'layer-close' }, { label: 'Practice this question', action: 'rep-practice', kind: 'primary' }]) });
     repCursor = { sec: sec, n: n };
   }
