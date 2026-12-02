@@ -49,3 +49,11 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z'/%3E%3Cpath d='M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z'/%3E%3Cpath d='M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3'/%3E%3C/svg%3E") center / contain no-repeat; }
 [data-theme="dark"] .dnav a[href="ranks.html"]::before { background: #f0d27a; }
+
+/* Mock, Practice and Battle screens: the bottom tab bar has no Messages or Ranks tab, so both icons sit in the brand bar
+   (before the Night/Light button) on every screen width. */
+.brandbar .isat-rk, .brandbar .isat-dm { display: grid; margin-left: 0; }
+.brandbar > .isat-rk { margin-left: auto; }                                   /* pushes the icons and the Night button right */
+.brandbar .isat-rk ~ .theme-pill, .brandbar .isat-dm ~ .theme-pill { margin-left: 0; }
+@media (max-width: 560px) { .brandbar > .rb-actions { width: 100%; } }      /* phones: logo + icons on top, the page's buttons below */
+.brandbar .isat-dm { color: var(--l-ink, #141414) !important; border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }

@@ -60,12 +60,20 @@
   var unread = 0;
   var DM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>';
   function accountsOn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
+  // The header that gets the Messages and Ranks icons: .top on Home/Mocks/Me/Community, or the brand bar of the mock,
+  // Practice and Battle screens that show the bottom tab bar (that bar has no Messages or Ranks tab).
+  function headerEl() { return document.querySelector('#app .top') || document.querySelector('#app.stk .brandbar'); }
+  function placeIcon(host, el) {
+    var pill = host.querySelector(':scope > .rb-actions') || host.querySelector('.theme-pill');   // next to the logo row, before the page's own buttons
+    if (host.classList.contains('brandbar') && pill) { var dm = host.querySelector(':scope > .isat-dm'); host.insertBefore(el, el.className.indexOf('isat-rk') === 0 && dm ? dm : pill); }
+    else host.insertBefore(el, host.querySelector('.isat-dm') && el.className.indexOf('isat-rk') === 0 ? host.querySelector('.isat-dm') : host.querySelector('.me'));
+  }
   function paintDm() {
     if (!accountsOn()) return;
-    var top = document.querySelector('#app .top');
+    var top = headerEl();
     if (top && !top.querySelector('.isat-dm')) {
       var a = document.createElement('a'); a.className = 'isat-dm'; a.href = 'messages.html';
-      top.insertBefore(a, top.querySelector('.me'));
+      placeIcon(top, a);
     }
     var link = top && top.querySelector('.isat-dm');
     if (link) {
@@ -91,23 +99,21 @@
       setInterval(function () { if (!document.hidden) refreshBadge(); }, 60000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshBadge(); });
       var appEl = document.getElementById('app');
-      if (appEl && window.MutationObserver) new MutationObserver(function () { if (!appEl.querySelector('.top .isat-dm') || (unread && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
+      if (appEl && window.MutationObserver) new MutationObserver(function () { var h = headerEl(); if ((h && !h.querySelector('.isat-dm')) || (unread && appEl.querySelector('.dnav') && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
     });
   }
 
   // Ranks: a trophy button in the page header on phones (the header tab row shows "Ranks" on wide screens)
   var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TABS.filter(function (t) { return t.id === 'ranks'; })[0].icon + '</svg>';
   function paintRk() {
-    var top = document.querySelector('#app .top');
+    var top = headerEl();
     if (!top || top.querySelector('.isat-rk')) return;
     var a = document.createElement('a'); a.className = 'isat-rk' + (ACTIVE === 'ranks' ? ' on' : ''); a.href = 'ranks.html'; a.setAttribute('aria-label', 'Ranks'); a.innerHTML = TROPHY;
-    top.insertBefore(a, top.querySelector('.isat-dm') || top.querySelector('.me'));
+    placeIcon(top, a);
   }
-  if (isHub) {
-    var appR = document.getElementById('app');
-    if (appR && window.MutationObserver) new MutationObserver(paintRk).observe(appR, { childList: true, subtree: true });
-    paintRk();
-  }
+  var appR = document.getElementById('app');
+  if (appR && window.MutationObserver) new MutationObserver(paintRk).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  paintRk();
 
   window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge };
 })();

@@ -193,6 +193,7 @@
   var ICON_TG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3l-3.2 15.1c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.3 13 1.5 11.5c-1-.3-1-1 .2-1.5l18.9-7.3c.9-.3 1.6.2 1.3 1.6z"/></svg>';
   function gateHTML(state, info) {
     var group = CFG.telegramGroup ? '<a class="acct-btn ghost" href="' + esc(CFG.telegramGroup) + '" target="_blank" rel="noopener">Join the group</a>' : '';
+    var channel = CFG.telegram ? '<a class="acct-btn ghost" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Subscribe to the channel</a>' : '';
     var head = '<header class="acct-top"><span class="acct-logo"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</span></header>';
     var body;
     if (state === 'waiting') {
@@ -201,19 +202,19 @@
         '<div class="acct-pin"><span class="cap">The bot will show this code</span><b>' + esc(info.pin) + '</b></div>' +
         '<p class="acct-wait"><span class="acct-dot"></span>Waiting for Telegram…</p>' +
         '<div class="acct-row"><a class="acct-btn" href="' + esc(info.link) + '" target="_blank" rel="noopener">' + ICON_TG + 'Open Telegram again</a><button class="acct-btn ghost" data-acct="cancel">Start over</button></div>' +
-        '<p class="acct-fine">Not in the marathon group yet? The bot sends you the invite link. Join, then tap <b>I’ve joined, try again</b> in the bot.</p>';
+        '<p class="acct-fine">Not in the group or the channel yet? The bot tells you which one and sends the link. Join, then tap <b>try again</b> in the bot.</p>';
     } else if (state === 'left') {
-      body = '<div class="cap acct-kick">Members only</div><h1>You’re not in the group right now</h1>' +
-        '<p>isatprep is free for members of our daily SAT mock marathon group on Telegram' + (ME && ME.username ? ' (you’re logged in as <b>@' + esc(ME.username) + '</b>)' : '') + '. Join the group, then check again.</p>' +
-        '<div class="acct-row">' + group.replace('acct-btn ghost', 'acct-btn') + '<button class="acct-btn ghost" data-acct="recheck">I’ve joined, check again</button></div>' +
+      body = '<div class="cap acct-kick">Members only</div><h1>Join the group and the channel</h1>' +
+        '<p>isatprep is free for members of our daily SAT mock marathon' + (ME && ME.username ? ' (you’re logged in as <b>@' + esc(ME.username) + '</b>)' : '') + '. You need to be in <b>both</b> the marathon group and our Telegram channel. Join the one you’re missing, then check again.</p>' +
+        '<div class="acct-row">' + group.replace('acct-btn ghost', 'acct-btn') + channel.replace('acct-btn ghost', 'acct-btn') + '<button class="acct-btn ghost" data-acct="recheck">I’ve joined, check again</button></div>' +
         '<p class="acct-fine"><a href="#" data-acct="logout">Log out</a></p>';
     } else if (state === 'error') {
       body = '<div class="cap acct-kick">Something went wrong</div><h1>Couldn’t log you in</h1><p>' + esc(info && info.msg || 'Please check your connection and try again.') + '</p>' +
         '<div class="acct-row"><button class="acct-btn" data-acct="login">Try again</button></div>';
     } else {
       body = '<div class="cap acct-kick">Daily SAT mock marathon</div><h1>Log in with Telegram</h1>' +
-        '<p>isatprep is free for members of our Telegram group. Every day there’s a full adaptive SAT mock, plus a question bank, an AI tutor and 1v1 battles.</p>' +
-        '<ol class="acct-steps"><li><b>Join the marathon group</b><span>If you’re already in it, skip this.</span>' + (group ? '<div>' + group + '</div>' : '') + '</li>' +
+        '<p>isatprep is free for members of our Telegram group and channel. Every day there’s a full adaptive SAT mock, plus a question bank, an AI tutor and 1v1 battles.</p>' +
+        '<ol class="acct-steps"><li><b>Join the marathon group and our channel</b><span>You need both. If you’re already in them, skip this.</span>' + (group || channel ? '<div class="acct-row">' + group + channel + '</div>' : '') + '</li>' +
         '<li><b>Log in with Telegram</b><span>Your scores, reviews and practice from before come back automatically.</span><div><button class="acct-btn" data-acct="login">' + ICON_TG + 'Log in with Telegram</button></div></li></ol>' +
         '<p class="acct-fine">We only see your Telegram name and username. Nothing is posted for you.</p>';
       body += '</main><section class="acct-live" id="acctLive" aria-label="Live from the marathon"></section><main hidden>';   // filled by liveTeaser()
