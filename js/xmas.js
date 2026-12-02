@@ -177,7 +177,8 @@
   function tick() {
     var a = M.t[M.cur], b = M.t[1 - M.cur], d = a.el.duration;
     if (!M.playing) return;
-    try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { }
+    var nowS = Date.now();                              // the position is saved every 2 s (and when the page closes), not every tick
+    if (!M.savedAt || nowS - M.savedAt > 2000) { M.savedAt = nowS; try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { } }
     if (!M.crossing && d && a.el.currentTime >= d - CROSS) {
       M.crossing = true;
       b.el.currentTime = 0; var p = b.el.play(); if (p && p.catch) p.catch(function () { });
