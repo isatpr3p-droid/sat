@@ -57,3 +57,22 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .brandbar .isat-rk ~ .theme-pill, .brandbar .isat-dm ~ .theme-pill { margin-left: 0; }
 @media (max-width: 560px) { .brandbar > .rb-actions { width: 100%; } }      /* phones: logo + icons on top, the page's buttons below */
 .brandbar .isat-dm { color: var(--l-ink, #141414) !important; border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
+
+/* ---- quiet page transitions (browsers with cross-page View Transitions; others just switch pages as before)
+   The old page fades out fast, the new one fades in rising 6px. The header and the bottom tabs stay put. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: isatVtOut .14s ease-in both; }
+::view-transition-new(root) { animation: isatVtIn .24s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes isatVtOut { to { opacity: 0; } }
+@keyframes isatVtIn { from { opacity: 0; transform: translateY(6px); } }
+.isat-tabbar { view-transition-name: isat-tabbar; }
+.top, .app.stk .brandbar { view-transition-name: isat-header; }
+::view-transition-group(isat-tabbar), ::view-transition-group(isat-header) { animation-duration: .2s; }
+::view-transition-old(isat-tabbar), ::view-transition-new(isat-tabbar) { animation: none; }
+/* a soft press on what you tap */
+.btn, .mini, .dm-row, .isat-tabbar a, .dnav a, .tile, .mode-card, .rk-chips a, .ad-link { transition: transform .08s ease-out, opacity .12s, background-color .15s, border-color .15s, box-shadow .15s, color .15s; }
+.btn:active:not(:disabled), .mini:active:not(:disabled), .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active, .rk-chips a:active { transform: scale(.975); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .btn:active, .mini:active, .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active { transform: none; }
+}
