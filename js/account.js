@@ -347,7 +347,17 @@
     var w = waiting; waiting = [];
     w.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
+  // Fast path: a member already seen on this device in the last 12 hours gets the page at once; the login check and the
+  // sync then run behind it (and the login screen covers the page if the check fails). Not on the mock page or the result
+  // check, which need the server's copy of an attempt before drawing.
+  function hasToken() { try { return !!localStorage.getItem('isatprep-auth'); } catch (e) { return false; } }
+  function canFast() {
+    var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    return !/^(index|check)\.html$/.test(page) && !!(ME && ME.member && ME.checked_at && Date.now() - Date.parse(ME.checked_at) < 12 * 3600e3) && hasToken();
+  }
   function runGate() {
+    var fast = canFast();
+    if (fast) passGate();
     session().then(function (s) {
       if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : showGate('login'); }
       return timeout(rpc('acct_me'), 8000).then(function (me) {
@@ -359,7 +369,7 @@
         if (stale) callFn({ action: 'me' }, s.access_token).then(function (d) { if (d.me) { remember(d.me); if (!d.me.member) showGate('left'); } }, function () { });
         var last = +get('isatprep:acct:synced') || 0;
         var s2 = Date.now() - last > 30000 ? timeout(sync({ quiet: true }), 8000).catch(function () { }) : Promise.resolve();
-        return s2.then(passGate);
+        return s2.then(function () { passGate(); if (fast) { try { window.dispatchEvent(new Event('isatprep:synced')); } catch (e) { } } });
       }, function () {
         // Offline or the server is slow: a member checked recently may carry on (e.g. reloading mid-test).
         if (freshEnough(ME)) return passGate();

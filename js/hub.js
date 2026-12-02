@@ -434,6 +434,7 @@
   // only saved settings from another tab redraw the page (not this tab's session data, e.g. the music position saved every few seconds)
   window.addEventListener('storage', function (ev) { if (READY && ev.storageArea !== window.sessionStorage && (!ev.key || (/^isatprep:/.test(ev.key) && !/^isatprep:music/.test(ev.key)))) render(); });
   window.addEventListener('pageshow', function (ev) { if (READY && ev.persisted) render(); });
+  window.addEventListener('isatprep:synced', function () { if (READY) render(); });   // the background sync brought newer progress
   if (!CAT.length) { document.getElementById('app').innerHTML = '<div class="wrap"><p class="empty" style="margin-top:40px">Couldn’t load the list of mocks. Check your connection and reload.</p></div>'; return; }
   // With Telegram accounts on, wait for the login and the account sync (js/account.js) before drawing.
   var READY = false;
