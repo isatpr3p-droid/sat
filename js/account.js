@@ -117,6 +117,11 @@
       LAST = pull || {};
       var server = {};
       (LAST.attempts || []).forEach(function (a) { server[a.test_id] = a; });
+      // an admin allowed a retake (supabase/retake.sql): forget this device's copy of the old attempt
+      (LAST.resets || []).forEach(function (r) {
+        var k = 'isatprep:attempt:' + r.test_id, local = json(k);
+        if (local && !server[r.test_id] && (local.startedAt || 0) < Date.parse(r.at)) del(k);
+      });
       // server → device
       Object.keys(server).forEach(function (id) {
         var row = server[id], k = 'isatprep:attempt:' + id, local = json(k);

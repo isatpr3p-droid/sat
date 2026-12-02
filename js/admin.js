@@ -346,7 +346,8 @@
         var g = m.integrity || {}, rt = m.routes || {}, f = flagsOf({ integrity: g, used: m.used, total: m.total, fast: 0 });
         return '<tr><td><a class="tl" href="#mock=' + encodeURIComponent(m.test) + '">' + esc(mockName(m.test)) + '</a><small>' + (m.source === 'sheet' ? 'from the results sheet' : day(m.finished)) + '</small></td>' +
           '<td class="num"><b>' + m.total + '</b></td><td class="num">' + m.rw + '</td><td class="num">' + m.math + '</td><td>' + (rt.rw ? (rt.rw === 'hard' ? 'H' : 'E') + ' · ' + (rt.math === 'hard' ? 'H' : 'E') : '—') + '</td>' +
-          '<td class="num">' + mins(m.used) + '</td><td class="num">' + (g.tabSwitches == null ? '—' : g.tabSwitches) + '</td><td class="num">' + (g.awayMs == null ? '—' : Math.round(g.awayMs / 1000)) + '</td><td>' + (f.length ? '<span class="pill w">Check</span><small>' + esc(f.join('; ')) + '</small>' : '') + '</td></tr>';
+          '<td class="num">' + mins(m.used) + '</td><td class="num">' + (g.tabSwitches == null ? '—' : g.tabSwitches) + '</td><td class="num">' + (g.awayMs == null ? '—' : Math.round(g.awayMs / 1000)) + '</td><td>' + (f.length ? '<span class="pill w">Check</span><small>' + esc(f.join('; ')) + '</small>' : '') + '</td>' +
+          '<td><button class="mini" data-retake="' + esc(m.test) + '" data-who="' + s.id + '">Allow retake</button></td></tr>';
       }).join('');
       var acc = function (a, b) { return b ? pct(a, b) + '% right' : ''; };
       $app.innerHTML = shell('<p class="cap"><a class="tl" href="#students">← All students</a></p><h1 class="hello">' + esc(s.name || '?') + '</h1>' +
@@ -358,7 +359,7 @@
           metric('Community', num(s.posts) + (s.posts === 1 ? ' post' : ' posts'), num(s.comments) + (s.comments === 1 ? ' comment' : ' comments') + ' · ' + num(s.messages) + ' messages sent') + '</section>' +
         '<div class="two"><div class="panel"><h3>Mock scores</h3><div class="box">' + (mk.length ? bars(mk, 'total', function (m) { return mockName(m.test); }) : '<p class="empty">No mocks yet.</p>') + '</div></div>' +
           '<div class="panel"><h3>Active days <span class="cap">' + (s.days || []).length + ' in total</span></h3><div class="box"><div class="sq ad-sq">' + sq + '</div><p class="sub">The last 35 days, oldest first.</p></div></div></div>' +
-        '<div class="panel"><h3>Mocks</h3>' + (rows ? '<div class="ad-scroll"><table class="tbl ad-t"><thead><tr><th>Mock</th><th class="num">Total</th><th class="num">R&amp;W</th><th class="num">Math</th><th>M2</th><th class="num">Min</th><th class="num">Tabs</th><th class="num">Away s</th><th>Flags</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="empty">No mocks yet.</p>') + '</div>' +
+        '<div class="panel"><h3>Mocks</h3>' + (rows ? '<div class="ad-scroll"><table class="tbl ad-t"><thead><tr><th>Mock</th><th class="num">Total</th><th class="num">R&amp;W</th><th class="num">Math</th><th>M2</th><th class="num">Min</th><th class="num">Tabs</th><th class="num">Away s</th><th>Flags</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="empty">No mocks yet.</p>') + '</div>' +
         ((s.claims || []).length ? '<div class="panel"><h3>Old-username claims</h3><p class="sub">' + s.claims.map(function (c) { return '@' + esc(c.old) + ' · ' + esc(c.status); }).join('<br>') + '</p></div>' : ''), 'students');
     }, function (e) { failed(e, 'students'); });
   }
@@ -375,6 +376,15 @@
     VIEW = 'overview'; overview();
   }
   document.addEventListener('click', function (ev) {
+    var rt = ev.target.closest && ev.target.closest('[data-retake]');
+    if (rt) {
+      var test = rt.getAttribute('data-retake'), who = +rt.getAttribute('data-who');
+      if (!confirm('Allow a retake of ' + mockName(test) + '? Their current result for it is deleted from the site (the sheet keeps it). They start fresh the next time they open the site.')) return;
+      rt.disabled = true;
+      rpc('ad_allow_retake', { p_id: who, p_test: test }).then(function () { alert('Done. They can take ' + mockName(test) + ' again.'); student(who); },
+        function (e) { rt.disabled = false; alert(/function .* does not exist/.test(String(e && e.message)) ? 'Run supabase/retake.sql in Supabase first.' : 'Couldn’t do that. Try again.'); });
+      return;
+    }
     var s = ev.target.closest && ev.target.closest('[data-sort]');
     if (s && MOCK_DATA) { var k = s.getAttribute('data-sort'); if (MOCK_STATE.sort === k) MOCK_STATE.dir = -MOCK_STATE.dir; else { MOCK_STATE.sort = k; MOCK_STATE.dir = k === 'name' ? 1 : -1; } drawMock(); return; }
     var tr = ev.target.closest && ev.target.closest('tr.ad-link');
