@@ -124,3 +124,51 @@
 .dm-lb img { max-width: 100%; max-height: 100%; border-radius: 6px; }
 .dm-lb .icon-btn { position: absolute; top: 14px; right: 14px; color: #fff; background: rgba(255,255,255,.12); }
 @media (max-width: 899px) { .dm-chat { height: calc(100dvh - 186px - env(safe-area-inset-bottom)); } }   /* header + bottom tab bar */
+
+/* ---- v3: smoother chat (js/messages.js) */
+.dm-mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.dm-mwrap .dm-msgs { flex: 1; min-height: 0; }
+.dm-msgs { gap: 2px; overscroll-behavior: contain; }
+/* day chips stay at the top while you scroll through that day */
+.dm-day { position: sticky; top: 2px; z-index: 2; align-self: center; margin: 10px 0 6px; pointer-events: none; }
+.dm-day span { display: inline-block; font: 500 11.5px var(--font); color: var(--ink); background: color-mix(in srgb, var(--paper) 88%, transparent); border: 1px solid var(--hair);
+  padding: 3px 10px; border-radius: 99px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* bubbles from the same person within 5 minutes sit together; only the last one has the "tail" corner */
+.dm-msg { margin-top: 6px; position: relative; }
+.dm-msg.cont { margin-top: 0; }
+.dm-msg .dm-bub { border-radius: 16px; }
+.dm-msg.mine.cont .dm-bub { border-top-right-radius: 6px; }
+.dm-msg.mine:not(.tail) .dm-bub { border-bottom-right-radius: 6px; }
+.dm-msg.mine.tail .dm-bub { border-bottom-right-radius: 4px; }
+.dm-msg:not(.mine).cont .dm-bub { border-top-left-radius: 6px; }
+.dm-msg:not(.mine):not(.tail) .dm-bub { border-bottom-left-radius: 6px; }
+.dm-msg:not(.mine).tail .dm-bub { border-bottom-left-radius: 4px; }
+/* a new bubble slides in */
+.dm-msg.enter { animation: dmIn .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes dmIn { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+.dm-msg.mine.enter { transform-origin: 100% 100%; }
+.dm-msg:not(.mine).enter { transform-origin: 0 100%; }
+/* swipe left to reply: the arrow comes in from the right edge */
+.dm-swipe { position: absolute; right: -38px; top: 50%; margin-top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--fog); color: var(--soft); opacity: 0; transform: scale(.6); transition: opacity .12s, transform .12s, background .12s; pointer-events: none; }
+.dm-msg.swiping .dm-swipe { opacity: .9; transform: scale(.85); }
+.dm-msg.swipe-ok .dm-swipe { background: var(--acc); color: #fff; transform: scale(1); }
+@media (hover: none) { .dm-bub { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; } }
+/* double-tap ❤️ burst */
+.dm-heart { position: absolute; top: 50%; left: 50%; font-style: normal; font-size: 34px; pointer-events: none; transform: translate(-50%, -50%) scale(.4); opacity: 0; animation: dmHeart .7s ease-out; }
+.dm-msg.mine .dm-heart { left: auto; right: 40px; }
+@keyframes dmHeart { 30% { opacity: 1; transform: translate(-50%, -60%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -120%) scale(1); } }
+/* ↓ newest message, with the number of new ones */
+.dm-down { position: absolute; right: 14px; bottom: 12px; z-index: 3; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper);
+  color: var(--ink); display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); cursor: pointer; animation: dmIn .18s; }
+.dm-down[hidden] { display: none; }
+.dm-down b { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--acc); color: #fff; font: 600 11px/20px var(--font); text-align: center; }
+.dm-down b:empty { display: none; }
+/* online dot on avatars, status line */
+.pp-av { position: relative; }
+.pp-av.on::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #2fbf71; border: 2px solid var(--paper); }
+.dm-online { color: var(--acc); font-weight: 500; }
+.dm-draft { color: var(--red); font-style: normal; }
+.dm-bell { margin-left: auto; }
+.dm-pop.bell > button[disabled] { color: var(--soft); cursor: default; background: none; }
+@media (prefers-reduced-motion: reduce) { .dm-msg.enter, .dm-heart, .dm-down { animation: none; } }

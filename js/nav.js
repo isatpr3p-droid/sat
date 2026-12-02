@@ -89,15 +89,57 @@
       if (!unread && dot) dot.remove();
     }
   }
+  // New-message alerts: a soft two-note chime (Web Audio, no file) and, when the tab is in the background and the student
+  // allowed it, a browser notification. Used by js/messages.js too. The page that only hosts the music frame stays quiet.
+  var SOUND = 'isatprep:dm-sound', actx = null;
+  function soundOn() { try { return localStorage.getItem(SOUND) !== 'off'; } catch (e) { return true; } }
+  function setSound(on) { try { if (on) localStorage.removeItem(SOUND); else localStorage.setItem(SOUND, 'off'); } catch (e) { } }
+  function quietHost() { return !!(window.IsatXmas && IsatXmas.shell); }
+  function chime(soft) {
+    if (!soundOn() || quietHost()) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime;
+      [[784, 0], [1175, 0.1]].slice(0, soft ? 1 : 2).forEach(function (n) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t + n[1]); g.gain.exponentialRampToValueAtTime(soft ? 0.05 : 0.09, t + n[1] + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + 0.24);
+        o.connect(g); g.connect(actx.destination); o.start(t + n[1]); o.stop(t + n[1] + 0.26);
+      });
+    } catch (e) { }
+  }
+  function alertMsg(title, body, url, soft) {
+    if (quietHost()) return;
+    chime(soft);
+    if (!document.hidden || !window.Notification || Notification.permission !== 'granted') return;
+    try {
+      var n = new Notification(title, { body: String(body || '').slice(0, 140), tag: 'isatprep-dm', icon: 'img/apple-touch-icon.png' });
+      n.onclick = function () { try { window.focus(); } catch (e) { } if (url) location.href = url; n.close(); };
+    } catch (e) { }
+  }
+  function paintTitle() {
+    var t = document.title.replace(/^\(\d+\+?\) /, '');
+    document.title = unread ? '(' + (unread > 99 ? '99+' : unread) + ') ' + t : t;
+  }
   function refreshBadge() {
     if (!accountsOn()) return;
-    IsatAccount.rpc('dm_unread').then(function (n) { unread = +n || 0; paintDm(); }, function () { });
+    IsatAccount.rpc('dm_unread').then(function (n) {
+      var before = unread; unread = +n || 0; paintDm(); paintTitle();
+      // on other pages, a new message gets the chime/notification here (the Messages page does its own, per chat)
+      if (started && unread > before && page !== 'messages.html') alertMsg('New message on isatprep', unread === 1 ? 'You have a new message.' : 'You have ' + unread + ' unread messages.', 'messages.html');
+      started = true;
+    }, function () { });
   }
+  var started = false;
+  // "online" for the people you chat with: a small ping every 90 s while a page is open (dm_heartbeat, supabase/messages_v3.sql)
+  function beat() { if (accountsOn() && !document.hidden) IsatAccount.rpc('dm_heartbeat').then(null, function () { }); }
   if (window.IsatGate && window.IsatAccount && IsatAccount.on()) {
     IsatGate(function () {
-      refreshBadge();
-      setInterval(function () { if (!document.hidden) refreshBadge(); }, 60000);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshBadge(); });
+      refreshBadge(); beat();
+      setInterval(function () { if (!document.hidden || (window.Notification && Notification.permission === 'granted')) refreshBadge(); }, 30000);
+      setInterval(beat, 90000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshBadge(); beat(); } });
       var appEl = document.getElementById('app');
       if (appEl && window.MutationObserver) new MutationObserver(function () { var h = headerEl(); if ((h && !h.querySelector('.isat-dm')) || (unread && appEl.querySelector('.dnav') && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
     });
@@ -115,5 +157,5 @@
   if (appR && window.MutationObserver) new MutationObserver(paintRk).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   paintRk();
 
-  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge };
+  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound };
 })();

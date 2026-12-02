@@ -6,7 +6,11 @@
    (<chat id>/<sender id>/<random>.webp), shown through short-lived signed links.
    Live: Supabase Realtime row changes on dm_messages (new, edited, reacted, unsent) plus a per-chat broadcast channel
    for "typing…" and "seen" pings; a refresh every 15 s is the fallback. After sending, the server function sends the
-   other person a Telegram alert unless they turned alerts off or muted the chat. */
+   other person a Telegram alert unless they turned alerts off or muted the chat.
+   Feel (v3): only changed bubbles are redrawn (new ones slide in), sticky day chips, bubbles grouped by sender, a ↓ button
+   with the count of new messages, drafts kept per chat, swipe left to reply / long-press for the menu / double-tap ❤️
+   on phones (swipe left), "online" and "last seen" (dm_heartbeat / dm_seen in supabase/messages_v3.sql), a soft sound and a browser
+   notification for new messages (bell menu in the chat list). */
 (function () {
   'use strict';
   var CFG = window.SAT_CONFIG || {}, $app = document.getElementById('app');
@@ -25,10 +29,14 @@
     more: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     pen: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     pin: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M15 3l6 6-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
+    down: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+    reply: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5"/></svg>',
     mute: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5ZM22 9l-6 6M16 9l6 6"/></svg>'
   };
   var view = { tab: 'chats', inbox: [], cur: null, key: null, from: null, more: false, older: false,
-               reply: null, edit: null, pending: [], search: null, typingTill: 0 };
+               reply: null, edit: null, pending: [], search: null, typingTill: 0, seen: {}, below: 0 };
+  var alias = {};                // server message id -> key of the bubble shown while it was sending (no flicker on "sent")
   var urls = {};                 // photo path -> { u: signed or local url, exp: ms }
   var seq = 0;
   var narrow = function () { return window.matchMedia('(max-width: 899px)').matches; };
@@ -50,6 +58,40 @@
     if (d.toDateString() === y.toDateString()) return 'Yesterday ' + hm(d);
     return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + hm(d);
   }
+  function dayKey(iso) { return new Date(iso).toDateString(); }
+  function dayLabel(iso) {
+    var d = new Date(iso), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === now.toDateString()) return 'Today';
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    var days = (now - d) / 864e5;
+    if (days < 6) return d.toLocaleDateString('en-GB', { weekday: 'long' });
+    return d.getDate() + ' ' + MON[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
+  }
+  // online / last seen (dm_seen): online = on the site in the last 2.5 minutes
+  function isOnline(id) { var t = view.seen[id]; return !!t && Date.now() - Date.parse(t) < 150000; }
+  function seenLabel(id) {
+    var t = view.seen[id]; if (!t) return '';
+    var d = new Date(t), ago = (Date.now() - d) / 60000, now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if (ago < 2.5) return 'online';
+    if (ago < 60) return 'last seen ' + Math.max(1, Math.round(ago)) + ' min ago';
+    if (d.toDateString() === now.toDateString()) return 'last seen today at ' + hm(d);
+    if (d.toDateString() === y.toDateString()) return 'last seen yesterday at ' + hm(d);
+    return 'last seen ' + d.getDate() + ' ' + MON[d.getMonth()];
+  }
+  function loadSeen(ids) {
+    ids = ids.filter(function (x) { return x; }); if (!ids.length) return Promise.resolve();
+    return rpc('dm_seen', { p_ids: ids }).then(function (m) {
+      Object.keys(m || {}).forEach(function (k) { view.seen[k] = m[k]; });
+      paintHead(); if (view.search == null && $('#dmInbox')) paintDots();
+    }, function () { });
+  }
+  function paintDots() { Array.prototype.forEach.call(document.querySelectorAll('.dm-row[data-other]'), function (r) { var a = r.querySelector('.pp-av'); if (a) a.classList.toggle('on', isOnline(r.getAttribute('data-other'))); }); }
+  // drafts: what you typed but didn't send stays with that chat (this device)
+  function draftKey() { var c = view.cur; return c ? 'isatprep:dm-draft:' + (c.thread ? 't' + c.thread.id : 'to' + (c.other && c.other.id)) : null; }
+  function getDraft(k) { try { return k ? localStorage.getItem(k) || '' : ''; } catch (e) { return ''; } }
+  function setDraft(k, v) { try { if (!k) return; if (v && v.trim()) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { } }
+  function alertNew(title, body, url, soft) { if (window.IsatNav && IsatNav.alert) IsatNav.alert(title, body, url, soft); }
   function short(iso) { var d = new Date(iso), now = new Date(); return d.toDateString() === now.toDateString() ? hm(d) : d.getDate() + ' ' + MON[d.getMonth()]; }
   function rich(s) { return esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener nofollow ugc">$1</a>').replace(/\n/g, '<br>'); }
   function plain(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
@@ -112,15 +154,17 @@
     var curId = view.cur && view.cur.thread && view.cur.thread.id;
     var rows = list.map(function (t) {
       var o = t.other || {};
-      return '<a class="dm-row' + (t.unread ? ' unread' : '') + (t.muted ? ' muted' : '') + (t.id === curId ? ' on' : '') + '" href="messages.html?t=' + t.id + '" data-open="' + t.id + '">' +
-        '<span class="pp-av" aria-hidden="true">' + initial(nameOf(o)) + '</span><span class="dm-mid"><b>' + esc(nameOf(o)) +
+      var dr = getDraft('isatprep:dm-draft:t' + t.id);
+      return '<a class="dm-row' + (t.unread ? ' unread' : '') + (t.muted ? ' muted' : '') + (t.id === curId ? ' on' : '') + '" href="messages.html?t=' + t.id + '" data-open="' + t.id + '" data-other="' + (o.id || '') + '">' +
+        '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + '" aria-hidden="true">' + initial(nameOf(o)) + '</span><span class="dm-mid"><b>' + esc(nameOf(o)) +
           (t.pinned ? '<i class="dm-ic" title="Pinned">' + IC.pin + '</i>' : '') + (t.muted ? '<i class="dm-ic" title="Muted">' + IC.mute + '</i>' : '') + '</b>' +
-        '<small>' + (t.outgoing ? 'Request sent · ' : t.status === 'declined' ? 'Not accepted · ' : '') + (t.last_mine ? 'You: ' : '') + esc(t.preview || '') + '</small></span>' +
+        '<small>' + (dr && t.id !== curId ? '<em class="dm-draft">Draft:</em> ' + esc(plain(dr, 60)) : (t.outgoing ? 'Request sent · ' : t.status === 'declined' ? 'Not accepted · ' : '') + (t.last_mine ? 'You: ' : '') + esc(t.preview || '')) + '</small></span>' +
         '<span class="dm-when">' + (t.last_at ? short(t.last_at) : '') + (t.unread ? '<i class="dm-dot" aria-label="unread"></i>' : '') + '</span></a>';
     }).join('');
     return '<div class="dm-ihead"><div class="dm-tabs filters" role="group" aria-label="Show">' +
         '<button data-tab="chats" aria-pressed="' + (view.tab === 'chats') + '">Chats</button>' +
         '<button data-tab="requests" aria-pressed="' + (view.tab === 'requests') + '">Requests' + (reqs.length ? ' <span class="dm-n">' + reqs.length + '</span>' : '') + '</button></div>' +
+        '<button class="icon-btn dm-bell" data-bell aria-label="Notifications and sound" aria-haspopup="menu">' + IC.bell + '</button>' +
         '<button class="mini dm-new" data-new>' + IC.pen + ' New</button></div>' +
       (rows || '<p class="empty">' + (view.tab === 'requests' ? 'No message requests.' : 'No chats yet. Tap <b>New</b> to find someone.') + '</p>');
   }
@@ -145,7 +189,16 @@
   function loadInbox() {
     if (view.search != null) return Promise.resolve();
     return rpc('dm_inbox').then(function (list) {
+      var before = view.lastAt;
+      view.lastAt = {};
+      (list || []).forEach(function (t) {
+        view.lastAt[t.id] = t.last_at;
+        var cur = view.cur && view.cur.thread && view.cur.thread.id === t.id && !document.hidden;
+        if (before && t.unread && !t.last_mine && !t.muted && !cur && t.last_at && (!before[t.id] || Date.parse(t.last_at) > Date.parse(before[t.id])))
+          alertNew(nameOf(t.other), t.preview || 'New message', 'messages.html?t=' + t.id);
+      });
       view.inbox = list || [];
+      loadSeen(view.inbox.map(function (t) { return t.other && t.other.id; }));
       if (view.search == null) paintInbox();
     }, function (e) { var box = $('#dmInbox'); if (box) box.innerHTML = '<p class="empty">' + esc(errText(e)) + '</p>'; });
   }
@@ -199,7 +252,7 @@
     if (!t) { toast('Send a text message first. Photos work once the chat has started.'); return; }
     var ta = $('#dmText'), caption = ta ? ta.value.trim() : '';
     var p = addPending({ body: caption, local: null });
-    if (ta) { ta.value = ''; grow(ta); }
+    if (ta) { clearTimeout(draftT); ta.value = ''; grow(ta); setDraft(draftKey(), ''); }
     shrink(file).then(function (blob) {
       p.local = URL.createObjectURL(blob); paintMsgs(true);
       var path = t.id + '/' + tg + '/' + rid() + (blob.type === 'image/webp' ? '.webp' : '.jpg');
@@ -241,8 +294,9 @@
       '<small>Practice · ' + (k.sec === 'rw' ? 'Reading & Writing' : 'Math') + (k.d ? ' · ' + D[k.d] : '') + (k.n ? ' · #' + k.n : '') + '</small>' +
       (k.sk ? '<em>' + esc(k.sk) + '</em>' : '') + '<span>' + esc(k.text || '') + '</span><b>Open question →</b></a>';
   }
-  function msgHTML(m, prev, seenAt, otherFirst) {
-    var gap = !prev || Date.parse(m.at) - Date.parse(prev.at) > 15 * 60000;
+  function joined(a, b) { return !!(a && b && a.mine === b.mine && dayKey(a.at) === dayKey(b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < 5 * 60000); }
+  function msgHTML(m, prev, next, seenAt, otherFirst) {
+    var cont = joined(prev, m), tail = !joined(m, next);
     var who = m.mine ? 'You' : otherFirst;
     var meta = '<span class="dm-meta">' + (m.edited ? 'edited · ' : '') + hm(new Date(m.at)) +
       (m.mine ? (m.failed ? ' · <b class="dm-fail">Not sent</b>' : m.pending ? ' · <i class="dm-tick" title="Sending">◷</i>' : (seenAt ? Date.parse(seenAt) : 0) >= Date.parse(m.at) ? ' · <i class="dm-tick seen" title="Seen">✓✓</i>' : ' · <i class="dm-tick" title="Sent">✓</i>') : '') + '</span>';
@@ -256,8 +310,7 @@
     var rx = (m.reacts || []).length ? '<div class="dm-rxs">' + m.reacts.map(function (r) {
       return '<button class="dm-rx' + (r.mine ? ' mine' : '') + '" data-rx="' + esc(r.e) + '" data-id="' + m.id + '" aria-label="' + esc(r.e) + ' ' + r.n + (r.mine ? ', yours' : '') + '">' + r.e + (r.n > 1 ? ' ' + r.n : '') + '</button>';
     }).join('') + '</div>' : '';
-    return (gap ? '<div class="dm-time">' + when(m.at) + '</div>' : '') +
-      '<div class="dm-msg' + (m.mine ? ' mine' : '') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (m.deleted ? ' deleted' : '') + '" id="m' + m.id + '" data-id="' + m.id + '">' +
+    return '<div class="dm-msg' + (m.mine ? ' mine' : '') + (cont ? ' cont' : '') + (tail ? ' tail' : '') + (m.pending ? ' pending' : '') + (m.failed ? ' failed' : '') + (m.deleted ? ' deleted' : '') + '" id="m' + m.id + '" data-id="' + m.id + '"><i class="dm-swipe" aria-hidden="true">' + IC.reply + '</i>' +
       '<div class="dm-bub' + ((m.image || m.local !== undefined) && !m.body && !m.reply && !m.deleted ? ' photo' : '') + '" tabindex="0">' + inner + '</div>' + rx +
       (m.failed ? '<div class="dm-retry"><button class="cm-link" data-retry="' + m.id + '">Retry</button><button class="cm-link" data-drop="' + m.id + '">Remove</button></div>' : '') + '</div>';
   }
@@ -267,22 +320,57 @@
     return list.concat(view.pending.filter(function (p) { return !(p.sentId && have[p.sentId]); }));
   }
   function findMsg(id) { var a = allMsgs(); for (var i = 0; i < a.length; i++) if (String(a[i].id) === String(id)) return a[i]; return null; }
+  function chatKey() { var c = view.cur; return c ? (c.thread ? 't' + c.thread.id : 'to' + (c.other && c.other.id)) : ''; }
+  function itemsFor(list, c) {
+    var of = firstOf(c.other), out = [];
+    if (view.more) out.push({ k: 'older', h: '<button class="mini dm-older" data-older>' + (view.older ? 'Loading…' : 'Load earlier messages') + '</button>' });
+    if (!list.length) out.push({ k: 'empty', h: '<p class="dm-empty">No messages yet. Say hi 👋</p>' });
+    list.forEach(function (m, i) {
+      var prev = list[i - 1];
+      if (!prev || dayKey(prev.at) !== dayKey(m.at)) out.push({ k: 'd' + dayKey(m.at), h: '<div class="dm-day"><span>' + dayLabel(m.at) + '</span></div>' });
+      out.push({ k: 'm' + (alias[m.id] || m.id), h: msgHTML(m, prev, list[i + 1], c.their_read, of), m: m });
+    });
+    return out;
+  }
   function paintMsgs(toBottom) {
     var box = $('#dmMsgs'), c = view.cur; if (!box || !c) return;
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80, oldH = box.scrollHeight, oldTop = box.scrollTop;
-    var list = allMsgs(), of = firstOf(c.other);
-    box.innerHTML = (view.more ? '<button class="mini dm-older" data-older>' + (view.older ? 'Loading…' : 'Load earlier messages') + '</button>' : '') +
-      (list.length ? list.map(function (m, i) { return msgHTML(m, list[i - 1], c.their_read, of); }).join('') : '<p class="dm-empty">No messages yet. Say hi 👋</p>');
-    math(box); fillPhotos(box);
+    var ck = chatKey(), fresh = box._ck !== ck;
+    if (fresh) { box.innerHTML = ''; box._ck = ck; view.below = 0; }
+    var items = itemsFor(allMsgs(), c), old = {}, changed = [], incoming = 0;
+    Array.prototype.forEach.call(box.children, function (n) { if (n._k) old[n._k] = n; });
+    items.forEach(function (it, i) {
+      var n = old[it.k];
+      if (n && n._h === it.h) delete old[it.k];
+      else {
+        var t = document.createElement('div'); t.innerHTML = it.h;
+        var nn = t.firstElementChild; nn._k = it.k; nn._h = it.h;
+        if (n) { delete old[it.k]; n.replaceWith(nn); }
+        else if (it.m && !fresh && toBottom !== 'keep') { nn.classList.add('enter'); if (!it.m.mine) incoming++; }
+        changed.push(nn); n = nn;
+      }
+      if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null);
+    });
+    Object.keys(old).forEach(function (k) { old[k].remove(); });
+    changed.forEach(function (n) { math(n); });
+    if (changed.length) fillPhotos(box);
     if (toBottom === 'keep') box.scrollTop = oldTop + (box.scrollHeight - oldH);
-    else if (toBottom || atBottom) box.scrollTop = box.scrollHeight;
-    else box.scrollTop = oldTop;
+    else if (toBottom || atBottom || fresh) box.scrollTop = box.scrollHeight;
+    else { box.scrollTop = oldTop; view.below += incoming; }
+    paintDown();
+  }
+  // ↓ button: shows when you've scrolled up, with the number of new messages below
+  function paintDown() {
+    var box = $('#dmMsgs'), b = $('#dmDown'); if (!box || !b) return;
+    var far = box.scrollHeight - box.scrollTop - box.clientHeight > 240;
+    if (!far) view.below = 0;
+    b.hidden = !far; b.querySelector('b').textContent = view.below ? (view.below > 99 ? '99+' : view.below) : '';
   }
   function headHTML() {
     var c = view.cur, o = c.other || {}, t = c.thread, typing = view.typingTill > Date.now();
     return (narrow() ? '<a class="dm-back" href="messages.html" aria-label="Back to messages">←</a>' : '') +
-      '<span class="pp-av" aria-hidden="true">' + initial(nameOf(o)) + '</span><a class="dm-who" href="' + profileUrl(o) + '"><b>' + esc(nameOf(o)) + '</b>' +
-      '<small>' + (typing ? '<span class="dm-typing">typing…</span>' : o.username ? '@' + esc(o.username) : '') + '</small></a>' +
+      '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + '" aria-hidden="true">' + initial(nameOf(o)) + '</span><a class="dm-who" href="' + profileUrl(o) + '"><b>' + esc(nameOf(o)) + '</b>' +
+      '<small>' + (typing ? '<span class="dm-typing">typing…</span>' : isOnline(o.id) ? '<span class="dm-online">online</span>' : seenLabel(o.id) ? esc(seenLabel(o.id)) : o.username ? '@' + esc(o.username) : '') + '</small></a>' +
       (t && t.pinned ? '<i class="dm-ic" title="Pinned">' + IC.pin + '</i>' : '') + (t && t.muted ? '<i class="dm-ic" title="Muted">' + IC.mute + '</i>' : '') +
       (t ? '<button class="icon-btn dm-more" data-chatmenu aria-label="Chat options" aria-haspopup="menu">' + IC.more + '</button>' : '');
   }
@@ -305,10 +393,13 @@
   function paintChat() {   // full chat (first open of a chat)
     var pane = $('#dmPane'); if (!pane || !view.cur) return;
     pane.innerHTML = '<div class="dm-chat"><div class="dm-chead" id="dmHead">' + headHTML() + '</div>' +
-      '<div class="dm-msgs" id="dmMsgs" aria-live="polite"></div><div id="dmBanner">' + bannerHTML(view.cur) + '</div>' +
+      '<div class="dm-mwrap"><div class="dm-msgs" id="dmMsgs" aria-live="polite"></div>' +
+        '<button class="dm-down" id="dmDown" type="button" hidden aria-label="Jump to the newest message">' + IC.down + '<b></b></button></div>' +
+      '<div id="dmBanner">' + bannerHTML(view.cur) + '</div>' +
       '<div id="dmCompose">' + (canSend() ? composeHTML() : '') + '</div></div>';
     paintMsgs(true);
-    var ta = $('#dmText'); if (ta && !narrow()) ta.focus();
+    var ta = $('#dmText');
+    if (ta) { var d = getDraft(draftKey()); if (d) { ta.value = d; grow(ta); } if (!narrow()) ta.focus(); }
   }
   function paintParts() {   // refresh without touching what the student is typing
     paintHead(); paintMsgs();
@@ -332,14 +423,22 @@
     return rpc('dm_chat', { p_thread: key.t || null, p_with: key.to || null, p_from: quiet && same ? view.from : null }).then(function (c) {
       if (my !== seq) return;
       var first = !quiet || !same || !$('#dmMsgs');
+      var oldDraftKey = draftKey(), prevLast = view.cur && view.cur.messages && view.cur.messages.length ? view.cur.messages[view.cur.messages.length - 1].id : null;
       view.cur = c;
+      if (oldDraftKey && oldDraftKey !== draftKey() && same) { setDraft(draftKey(), getDraft(oldDraftKey)); setDraft(oldDraftKey, ''); }
       var msgs = c.messages || [];
+      // a new message from them in the open chat: soft sound (or a notification if the page is in the background)
+      if (quiet && same && prevLast) {
+        var fresh = msgs.filter(function (m) { return !m.mine && !m.deleted && m.id > prevLast; });
+        if (fresh.length && !(c.thread && c.thread.muted)) { var lm = fresh[fresh.length - 1]; alertNew(nameOf(c.other), lm.body || (lm.image ? '📷 Photo' : lm.card ? '📝 Question' : 'New message'), 'messages.html?t=' + c.thread.id, !document.hidden); }
+      }
       if (msgs.length) view.from = msgs[0].id;
       view.more = !!c.more;
       if (c.thread) { view.key = { t: c.thread.id }; if (!/[?&]t=\d/.test(location.search)) try { history.replaceState(null, '', 'messages.html?t=' + c.thread.id); } catch (e) { } }
       document.title = (CFG.brand || 'isatprep') + ' · ' + nameOf(c.other);
       if (first) paintChat(); else paintParts();
       joinThread(c.thread && c.thread.id);
+      loadSeen([c.other && c.other.id]);
       if (c.thread && c.thread.unread) ping('read');
       if (window.IsatNav && IsatNav.refreshBadge) IsatNav.refreshBadge();
     }, function (e) { if (pane && !quiet) pane.innerHTML = '<p class="empty">' + esc(errText(e)) + '</p>'; });
@@ -374,7 +473,7 @@
     return rpc('dm_post', args).then(function (r) {
       notify(r.thread);
       var key = { t: r.thread };
-      p.sentId = r.id;
+      p.sentId = r.id; alias[r.id] = p.id;
       return openChat(key, true, true).then(function () {
         view.pending = view.pending.filter(function (x) { return x !== p; });
         paintMsgs(true); if ($('#dmInbox')) loadInbox();
@@ -390,7 +489,7 @@
       rpc('dm_edit', { p_msg: m.id, p_body: txt }).then(function () { openChat(view.key, true); loadInbox(); }, function (e) { m.body = old; paintMsgs(); toast(errText(e)); });
       return;
     }
-    ta.value = ''; grow(ta); lastTyping = 0; ping('stop');
+    clearTimeout(draftT); ta.value = ''; grow(ta); lastTyping = 0; ping('stop'); setDraft(draftKey(), '');
     post(addPending({ body: txt }), {});
   }
 
@@ -471,6 +570,20 @@
     m.reacts = rs.filter(function (r) { return r.n > 0; }); paintMsgs();
     rpc('dm_react', { p_msg: +id, p_emoji: e }).then(function () { openChat(view.key, true); }, function (err) { toast(errText(err)); openChat(view.key, true); });
   }
+  var tap = null, suppressClick = 0;
+  // double-tap: ❤️ (tap again to take it back), with a little burst
+  function heart(id, bub) {
+    var m = findMsg(id); if (!m || m.pending || m.failed || m.deleted || !canSend()) return;
+    buzz(); react(id, '❤️');
+    var h = document.createElement('i'); h.className = 'dm-heart'; h.textContent = '❤️'; h.setAttribute('aria-hidden', 'true');
+    var row = document.getElementById('m' + id); if (row) { row.appendChild(h); setTimeout(function () { h.remove(); }, 700); }
+  }
+  function bellMenu(btn) {
+    var N = window.Notification, perm = N ? N.permission : 'unsupported', snd = !(window.IsatNav && IsatNav.soundOn) || IsatNav.soundOn();
+    openMenu(btn, (perm === 'default' ? '<button data-notif>🔔 Turn on notifications</button>' : perm === 'granted' ? '<button disabled>🔔 Notifications are on</button>' :
+        perm === 'denied' ? '<button disabled>🔕 Notifications are blocked in this browser’s site settings</button>' : '<button disabled>This browser can’t show notifications</button>') +
+      '<button data-sound>' + (snd ? '🔊 Message sound: on' : '🔈 Message sound: off') + '</button>', 'bell');
+  }
   function lightbox(src) {
     var d = document.createElement('div'); d.className = 'dm-lb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Photo');
     d.innerHTML = '<img alt="Photo" src="' + esc(src) + '"><button class="icon-btn" aria-label="Close">✕</button>';
@@ -484,11 +597,22 @@
     var pop = tgt.closest('.dm-pop');
     if (!pop && $('.dm-pop') && !tgt.closest('[data-chatmenu]')) closeMenu();
     var c = view.cur, other = (c && c.other) || {};
+    var dn = tgt.closest('#dmDown');
+    if (dn) { var bx = $('#dmMsgs'); if (bx) bx.scrollTo({ top: bx.scrollHeight, behavior: 'smooth' }); view.below = 0; return; }
+    if (tgt.closest('[data-bell]')) { if ($('.dm-pop.bell')) closeMenu(); else bellMenu(tgt.closest('[data-bell]')); return; }
+    if (tgt.closest('[data-notif]')) { closeMenu(); if (window.Notification && Notification.requestPermission) Notification.requestPermission().then(function (p) { toast(p === 'granted' ? 'Notifications on. You’ll get one for new messages while isatprep is open.' : 'Notifications stay off. You can allow them in the browser’s site settings.'); }); return; }
+    if (tgt.closest('[data-sound]')) { closeMenu(); var on = !(window.IsatNav && IsatNav.soundOn && IsatNav.soundOn()); if (window.IsatNav && IsatNav.setSound) IsatNav.setSound(on); toast(on ? 'Message sound on.' : 'Message sound off.'); if (on && IsatNav.chime) IsatNav.chime(true); return; }
     var b = tgt.closest('[data-tab],[data-open],[data-new],[data-new-close],[data-to],[data-accept],[data-decline],[data-block],[data-unblock],[data-report],[data-chatmenu],[data-cm],[data-react],[data-act],[data-rx],[data-jump],[data-older],[data-attach],[data-bar-close],[data-retry],[data-drop],img.dm-img');
     if (!b) {
       var bub = tgt.closest('.dm-bub');
       var sel = window.getSelection && String(window.getSelection());
-      if (bub && !tgt.closest('a') && !sel) msgMenu(bub);
+      if (Date.now() - suppressClick < 650) return;              // the end of a swipe or long-press
+      if (bub && !tgt.closest('a') && !sel) {
+        var mid = bub.closest('.dm-msg').getAttribute('data-id');
+        if (tap && tap.id === mid && Date.now() - tap.at < 320) { clearTimeout(tap.t); tap = null; closeMenu(); heart(mid, bub); return; }
+        if (tap) clearTimeout(tap.t);
+        tap = { id: mid, at: Date.now(), t: setTimeout(function () { tap = null; if (bub.isConnected) msgMenu(bub); }, 260) };
+      }
       return;
     }
     if (b.matches('img.dm-img')) { if (b.src) lightbox(b.src); return; }
@@ -593,9 +717,11 @@
       if (mine) { ev.preventDefault(); view.reply = null; view.edit = mine; paintBar(); ev.target.value = mine.body; grow(ev.target); }
     }
   });
+  var draftT = 0;
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'dmText') {
       grow(ev.target);
+      if (!view.edit) { clearTimeout(draftT); var k = draftKey(), v = ev.target.value; draftT = setTimeout(function () { setDraft(k, v); }, 300); }
       if (Date.now() - lastTyping > 2500 && ev.target.value) { lastTyping = Date.now(); ping('typing'); }
     }
     if (ev.target.id === 'dmFind') { view.search = ev.target.value; clearTimeout(findT); findT = setTimeout(runFind, 250); }
@@ -616,14 +742,62 @@
   document.addEventListener('submit', function (ev) { if (ev.target.id === 'dmSend') { ev.preventDefault(); submit(); } });
   document.addEventListener('scroll', function (ev) {
     if (ev.target && ev.target.id === 'dmMsgs' && ev.target.scrollTop < 60 && view.more && !view.older) loadOlder();
+    if (ev.target && ev.target.id === 'dmMsgs') paintDown();
     if ($('.dm-pop')) closeMenu();
   }, true);
+
+  var tch = null;   // phones: swipe a bubble left to reply (like Telegram), hold it for the menu
+  document.addEventListener('touchstart', function (e) {
+    var bub = e.target.closest && e.target.closest('.dm-bub');
+    if (!bub || e.touches.length !== 1 || e.target.closest('a,button,img')) { tch = null; return; }
+    var t = e.touches[0];
+    tch = { bub: bub, row: bub.closest('.dm-msg'), x: t.clientX, y: t.clientY, dx: 0, swiping: false };
+    tch.lp = setTimeout(function () { if (!tch || tch.swiping) return; buzz(); suppressClick = Date.now(); msgMenu(tch.bub); tch = null; }, 450);
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!tch) return;
+    var t = e.touches[0], dx = t.clientX - tch.x, dy = t.clientY - tch.y;
+    if (!tch.swiping) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { clearTimeout(tch.lp); tch = null; return; }      // scrolling
+      if (dx < -12 && Math.abs(dy) < 18 && canSend()) { tch.swiping = true; clearTimeout(tch.lp); tch.row.classList.add('swiping'); }
+      else if (Math.abs(dx) > 10) clearTimeout(tch.lp);
+    }
+    if (tch.swiping) {
+      tch.dx = Math.max(0, Math.min(84, -dx * 0.8));
+      tch.row.style.transform = 'translateX(' + (-tch.dx) + 'px)';
+      var ok = tch.dx >= 56; tch.row.classList.toggle('swipe-ok', ok);
+      if (ok && !tch.buzzed) { tch.buzzed = true; buzz(); }
+    }
+  }, { passive: true });
+  function touchDone(apply) {
+    if (!tch) return;
+    clearTimeout(tch.lp);
+    if (tch.swiping) {
+      var row = tch.row, go = apply && tch.dx >= 56;
+      row.style.transition = 'transform .18s ease-out'; row.style.transform = '';
+      setTimeout(function () { row.style.transition = ''; row.classList.remove('swiping', 'swipe-ok'); }, 200);
+      suppressClick = Date.now();
+      if (go) {
+        var m = findMsg(row.getAttribute('data-id'));
+        if (m && !m.pending && !m.failed && !m.deleted) { view.edit = null; view.reply = m; paintBar(); var ta = $('#dmText'); if (ta) ta.focus(); }
+      }
+    }
+    tch = null;
+  }
+  document.addEventListener('touchend', function () { touchDone(true); });
+  document.addEventListener('touchcancel', function () { touchDone(false); });
+  document.addEventListener('contextmenu', function (e) {
+    var bub = e.target.closest && e.target.closest('.dm-bub');
+    if (!bub || e.target.closest('a,img') || 'ontouchstart' in window) return;
+    e.preventDefault(); msgMenu(bub);
+  });
 
   /* ------------------------------------------------------------------ boot */
   if (!window.IsatAccount || !IsatAccount.on()) { $app.innerHTML = '<div class="wrap">' + header() + '<p class="empty">Messages need the Telegram login, which is switched off.</p></div>'; return; }
   IsatGate(function () {
     screen(); live();
     setInterval(function () { refresh(false); }, 15000);
+    setInterval(function () { if (!document.hidden) { var ids = view.inbox.map(function (t) { return t.other && t.other.id; }); if (view.cur && view.cur.other) ids.push(view.cur.other.id); loadSeen(ids); } }, 60000);
     window.addEventListener('popstate', screen);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(true); });
   });
