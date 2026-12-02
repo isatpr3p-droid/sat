@@ -172,3 +172,119 @@
 .dm-bell { margin-left: auto; }
 .dm-pop.bell > button[disabled] { color: var(--soft); cursor: default; background: none; }
 @media (prefers-reduced-motion: reduce) { .dm-msg.enter, .dm-heart, .dm-down { animation: none; } }
+
+/* ---- v4: wallpapers, bubble colors, text size, full-screen chat, settings (js/messages.js) */
+/* per-mode tokens; .is-light / .is-dark force a mode inside the settings preview */
+:root, .is-light { --wp-doodle: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%27120%27%20fill%3D%27none%27%20stroke%3D%27%230f5c3e%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20opacity%3D%270.13%27%3E%3Cpath%20d%3D%27M14%2030l16-16%206%206-16%2016-8%202z%27%2F%3E%3Cpath%20d%3D%27M70%2014h22v28H70zM74%2020h14M74%2026h14M74%2032h9%27%2F%3E%3Cpath%20d%3D%27M20%2074c0-6%208-6%208%200s8%206%208%200%27%2F%3E%3Ctext%20x%3D%2760%27%20y%3D%2786%27%20font-size%3D%2716%27%20fill%3D%27%230f5c3e%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%CF%80%3C%2Ftext%3E%3Cpath%20d%3D%27M92%2064l4%208%209%201-7%206%202%209-8-5-8%205%202-9-7-6%209-1z%27%2F%3E%3Cpath%20d%3D%27M14%20102l6-8%206%208M17%2098h6%27%2F%3E%3Cpath%20d%3D%27M84%20100l6%206M90%20100l-6%206%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2752%27%20r%3D%275%27%2F%3E%3Ctext%20x%3D%2796%27%20y%3D%27112%27%20font-size%3D%2713%27%20fill%3D%27%230f5c3e%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%E2%88%9Ax%3C%2Ftext%3E%3C%2Fsvg%3E") 0 0 / 120px 120px, #eef3ee; --wp-tg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%27120%27%20fill%3D%27none%27%20stroke%3D%27%230f5c3e%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20opacity%3D%270.14%27%3E%3Cpath%20d%3D%27M14%2030l16-16%206%206-16%2016-8%202z%27%2F%3E%3Cpath%20d%3D%27M70%2014h22v28H70zM74%2020h14M74%2026h14M74%2032h9%27%2F%3E%3Cpath%20d%3D%27M20%2074c0-6%208-6%208%200s8%206%208%200%27%2F%3E%3Ctext%20x%3D%2760%27%20y%3D%2786%27%20font-size%3D%2716%27%20fill%3D%27%230f5c3e%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%CF%80%3C%2Ftext%3E%3Cpath%20d%3D%27M92%2064l4%208%209%201-7%206%202%209-8-5-8%205%202-9-7-6%209-1z%27%2F%3E%3Cpath%20d%3D%27M14%20102l6-8%206%208M17%2098h6%27%2F%3E%3Cpath%20d%3D%27M84%20100l6%206M90%20100l-6%206%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2752%27%20r%3D%275%27%2F%3E%3Ctext%20x%3D%2796%27%20y%3D%27112%27%20font-size%3D%2713%27%20fill%3D%27%230f5c3e%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%E2%88%9Ax%3C%2Ftext%3E%3C%2Fsvg%3E") 0 0 / 120px 120px, linear-gradient(160deg, #cfe8d2, #e8f0c8 50%, #d4e6ee);
+  --wp-mint: linear-gradient(160deg, #dff0e6, #f6f1de); --wp-dots: radial-gradient(rgba(0,0,0,.09) 1px, transparent 1.6px) 0 0 / 16px 16px, #f7f7f5; --wp-plain: #f7f7f5;
+  --b-green: #0f5c3e; --b-blue: #2f7fe0; --b-purple: #6d4ad9; --b-ink: #141414; --t-ink: #f7f7f5; --q-ink: #8fe0b6; --qb-ink: rgba(255,255,255,.14); --f-ink: #ffd3c9; }
+[data-theme="dark"], .is-dark { --wp-doodle: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%27120%27%20fill%3D%27none%27%20stroke%3D%27%236cc79a%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20opacity%3D%270.16%27%3E%3Cpath%20d%3D%27M14%2030l16-16%206%206-16%2016-8%202z%27%2F%3E%3Cpath%20d%3D%27M70%2014h22v28H70zM74%2020h14M74%2026h14M74%2032h9%27%2F%3E%3Cpath%20d%3D%27M20%2074c0-6%208-6%208%200s8%206%208%200%27%2F%3E%3Ctext%20x%3D%2760%27%20y%3D%2786%27%20font-size%3D%2716%27%20fill%3D%27%236cc79a%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%CF%80%3C%2Ftext%3E%3Cpath%20d%3D%27M92%2064l4%208%209%201-7%206%202%209-8-5-8%205%202-9-7-6%209-1z%27%2F%3E%3Cpath%20d%3D%27M14%20102l6-8%206%208M17%2098h6%27%2F%3E%3Cpath%20d%3D%27M84%20100l6%206M90%20100l-6%206%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2752%27%20r%3D%275%27%2F%3E%3Ctext%20x%3D%2796%27%20y%3D%27112%27%20font-size%3D%2713%27%20fill%3D%27%236cc79a%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%E2%88%9Ax%3C%2Ftext%3E%3C%2Fsvg%3E") 0 0 / 120px 120px, #141a17; --wp-tg: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27120%27%20height%3D%27120%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20opacity%3D%270.09%27%3E%3Cpath%20d%3D%27M14%2030l16-16%206%206-16%2016-8%202z%27%2F%3E%3Cpath%20d%3D%27M70%2014h22v28H70zM74%2020h14M74%2026h14M74%2032h9%27%2F%3E%3Cpath%20d%3D%27M20%2074c0-6%208-6%208%200s8%206%208%200%27%2F%3E%3Ctext%20x%3D%2760%27%20y%3D%2786%27%20font-size%3D%2716%27%20fill%3D%27%23ffffff%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%CF%80%3C%2Ftext%3E%3Cpath%20d%3D%27M92%2064l4%208%209%201-7%206%202%209-8-5-8%205%202-9-7-6%209-1z%27%2F%3E%3Cpath%20d%3D%27M14%20102l6-8%206%208M17%2098h6%27%2F%3E%3Cpath%20d%3D%27M84%20100l6%206M90%20100l-6%206%27%2F%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2752%27%20r%3D%275%27%2F%3E%3Ctext%20x%3D%2796%27%20y%3D%27112%27%20font-size%3D%2713%27%20fill%3D%27%23ffffff%27%20stroke%3D%27none%27%20font-family%3D%27serif%27%3E%E2%88%9Ax%3C%2Ftext%3E%3C%2Fsvg%3E") 0 0 / 120px 120px, linear-gradient(160deg, #16302a, #1e2440 60%, #2a1f3a);
+  --wp-mint: linear-gradient(160deg, #10231b, #1b1f2a); --wp-dots: radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.6px) 0 0 / 16px 16px, #141514; --wp-plain: #121312;
+  --b-green: #1f7a52; --b-blue: #2b6cc4; --b-purple: #6a4fd0; --b-ink: #ededea; --t-ink: #121312; --q-ink: #0f5c3e; --qb-ink: rgba(0,0,0,.08); --f-ink: #a3321f; }
+.is-light { --bg: #f7f7f5; --paper: #fff; --ink: #141414; --soft: #62625d; --hair: #dcdcd6; --fog: #eeeee9; --acc: #0f5c3e; --accbg: #e6efe9; --red: #a3321f; --redbg: #f6e4df; color: var(--ink); }
+.is-dark { --bg: #121312; --paper: #1f201f; --ink: #ededea; --soft: #a3a39c; --hair: #30312f; --fog: #2a2b29; --acc: #6cc79a; --accbg: #1c3328; --red: #ec8a76; --redbg: #3b231e; color: var(--ink); }
+[data-theme="dark"] #dmPane .dm-chat .dm-msgs { --paper: #1f201f; }
+.dm-chat.wp-doodle .dm-msgs { background: var(--wp-doodle); }
+.dm-chat.wp-tg .dm-msgs { background: var(--wp-tg); }
+.dm-chat.wp-mint .dm-msgs { background: var(--wp-mint); }
+.dm-chat.wp-dots .dm-msgs { background: var(--wp-dots); }
+.dm-chat.wp-night .dm-msgs { background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 45% 70%, #fff, transparent), radial-gradient(1px 1px at 85% 60%, #fff, transparent), radial-gradient(1px 1px at 10% 85%, #fff, transparent), radial-gradient(1.2px 1.2px at 60% 45%, #fff, transparent), linear-gradient(180deg, #0d1530, #1a1440); }
+.dm-chat.wp-plain .dm-msgs { background: var(--wp-plain); }
+/* your bubbles */
+.dm-chat.bub-green { --mb: var(--b-green); --mt: #fff; --mq: #b9f0d0; --mqb: rgba(255,255,255,.16); --mf: #ffd3c9; }
+.dm-chat.bub-blue { --mb: var(--b-blue); --mt: #fff; --mq: #dcebff; --mqb: rgba(255,255,255,.18); --mf: #ffd3c9; }
+.dm-chat.bub-purple { --mb: var(--b-purple); --mt: #fff; --mq: #e6dcff; --mqb: rgba(255,255,255,.18); --mf: #ffd3c9; }
+.dm-chat.bub-ink { --mb: var(--b-ink); --mt: var(--t-ink); --mq: var(--q-ink); --mqb: var(--qb-ink); --mf: var(--f-ink); }
+.dm-chat .dm-msg.mine .dm-bub { background: var(--mb); color: var(--mt); border-color: transparent; box-shadow: 0 1px 1.5px rgba(0,0,0,.12); }
+.dm-chat .dm-msg.mine .dm-quote { background: var(--mqb); border-left-color: var(--mq); color: inherit; }
+.dm-chat .dm-msg.mine .dm-quote > b { color: var(--mq); }
+.dm-chat .dm-msg.mine .dm-tick.seen { color: var(--mq); opacity: 1; }
+.dm-chat .dm-msg.mine.failed .dm-fail { color: var(--mf); }
+.dm-chat .dm-msg.mine.failed .dm-bub { border-color: var(--red); }
+.dm-chat .dm-msg:not(.mine) .dm-bub { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 1px 1.5px rgba(0,0,0,.1); }
+.dm-chat .dm-msg.deleted .dm-bub { background: color-mix(in srgb, var(--paper) 78%, transparent) !important; color: var(--soft) !important; border: 1px dashed var(--hair) !important; box-shadow: none; }
+.dm-chat .dm-empty { background: color-mix(in srgb, var(--paper) 85%, transparent); color: var(--soft); padding: 8px 14px; border-radius: 12px; }
+.dm-chat .dm-rx { box-shadow: 0 1px 1.5px rgba(0,0,0,.1); }
+.dm-chat .dm-older { box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.dm-chat .dm-day span { background: color-mix(in srgb, var(--paper) 82%, transparent); border-color: transparent; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.dm-chat.wp-night .dm-day span, [data-theme="dark"] .dm-chat .dm-day span { color: var(--ink); }
+/* text size */
+.dm-chat.ts-s .dm-bub { font-size: 14px; } .dm-chat.ts-m .dm-bub { font-size: 15.5px; } .dm-chat.ts-l .dm-bub { font-size: 17.5px; }
+.dm-chat.ts-l .dm-meta { font-size: 11.5px; }
+/* bigger chat on computers */
+@media (min-width: 900px) { .dm-chat { height: calc(100vh - 230px); min-height: 480px; max-height: 900px; } }
+/* phones: an open chat fills the screen and slides in; the chat list stays underneath, so going back is instant */
+@media (max-width: 899px) {
+  .dm-layout.has-chat .dm-inbox { display: block; }
+  .dm-layout.has-chat .dm-pane { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); z-index: 75; display: block; background: var(--bg); }
+  .dm-layout.has-chat .dm-pane .dm-chat { height: 100%; min-height: 0; margin: 0; border: 0; border-radius: 0; }
+  .dm-layout.has-chat .dm-chead { padding-top: max(10px, env(safe-area-inset-top)); }
+  .dm-layout.has-chat .dm-send { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .dm-pane.dm-in { animation: dmSlideIn .26s cubic-bezier(.2, .8, .25, 1); }
+  .dm-pane.dm-out { animation: dmSlideOut .19s ease-in forwards; }
+  body.dm-open { overflow: hidden; }
+  .dm-back { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -6px; padding: 0; }
+}
+@keyframes dmSlideIn { from { transform: translateX(100%); box-shadow: -10px 0 30px rgba(0,0,0,.15); } }
+@keyframes dmSlideOut { to { transform: translateX(100%); } }
+/* placeholder while a chat that isn't saved yet loads */
+.dm-skel { gap: 10px; padding-top: 30px; }
+.dm-skel i { display: block; height: 38px; border-radius: 16px; background: color-mix(in srgb, var(--paper) 80%, transparent); animation: dmPulse 1.1s ease-in-out infinite alternate; }
+.dm-skel .s1 { width: 55%; } .dm-skel .s2 { width: 42%; } .dm-skel .s3 { width: 64%; height: 56px; } .dm-skel .s4 { width: 35%; }
+.dm-skel .me { align-self: flex-end; background: color-mix(in srgb, var(--mb, var(--ink)) 35%, transparent); }
+.dm-skel-in { flex: 1; height: 40px; border-radius: 20px; border: 1px solid var(--hair); }
+@keyframes dmPulse { to { opacity: .45; } }
+/* Chat settings */
+.dm-set { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; animation: dmFade .15s; }
+@keyframes dmFade { from { opacity: 0; } }
+.dm-set-card { width: min(520px, 100%); max-height: min(88vh, 860px); display: flex; flex-direction: column; background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
+.dm-set-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px 20px; border-bottom: 1px solid var(--hair); }
+.dm-set-head h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.dm-set-body { overflow-y: auto; padding: 4px 20px 20px; }
+.dm-set-sec { padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.dm-set-sec:last-child { border-bottom: 0; }
+.dm-set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; }
+.dm-set-row small { display: block; color: var(--soft); font-size: 13px; margin-top: 2px; }
+.dm-set-cap { margin: 14px 0 8px; font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+.dm-set-fine { margin: 12px 0 0; font-size: 13px; }
+.dm-seg { display: inline-flex; border: 1px solid var(--hair); border-radius: 99px; padding: 3px; gap: 2px; }
+.dm-seg button { border: 0; background: none; color: var(--soft); padding: 6px 12px; border-radius: 99px; font: 500 13px var(--font); cursor: pointer; }
+.dm-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.dm-prev { border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); margin-top: 8px; }
+.dm-prev .dm-chat { height: auto; min-height: 0; border: 0; border-radius: 0; }
+.dm-prev .dm-msgs { padding: 10px 12px 12px; overflow: hidden; }
+.dm-prev .dm-day { position: static; }
+.dm-prev .dm-bub, .dm-prev .dm-quote { cursor: default; }
+.dm-walls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.dm-wall, .dm-bubsw { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink); text-align: center; font: inherit; }
+.dm-wall .dm-chat { display: block; height: 64px; min-height: 0; border-radius: 10px; border: 2px solid var(--hair); overflow: hidden; }
+.dm-wall .dm-msgs { display: block; height: 100%; padding: 0; }
+.dm-wall[aria-pressed="true"] .dm-chat, .dm-bubsw[aria-pressed="true"] .dm-chat { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
+.dm-wall small, .dm-bubsw small { display: block; font-size: 12px; margin-top: 5px; color: var(--soft); }
+.dm-wall[aria-pressed="true"] small, .dm-bubsw[aria-pressed="true"] small { color: var(--ink); font-weight: 600; }
+.dm-bubs { display: flex; gap: 14px; flex-wrap: wrap; }
+.dm-bubsw .dm-chat { display: grid; place-items: center; width: 52px; height: 52px; min-height: 0; border-radius: 50%; border: 2px solid var(--hair); background: var(--paper); }
+.dm-bubsw .dm-chat i { display: block; width: 36px; height: 36px; border-radius: 50%; background: var(--mb); }
+.dm-sw { width: 46px; height: 26px; border: 0; border-radius: 99px; background: var(--hair); position: relative; cursor: pointer; flex: none; padding: 0; transition: background .15s; }
+.dm-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+.dm-sw[aria-checked="true"] { background: var(--acc); }
+.dm-sw[aria-checked="true"]::after { left: 23px; }
+@media (max-width: 560px) { .dm-set { padding: 0; align-items: end; } .dm-set-card { width: 100%; border-radius: 18px 18px 0 0; max-height: 92vh; animation: dmUp .22s cubic-bezier(.2,.8,.25,1); } }
+@keyframes dmUp { from { transform: translateY(40%); } }
+@media (prefers-reduced-motion: reduce) { .dm-pane.dm-in, .dm-pane.dm-out, .dm-set-card, .dm-skel i { animation: none; } }
+
+/* ticks and time: solid colors (no see-through), so the seen ticks show at full strength on every bubble color */
+.dm-chat .dm-meta { opacity: 1; color: color-mix(in srgb, currentColor 62%, transparent); display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.dm-chat .dm-tick { display: inline-flex; letter-spacing: 0; color: inherit; }
+.dm-chat .dm-tick svg { display: block; }
+.dm-chat .dm-msg.mine .dm-tick.seen { color: var(--mq); }
+.dm-chat .dm-msg:not(.mine) .dm-tick.seen { color: var(--acc); }
+.dm-chat .dm-bub.photo .dm-meta { padding: 3px 6px 1px; }
+/* the floating day chip fades when you stop scrolling (so it doesn't sit on top of a message) */
+.dm-day { transition: opacity .25s; }
+.dm-msgs:not(.scrolling) .dm-day.float { opacity: 0; }
+/* the send button follows your bubble color */
+.dm-chat .dm-go { background: var(--mb, var(--ink)); color: var(--mt, var(--bg)) !important; border-color: var(--mb, var(--ink)); }
+/* the chat-shaped previews in Chat settings never take the phone chat's full-bleed margins or height */
+.dm-set .dm-chat { margin: 0 !important; }
+.dm-set .dm-prev .dm-chat { height: auto !important; border-radius: 0 !important; }
