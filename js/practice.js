@@ -889,7 +889,9 @@
       '<main class="results report">' +
       '<section class="score-hero rep-hero"><div><div class="eyebrow light">' + I.chart + ' My report</div><h1>' + esc(name.split(' ')[0] || 'Your') + '’s progress</h1>' +
         '<p>' + done + ' of ' + (R.total + M.total) + ' questions done · <b>' + pct(ok, done) + '%</b> correct on the first try · ' + fmtLong(R.ms + M.ms) + ' practiced · best streak ' + P.best + '.</p>' +
-        '<div class="sh-actions"><button class="btn white" data-action="share">' + I.send + ' Share card</button><button class="btn glass" data-action="go">Keep practicing</button></div></div>' +
+        '<div class="sh-actions"><button class="btn white" data-action="share">' + I.send + ' Share card</button>' +
+          (window.IsatAccount && IsatAccount.on() && IsatAccount.me() ? '<a class="btn glass" href="community.html#new" data-share="' + esc(JSON.stringify({ flair: 'scores', title: 'My Practice progress: ' + done + ' questions, ' + pct(ok, done) + '% correct', body: 'Reading and Writing: ' + R.done + ' done\nMath: ' + M.done + ' done\nBest streak: ' + P.best })) + '">Share in Community</a>' : '') +
+          '<button class="btn glass" data-action="go">Keep practicing</button></div></div>' +
         '<div class="rep-rings">' + ring('R&W', R) + ring('Math', M) + '</div></section>' +
       '<div class="tabs rep-tabs">' + ['rw', 'math'].map(function (s) { return '<button class="tab' + (s === rep ? ' on' : '') + '" data-action="rep-sec" data-sec="' + s + '">' + SEC[s].name + '</button>'; }).join('') + '</div>' +
       (A.done === A.total ? '<div class="callout ok">' + I.check + ' <span><b>Section complete!</b> You’ve done all ' + A.total + ' ' + SEC[rep].name + ' questions. Share your card in the channel 🎉</span></div>' : '') +
@@ -1412,6 +1414,12 @@
       closeLayer(); toast('Sent to ' + to.name + '.', 'ok');
     }, function (e) { btn.disabled = false; toast(dmErr(e), 'warn', 4500); });
   }
+
+  // "Share in Community": the post starts with the report (read by js/community.js)
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-share]'); if (!a) return;
+    try { sessionStorage.setItem('isatprep:share', a.getAttribute('data-share')); } catch (er) { }
+  }, true);
 
   /* =================================================================== boot */
   applyTheme();

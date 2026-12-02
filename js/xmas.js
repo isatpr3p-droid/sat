@@ -24,7 +24,7 @@
      opens the next one in a full-window frame. This page keeps the music and the music button; every later page change
      happens inside the frame. The address bar, the title and the back button follow the frame. Mock tests and other pages
      (admin, result check) always open as normal pages: they break out of the frame. */
-  var PAGES = ['home.html', 'mocks.html', 'profile.html', 'community.html', 'messages.html', 'user.html', 'practice.html', 'battle.html'];
+  var PAGES = ['home.html', 'mocks.html', 'profile.html', 'community.html', 'messages.html', 'user.html', 'practice.html', 'battle.html', 'ranks.html'];
   function pageOf(u) { return (u.pathname.split('/').pop() || 'index.html').toLowerCase(); }
   var SH = null;                                         // the host page, when this page runs inside its frame
   try { if (window.parent !== window && parent.IsatXmas && parent.IsatXmas.host) SH = parent.IsatXmas; } catch (e) { SH = null; }

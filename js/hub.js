@@ -270,10 +270,43 @@
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
       '<div class="cap">' + todayLine() + '</div>' +
       '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.</h1><p class="sub">' + sub + '</p>' +
-      today + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' +
+      today + '<div id="rkHome"></div>' + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + '<div id="rkTalk"></div>' +
       '<div class="two">' + hist + wk + '</div>' +
       '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>' +
       '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
+    if (window.IsatRanks) { IsatRanks.homeCard(document.getElementById('rkHome')); IsatRanks.talkCard(document.getElementById('rkTalk')); tour(); }
+  }
+
+  // First visit with an account: three quick tips (leaderboard, Ranks, talking to others). Shown once.
+  function tour() {
+    if (!ACC() || get('isatprep:tour') || document.querySelector('.rk-tour')) return;
+    var steps = [
+      ['#rkHome .rk-card', 'Climb the leaderboard', 'Every mock you finish puts you on the board. See who’s on top and where you stand.'],
+      [function () { var a = document.querySelector('.dnav a[href="ranks.html"]'); return a && a.offsetParent ? a : document.querySelector('.isat-rk'); }, 'Ranks, one tap away', 'Daily mock boards, the marathon board and the Battle league live here.'],
+      ['#rkTalk .rk-talk', 'Talk to other students', 'Ask about a question, share your score, or message anyone from the leaderboard.']
+    ];
+    var i = 0, box = document.createElement('div'), ring = document.createElement('div');
+    box.className = 'rk-tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-live', 'polite'); ring.className = 'rk-tour-ring';
+    function done() { set('isatprep:tour', '1'); box.remove(); ring.remove(); removeEventListener('resize', place); removeEventListener('scroll', place); }
+    function target() { var t = steps[i][0]; return typeof t === 'function' ? t() : document.querySelector(t); }
+    function place() {
+      var el = target(); if (!el) return;
+      var r = el.getBoundingClientRect();
+      ring.style.left = (r.left - 6) + 'px'; ring.style.top = (r.top - 6) + 'px'; ring.style.width = (r.width + 12) + 'px'; ring.style.height = (r.height + 12) + 'px';
+      var bw = Math.min(290, innerWidth - 24), below = r.bottom + 14 + 150 < innerHeight;
+      box.style.width = bw + 'px'; box.style.left = Math.max(12, Math.min(innerWidth - bw - 12, r.left)) + 'px';
+      box.style.top = (below ? r.bottom + 14 : Math.max(12, r.top - 14 - box.offsetHeight)) + 'px';
+    }
+    function show() {
+      var el = target(); if (!el) { if (++i < steps.length) return show(); return done(); }
+      el.scrollIntoView({ block: 'center' });
+      box.innerHTML = '<b>' + steps[i][1] + '</b><p>' + steps[i][2] + '</p><div class="rk-tour-row"><span>' + (i + 1) + ' / ' + steps.length + '</span><span>' +
+        '<button type="button" class="skip">Skip</button> <button type="button" class="next">' + (i === steps.length - 1 ? 'Got it' : 'Next') + '</button></span></div>';
+      box.querySelector('.skip').onclick = done;
+      box.querySelector('.next').onclick = function () { if (++i < steps.length) show(); else done(); };
+      requestAnimationFrame(place); setTimeout(place, 60);
+    }
+    setTimeout(function () { if (!document.querySelector('#rkHome .rk-card')) return; document.body.appendChild(ring); document.body.appendChild(box); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); show(); }, 700);
   }
 
   /* ------------------------------------------------------------ Mocks */
@@ -336,6 +369,15 @@
         });
       });
     }
+    var lb = $('#lbSw');
+    if (lb) {
+      IsatAccount.rpc('rk_my_hide').then(function (v) { lb.setAttribute('aria-checked', String(!!v)); lb.disabled = false; }, function () { });
+      lb.addEventListener('click', function () {
+        var on = lb.getAttribute('aria-checked') !== 'true';
+        lb.setAttribute('aria-checked', String(on)); lb.disabled = true;
+        IsatAccount.rpc('rk_set_hide', { p_hide: on }).then(function () { lb.disabled = false; }, function () { lb.setAttribute('aria-checked', String(!on)); lb.disabled = false; });
+      });
+    }
     var cf = $('#claimFm');
     if (cf) cf.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -365,7 +407,8 @@
       '<div class="setrow"><span><b>Telegram</b><small>Logged in as ' + (me.username ? '@' + esc(me.username) : esc(IsatAccount.displayName() || 'you')) +
         '. Your progress is saved to this account and opens on any device you log in on.</small></span><button class="mini" type="button" data-acct="logout">Log out</button></div>' +
       '<div class="setrow"><span><b>Public profile</b><small>What other members see when they tap your name in Community or Battle.</small></span><a class="mini" href="user.html?' + (me.username ? 'u=' + encodeURIComponent(me.username) : 'id=' + me.tg_id) + '">View</a></div>' +
-      '<div class="setrow"><span><b>Show my scores</b><small>Let other members see your mock scores on your profile. Off = only you see them.</small></span><button class="switch" role="switch" id="scoresSw" data-pf="show_scores" aria-checked="false" aria-label="Show my scores" disabled></button></div>' +
+      '<div class="setrow"><span><b>Show my scores</b><small>Let other members see your mock scores on your profile page. Off = only you see them there.</small></span><button class="switch" role="switch" id="scoresSw" data-pf="show_scores" aria-checked="false" aria-label="Show my scores" disabled></button></div>' +
+      '<div class="setrow"><span><b>Hide me from leaderboards</b><small>You keep your place on the <a class="tl" href="ranks.html">Ranks</a> boards, but your name shows as “Hidden student”.</small></span><button class="switch" role="switch" id="lbSw" aria-checked="false" aria-label="Hide me from leaderboards" disabled></button></div>' +
       '<div class="setrow"><span><b>Messages</b><small>Private chats with other members.</small></span><a class="mini" href="messages.html">Open</a></div>' +
       '<div class="setrow"><span><b>Allow new messages</b><small>Off = nobody can start a new chat with you. Chats you already have keep working.</small></span><button class="switch" role="switch" data-pf="dm_off" data-invert="1" aria-checked="false" aria-label="Allow new messages" disabled></button></div>' +
       '<div class="setrow"><span><b>Telegram alerts</b><small>The isatprep bot tells you when someone messages you.</small></span><button class="switch" role="switch" data-pf="dm_alerts" aria-checked="false" aria-label="Telegram alerts for messages" disabled></button></div>' +

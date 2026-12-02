@@ -182,7 +182,13 @@
   function keepDraft() { if (!draft || !$('#cmForm')) return; draft.title = $('#cmTitle').value; draft.body = $('#cmBody').value; var f = $('input[name=flair]:checked'); if (f) draft.flair = f.value; }
   function paintCompose() { $app.innerHTML = composeHTML(); }
   function screenCompose(editId) {
-    if (!editId) { if (!draft || draft.id) draft = { flair: state.flair || 'help', title: '', body: '', images: [] }; paintCompose(); return; }
+    if (!editId) {
+      if (!draft || draft.id) draft = { flair: state.flair || 'help', title: '', body: '', images: [] };
+      // "Share in Community" from a mock or Practice result: start the post with the score
+      var sh = null; try { sh = JSON.parse(sessionStorage.getItem('isatprep:share') || 'null'); sessionStorage.removeItem('isatprep:share'); } catch (e) { }
+      if (sh && sh.title) draft = { flair: FLAIR[sh.flair] ? sh.flair : 'scores', title: String(sh.title).slice(0, 160), body: String(sh.body || '').slice(0, 8000), images: [] };
+      paintCompose(); return;
+    }
     $app.innerHTML = '<div class="wrap">' + header() + '<p class="empty">Loading…</p></div>';
     rpc('cm_get', { p_id: editId }).then(function (d) {
       var p = d.post; if (!p.mine) { location.hash = '#p=' + editId; return; }

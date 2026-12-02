@@ -8,13 +8,15 @@
     { id: 'mocks', href: 'mocks.html', label: 'Mocks', icon: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
     { id: 'practice', href: 'practice.html', label: 'Practice', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>' },
     { id: 'battle', href: 'battle.html', label: 'Battle', icon: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>' },
+    // top: Ranks sits in the header tab row on wide screens; on phones it's the trophy button in the header (paintRk below)
+    { id: 'ranks', href: 'ranks.html', label: 'Ranks', top: true, icon: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>' },
     { id: 'community', href: 'community.html', label: 'Community', icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>' },
     // top: only in the page header's tab row (wide screens); phones reach Messages from the chat icon in the header
     { id: 'messages', href: 'messages.html', label: 'Messages', top: true, icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/>' },
     { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
   ];
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'community.html': 'community', 'user.html': 'community', 'messages.html': 'me', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
+  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'ranks.html': 'ranks', 'community.html': 'community', 'user.html': 'community', 'messages.html': 'me', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
 
   function el() {
@@ -91,6 +93,20 @@
       var appEl = document.getElementById('app');
       if (appEl && window.MutationObserver) new MutationObserver(function () { if (!appEl.querySelector('.top .isat-dm') || (unread && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
     });
+  }
+
+  // Ranks: a trophy button in the page header on phones (the header tab row shows "Ranks" on wide screens)
+  var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TABS.filter(function (t) { return t.id === 'ranks'; })[0].icon + '</svg>';
+  function paintRk() {
+    var top = document.querySelector('#app .top');
+    if (!top || top.querySelector('.isat-rk')) return;
+    var a = document.createElement('a'); a.className = 'isat-rk' + (ACTIVE === 'ranks' ? ' on' : ''); a.href = 'ranks.html'; a.setAttribute('aria-label', 'Ranks'); a.innerHTML = TROPHY;
+    top.insertBefore(a, top.querySelector('.isat-dm') || top.querySelector('.me'));
+  }
+  if (isHub) {
+    var appR = document.getElementById('app');
+    if (appR && window.MutationObserver) new MutationObserver(paintRk).observe(appR, { childList: true, subtree: true });
+    paintRk();
   }
 
   window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge };

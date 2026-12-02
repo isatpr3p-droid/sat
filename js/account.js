@@ -216,6 +216,7 @@
         '<ol class="acct-steps"><li><b>Join the marathon group</b><span>If you’re already in it, skip this.</span>' + (group ? '<div>' + group + '</div>' : '') + '</li>' +
         '<li><b>Log in with Telegram</b><span>Your scores, reviews and practice from before come back automatically.</span><div><button class="acct-btn" data-acct="login">' + ICON_TG + 'Log in with Telegram</button></div></li></ol>' +
         '<p class="acct-fine">We only see your Telegram name and username. Nothing is posted for you.</p>';
+      body += '</main><section class="acct-live" id="acctLive" aria-label="Live from the marathon"></section><main hidden>';   // filled by liveTeaser()
     }
     return '<div class="acct-wrap">' + head + '<main class="acct-card" aria-live="polite">' + body + '</main><p class="acct-foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></div>';
   }
@@ -226,6 +227,27 @@
       document.body.classList.add('acct-locked');
     }
     gateEl.innerHTML = gateHTML(state, info);
+    if (document.getElementById('acctLive')) liveTeaser();
+  }
+  // What members get, live (rk_teaser in supabase/ranks.sql): leaderboards, activity, chat. First names + initial only.
+  var teaser = null;
+  function liveTeaser() {
+    var paint = function (t) {
+      var el = document.getElementById('acctLive'); if (!el || !t) return;
+      var c = t.counts || {}, mk = (t.mock || []), bt = (t.battle || []);
+      var num = function (n, label) { return '<div class="al-n"><b>' + (+n || 0).toLocaleString('en-US') + '</b><span>' + label + '</span></div>'; };
+      var rows = function (list, val) { return '<ol class="al-top">' + list.map(function (x) { return '<li><span class="al-p p' + x.pos + '">' + x.pos + '</span><span class="al-nm">' + esc(x.name) + '</span><b>' + val(x) + '</b></li>'; }).join('') + '</ol>'; };
+      var cat = (window.SAT_CATALOG || []).filter(function (m) { return m.id === t.test; })[0];
+      el.innerHTML = '<div class="cap acct-kick"><span class="al-dot"></span>Live from the marathon</div>' +
+        '<div class="al-nums">' + num(c.active, 'active today') + num(c.mocks, 'mocks finished') + num(c.members, 'members') + '</div>' +
+        '<div class="al-boards">' +
+          (mk.length ? '<div><div class="cap">' + (cat ? 'Mock #' + cat.n : 'Latest mock') + ' · top 3</div>' + rows(mk, function (x) { return x.total; }) + '</div>' : '') +
+          (bt.length ? '<div><div class="cap">Battle league · this week</div>' + rows(bt, function (x) { return x.pts + ' pts'; }) + '</div>' : '') +
+        '</div>' +
+        '<p class="al-chat"><b>' + (+c.messages || 0) + '</b> messages sent today · <b>' + (+c.posts || 0) + '</b> Community posts this week. Log in to see where you’d rank and to join the chat.</p>';
+    };
+    if (teaser) return paint(teaser);
+    rpc('rk_teaser', {}).then(function (t) { teaser = t; paint(t); }, function () { var el = document.getElementById('acctLive'); if (el) el.remove(); });
   }
   function hideGate() { if (gateEl && gateEl.parentNode) gateEl.parentNode.removeChild(gateEl); gateEl = null; document.body.classList.remove('acct-locked'); }
 

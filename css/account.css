@@ -39,3 +39,27 @@ body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
 .acct-fine a { color: var(--a-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .acct-foot { color: var(--a-soft); font-size: 12.5px; text-align: center; margin-top: auto; padding-top: 28px; }
 @media (prefers-reduced-motion: reduce) { .acct-dot { animation: none; } }
+
+/* "Live from the marathon" under the login card (js/account.js liveTeaser, data from rk_teaser) */
+.acct-live { margin-top: 16px; background: var(--a-paper); border: 1px solid var(--a-hair); border-radius: 10px; padding: 18px clamp(18px, 4vw, 26px); }
+.acct-live:empty { display: none; }
+.acct-live .acct-kick { display: flex; align-items: center; gap: 8px; }
+.al-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-acc); animation: alPulse 1.8s ease-out infinite; }
+@keyframes alPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a-acc) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.al-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; border-top: 1px solid var(--a-hair); border-bottom: 1px solid var(--a-hair); }
+.al-n { padding: 12px 8px 12px 0; display: grid; gap: 2px; }
+.al-n + .al-n { border-left: 1px solid var(--a-hair); padding-left: 12px; }
+.al-n b { font: 600 22px "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: -.02em; }
+.al-n span { color: var(--a-soft); font-size: 12px; }
+.al-boards { display: grid; gap: 16px; }
+@media (min-width: 520px) { .al-boards { grid-template-columns: 1fr 1fr; } }
+.al-top { list-style: none; margin: 6px 0 0; padding: 0; }
+.al-top li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--a-hair); font-size: 14px; }
+.al-top li:first-child { border-top: 0; }
+.al-top b { font: 600 14px "Geist Mono", ui-monospace, Menlo, monospace; }
+.al-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.al-p { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "Geist Mono", monospace; color: #fff; }
+.al-p.p1 { background: #c9a23f; } .al-p.p2 { background: #9aa1a8; } .al-p.p3 { background: #b0703c; }
+.al-chat { color: var(--a-soft); font-size: 13px; margin: 14px 0 0; }
+.al-chat b { color: var(--a-ink); }
+@media (prefers-reduced-motion: reduce) { .al-dot { animation: none; } }

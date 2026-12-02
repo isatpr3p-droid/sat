@@ -300,3 +300,11 @@ html[data-theme="dark"] .app.stk .res-top .gbtn.white { background: var(--l-pape
   .app.stk .chips span { padding: 9px 0; }
   .app.stk .chips span + span { padding-left: 0; border-left: 0; border-top: 1px solid var(--l-hair); }
 }
+
+/* "Your place on this mock so far" on the results screen (js/app.js paintRank, data from rk_mock) */
+.app.stk .sh-rank { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; margin-top: 18px; padding: 14px 16px; border-radius: 10px; background: var(--l-accbg); color: var(--l-ink); }
+.app.stk .sh-rank[hidden] { display: none; }
+.app.stk .shr-place { font: 600 30px var(--l-mono); letter-spacing: -.03em; color: var(--l-acc); }
+.app.stk .shr-txt { font-size: 14px; color: var(--l-soft); }
+.app.stk .shr-txt b { display: block; color: var(--l-ink); font-size: 15px; }
+.app.stk .shr-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }

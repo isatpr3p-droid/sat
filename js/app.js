@@ -3,7 +3,7 @@
    so a refresh, a closed tab, or a dead battery never loses answers. Timers use absolute end times. */
 (function () {
   'use strict';
-  var APP_BUILD = '312b2a7e63'; // stamped by build/build.py — must match SATCore.BUILD in core.js
+  var APP_BUILD = '80788a5a0d'; // stamped by build/build.py — must match SATCore.BUILD in core.js
   var C = window.SATCore;
   var CFG = window.SAT_CONFIG || {};
 
@@ -1169,6 +1169,7 @@
             '<p>Here’s your estimated score. Review every question below to learn from your mistakes.</p>' +
             '<div class="sh-actions"><button class="btn white" data-action="copy-result">' + I.copy + ' Copy my result</button>' +
               (CFG.telegram ? '<a class="btn glass" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">' + I.send + ' Back to the channel</a>' : '') + '</div>' +
+            (accountOn() && !PREVIEW ? '<div class="sh-rank" id="shRank" hidden></div>' : '') +
           '</div>' +
           '<div class="sh-score">' +
             '<svg viewBox="0 0 220 220" class="score-ring"><circle cx="110" cy="110" r="94" class="sr-bg"/><circle cx="110" cy="110" r="94" class="sr-fg" style="stroke-dasharray:590.6;stroke-dashoffset:' + (590.6 * (1 - pct)).toFixed(1) + '"/></svg>' +
@@ -1191,7 +1192,27 @@
       '</main>';
     paintUpload();
     if (fresh) animateCount();
+    paintRank(r, 0);
   }
+  // "You're #14 of 230 on this mock so far" (rk_mock in supabase/ranks.sql), with links to the board and to share in Community.
+  // The attempt reaches the account a moment after the results show, so ask again a few times until our row is there.
+  function accountOn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
+  function paintRank(r, tries) {
+    var el = $('#shRank'); if (!el || !accountOn()) return;
+    IsatAccount.rpc('rk_mock', { p_test: T.id }).then(function (d) {
+      el = $('#shRank'); if (!el) return;
+      if (!d || !d.me) { if (tries < 4) setTimeout(function () { paintRank(r, tries + 1); }, 2500 * (tries + 1)); return; }
+      var share = JSON.stringify({ flair: 'scores', title: 'I scored ' + r.total + ' on ' + T.title.replace(/^Daily SAT /, ''), body: 'Reading and Writing: ' + r.rw + '\nMath: ' + r.math + '\nPlace: #' + d.me.pos + ' of ' + d.n + ' so far' });
+      el.innerHTML = '<span class="shr-place">#' + d.me.pos + '</span><span class="shr-txt"><b>Your place on this mock so far</b>out of ' + d.n + ' students who finished it</span>' +
+        '<span class="shr-acts"><a class="btn white" href="ranks.html#mock=' + encodeURIComponent(T.id) + '">See the leaderboard</a>' +
+        '<a class="btn glass" href="community.html#new" data-share="' + esc(share) + '">Share in Community</a></span>';
+      el.hidden = false;
+    }, function () { });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-share]'); if (!a) return;
+    try { sessionStorage.setItem('isatprep:share', a.getAttribute('data-share')); } catch (er) { }
+  }, true);
   // A test can rename its two Module 2 paths (Day 5: "Hardest" / "Standard" — there is no easier module that day).
   function routeName(rt) { var L = T.routeLabels || {}; return rt === 'hard' ? (L.hard || 'Harder') : (L.easy || 'Easier'); }
   function firstName() { var n = (S.student && S.student.name) || 'there'; return n.split(' ')[0]; }
