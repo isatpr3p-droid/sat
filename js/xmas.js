@@ -129,18 +129,38 @@
   }
 
 
-  /* ---------------------------------------------------------------- winter music (audio/winter.m4a)
-     Two copies of the track crossfade into each other, so the loop has no gap: the next copy starts 12 s before the end
-     (where the song is already fading out) and fades in over 8 s. Volume goes through Web Audio gain nodes, because
-     iPhones ignore audio.volume. Browsers only allow sound after a tap or key press, so it starts on the first one.
-     Plays only where the snow may fall (never during a test or a practice question), pauses in a hidden tab,
-     and carries on from the same second on the next page. A round button (drag it anywhere) holds the volume and the off switch. */
-  var MK = 'isatprep:music', VK = 'isatprep:music-vol', PK = 'isatprep:music-pos', TK = 'isatprep:music-t';
-  var SRC = 'audio/winter.m4a', CROSS = 12, FADE_IN = 8;
+  /* ---------------------------------------------------------------- background music (audio/*.m4a, a playlist)
+     Two audio players take turns, so songs flow into each other with no gap: near the end of a song the next one starts
+     and the two crossfade (12 s for the winter song, which already fades out; 4 s for the others). After the last song
+     the list starts over. Only the song that plays is downloaded; the next one loads 20 s before it is needed.
+     Next / previous / a pick from the list fade over in 1.5 s. The chosen song is remembered (isatprep:music-track).
+     Volume goes through Web Audio gain nodes, because iPhones ignore audio.volume. Browsers only allow sound after a tap
+     or key press, so it starts on the first one. Plays only where the snow may fall (never during a test or a practice
+     question), pauses in a hidden tab, and carries on from the same song and second on the next page.
+     A round button (drag it anywhere) holds the off switch, the songs and the volume. */
+  var MK = 'isatprep:music', VK = 'isatprep:music-vol', PK = 'isatprep:music-pos', TK = 'isatprep:music-t', IK = 'isatprep:music-track';
+  var TRACKS = [
+    { id: 'winter', t: 'Winter music', x: 12 },
+    { id: 'track2', t: 'Track 2' },
+    { id: 'interlinked', t: 'Interlinked (Slowed)', a: 'Lonely Lies, GOLDKID$' },
+    { id: 'september', t: 'September', a: 'Earth, Wind & Fire' },
+    { id: 'loser', t: 'Loser', a: 'Tame Impala' },
+    { id: 'track6', t: 'Track 6' },
+    { id: 'still-love-u', t: 'still love u' },
+    { id: 'track8', t: 'Track 8' },
+    { id: 'sunflower', t: 'Sunflower', a: 'Post Malone, Swae Lee' },
+    { id: 'feet-dont-fail-me-now', t: 'Feet Don\'t Fail Me Now', a: 'Joy Crookes' }
+  ];
+  var N = TRACKS.length, CROSS = 4, FADE_IN = 8, SWITCH = 1.5;
+  function srcOf(i) { return 'audio/' + TRACKS[i].id + '.m4a'; }
+  function crossOf(i) { return TRACKS[i].x || CROSS; }
   function sget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+  function idxOf(id) { for (var i = 0; i < N; i++) if (TRACKS[i].id === id) return i; return -1; }
   var M = { ctx: null, master: null, t: [], cur: 0, playing: false, crossing: false, iv: 0, ui: null,
+    idx: Math.max(0, idxOf(sget(IK))),
     vol: (function () { var v = parseFloat(sget(VK)); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.35; })() };
+  function savePos() { var a = M.t[M.cur]; if (a && a.i === M.idx) try { sessionStorage.setItem(TK, TRACKS[M.idx].id + '|' + a.el.currentTime); } catch (e) { } }
   function musicWanted() { return sget(MK) !== 'off'; }
   var shellOK = true;                                    // set by the page inside the frame
   function musicAllowed() {
@@ -156,18 +176,22 @@
     return app.classList.contains('stk') && !app.classList.contains('break-page');
   }
   function track() {
-    var el = new Audio(); el.preload = 'auto'; el.src = SRC; el.setAttribute('playsinline', '');
-    var tr = { el: el, g: null };
+    var el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', '');
+    var tr = { el: el, g: null, i: -1 };
     if (M.ctx) { try { tr.g = M.ctx.createGain(); tr.g.gain.value = 0; M.ctx.createMediaElementSource(el).connect(tr.g); tr.g.connect(M.master); } catch (e) { tr.g = null; } }
+    el.addEventListener('ended', function () { if (M.playing && M.t[M.cur] === tr && !M.crossing) go(M.idx + 1); });   // safety net if the crossfade never ran
     return tr;
   }
+  function load(tr, i) { if (tr.i !== i) { tr.i = i; tr.el.src = srcOf(i); } }
   function setup() {
     if (M.t.length) return;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (AC) { try { M.ctx = new AC(); M.master = M.ctx.createGain(); M.master.gain.value = M.vol; M.master.connect(M.ctx.destination); } catch (e) { M.ctx = null; } }
     M.t = [track(), track()];
-    var at = parseFloat((function () { try { return sessionStorage.getItem(TK); } catch (e) { return null; } })());
-    if (isFinite(at) && at > 0) { var el = M.t[0].el; var seek = function () { if (at < (el.duration || 0) - CROSS - 1) el.currentTime = at; }; if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true }); }
+    load(M.t[0], M.idx);
+    var saved = (function () { try { return sessionStorage.getItem(TK) || ''; } catch (e) { return ''; } })().split('|');
+    var at = parseFloat(saved[1]);
+    if (saved[0] === TRACKS[M.idx].id && isFinite(at) && at > 0) { var el = M.t[0].el; var seek = function () { if (at < (el.duration || 0) - crossOf(M.idx) - 1) el.currentTime = at; }; if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true }); }
   }
   function ramp(tr, to, secs) {                          // fade one copy's level
     if (tr.g && M.ctx) { var g = tr.g.gain, now = M.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + secs); return; }
@@ -178,14 +202,34 @@
     var a = M.t[M.cur], b = M.t[1 - M.cur], d = a.el.duration;
     if (!M.playing) return;
     var nowS = Date.now();                              // the position is saved every 2 s (and when the page closes), not every tick
-    if (!M.savedAt || nowS - M.savedAt > 2000) { M.savedAt = nowS; try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { } }
-    if (!M.crossing && d && a.el.currentTime >= d - CROSS) {
+    if (!M.savedAt || nowS - M.savedAt > 2000) { M.savedAt = nowS; savePos(); }
+    if (M.crossing || !d) return;
+    var X = crossOf(M.idx), nx = (M.idx + 1) % N;
+    if (a.el.currentTime >= d - X - 20) load(b, nx);   // fetch the next song a little ahead
+    if (a.el.currentTime >= d - X) {
       M.crossing = true;
-      b.el.currentTime = 0; var p = b.el.play(); if (p && p.catch) p.catch(function () { });
-      ramp(b, 1, FADE_IN); ramp(a, 0, CROSS);
+      load(b, nx); b.el.currentTime = 0; var p = b.el.play(); if (p && p.catch) p.catch(function () { });
+      ramp(b, 1, Math.min(FADE_IN, X)); ramp(a, 0, X);
+      M.cur = 1 - M.cur; M.idx = nx; sset(IK, TRACKS[nx].id); M.savedAt = 0; paintMusic();
       var tok = M.tok = (M.tok || 0) + 1;
-      setTimeout(function () { if (M.tok !== tok) return; a.el.pause(); M.cur = 1 - M.cur; M.crossing = false; }, CROSS * 1000);
+      setTimeout(function () { if (M.tok !== tok) return; a.el.pause(); M.crossing = false; }, X * 1000);
     }
+  }
+  // next / previous / a pick from the list: a quick fade into the chosen song (and the music turns on if it was off)
+  function go(i) {
+    i = ((i % N) + N) % N; M.idx = i; sset(IK, TRACKS[i].id);
+    try { sessionStorage.removeItem(TK); } catch (e) { }
+    if (!M.t.length || !M.playing) {
+      if (M.t.length) { M.tok = (M.tok || 0) + 1; M.crossing = false; M.t.forEach(function (tr) { tr.el.pause(); }); M.cur = 0; load(M.t[0], i); M.t[0].el.currentTime = 0; }
+      if (!musicWanted()) sset(MK, null);
+      play(); paintMusic(); return;
+    }
+    var a = M.t[M.cur], b = M.t[1 - M.cur];
+    var tok = M.tok = (M.tok || 0) + 1; M.crossing = true;
+    load(b, i); b.el.currentTime = 0; var p = b.el.play(); if (p && p.catch) p.catch(function () { });
+    ramp(b, 1, SWITCH); ramp(a, 0, SWITCH);
+    M.cur = 1 - M.cur; M.savedAt = 0; paintMusic();
+    setTimeout(function () { if (M.tok !== tok) return; a.el.pause(); M.crossing = false; }, SWITCH * 1000 + 100);
   }
   function play() {
     if (M.playing || !musicWanted() || !musicAllowed() || document.hidden) return;
@@ -215,6 +259,8 @@
 
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   var BARS = '<span class="xm-eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+  var PREV = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 6h2v12H7zM20 6v12l-9-6z"/></svg>';
+  var NEXT = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 6h2v12h-2zM4 6v12l9-6z"/></svg>';
   var MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M3 3l18 18"/></svg>';
   function placeMusic(x, y) {
     var w = M.ui, s = 46, W2 = innerWidth, H2 = innerHeight;
@@ -237,18 +283,36 @@
     M.ui.querySelector('.xm-msw').setAttribute('aria-checked', String(on));
     var hint = M.ui.querySelector('.xm-mhint');
     hint.textContent = on && !M.playing ? 'Tap anywhere on the page to start it.' : 'Drag the button to move it.';
+    var tk = TRACKS[M.idx];
+    M.ui.querySelector('.xm-mnow b').textContent = tk.t;
+    M.ui.querySelector('.xm-mnow small').textContent = tk.a || ('Song ' + (M.idx + 1) + ' of ' + N);
+    var items = M.ui.querySelectorAll('.xm-mlist button');
+    for (var i = 0; i < items.length; i++) { if (i === M.idx) items[i].setAttribute('aria-current', 'true'); else items[i].removeAttribute('aria-current'); }
   }
+  function escH(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function buildMusic() {
     var w = document.createElement('div'); w.className = 'xm-music';
     w.innerHTML = '<button type="button" class="xm-mbtn" aria-label="Background music" aria-expanded="false" title="Background music"></button>' +
       '<div class="xm-mpanel" role="dialog" aria-label="Background music" hidden>' +
-        '<div class="xm-mrow"><b>Winter music</b><button type="button" class="xm-msw" role="switch" aria-label="Music on"></button></div>' +
+        '<div class="xm-mrow"><b>Music</b><button type="button" class="xm-msw" role="switch" aria-label="Music on"></button></div>' +
+        '<div class="xm-mtrk"><button type="button" class="xm-mskip" data-d="-1" aria-label="Previous song" title="Previous song">' + PREV + '</button>' +
+          '<div class="xm-mnow" aria-live="polite"><b></b><small></small></div>' +
+          '<button type="button" class="xm-mskip" data-d="1" aria-label="Next song" title="Next song">' + NEXT + '</button></div>' +
+        '<ol class="xm-mlist" aria-label="Songs">' + TRACKS.map(function (tk, i) {
+          return '<li><button type="button" data-i="' + i + '"><span class="xm-mn">' + (i + 1) + '</span><span class="xm-mt">' + escH(tk.t) + (tk.a ? '<small>' + escH(tk.a) + '</small>' : '') + '</span></button></li>'; }).join('') + '</ol>' +
         '<label class="xm-mvolrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>' +
         '<input type="range" class="xm-mvol" min="0" max="100" step="1" aria-label="Volume"></label>' +
         '<small class="xm-mhint"></small></div>';
     document.body.appendChild(w); M.ui = w;
     var btn = w.querySelector('.xm-mbtn'), panel = w.querySelector('.xm-mpanel'), vol = w.querySelector('.xm-mvol');
     vol.value = Math.round(M.vol * 100);
+    [].forEach.call(w.querySelectorAll('.xm-mskip'), function (b) { b.addEventListener('click', function () { go(M.idx + +b.getAttribute('data-d')); }); });
+    w.querySelector('.xm-mlist').addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-i]'); if (!b) return;
+      var i = +b.getAttribute('data-i');
+      if (i === M.idx && M.playing) return;           // already playing: leave it
+      go(i);
+    });
     vol.addEventListener('input', function () { setVol(vol.value / 100); if (!M.playing && musicWanted()) play(); });
     w.querySelector('.xm-msw').addEventListener('click', function () {
       if (musicWanted()) { sset(MK, 'off'); pause(); } else { sset(MK, null); play(); }
@@ -330,8 +394,9 @@
     if (!student || IsatXmas.shell || !(IsatXmas.on() && musicWanted() && M.playing)) return;
     e.preventDefault(); toShell(u.href);
   });
-  IsatXmas.music = function () { return { playing: M.playing, crossing: M.crossing, cur: M.cur, vol: M.vol, ctx: M.ctx && M.ctx.state, t: M.t.map(function (tr) { return { at: +tr.el.currentTime.toFixed(1), paused: tr.el.paused, dur: tr.el.duration, g: tr.g ? +tr.g.gain.value.toFixed(2) : null }; }) }; };   // status, for checking
-  addEventListener('pagehide', function () { var a = M.t[M.cur]; if (a) try { sessionStorage.setItem(TK, String(a.el.currentTime)); } catch (e) { } });
+  IsatXmas.music = function () { return { track: TRACKS[M.idx].id, playing: M.playing, crossing: M.crossing, cur: M.cur, vol: M.vol, ctx: M.ctx && M.ctx.state, t: M.t.map(function (tr) { return { at: +tr.el.currentTime.toFixed(1), paused: tr.el.paused, dur: tr.el.duration, src: tr.i >= 0 ? TRACKS[tr.i].id : null, g: tr.g ? +tr.g.gain.value.toFixed(2) : null }; }) }; };   // status, for checking
+  IsatXmas.musicSeek = function (secs) { var a = M.t[M.cur]; if (a && a.el.duration) a.el.currentTime = secs < 0 ? a.el.duration + secs : secs; };   // for checking the crossfade
+  addEventListener('pagehide', savePos);
 
   /* ---------------------------------------------------------------- keep it in step with the page */
   function apply() {
