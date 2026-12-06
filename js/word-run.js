@@ -344,7 +344,7 @@ const coinGeo = merge([{ g: new THREE.CylinderGeometry(0.3, 0.3, 0.07, 32), m: M
   { g: new THREE.CylinderGeometry(0.2, 0.2, 0.1, 32), m: M4(0, 0, 0, Math.PI / 2), c: '#fff' }]);
 const coinMat = new THREE.MeshStandardMaterial({ color: '#f3c234', metalness: 0.85, roughness: 0.28, emissive: '#5a3c00', emissiveIntensity: 0.25 });
 const coins = [];
-for (let i = 0; i < 40; i++) { const c = new THREE.Mesh(coinGeo, coinMat); c.castShadow = true; c.visible = false; c.userData = { on: false, t: -1 }; scene.add(c); coins.push(c); }
+for (let i = 0; i < 90; i++) { const c = new THREE.Mesh(coinGeo, coinMat); c.castShadow = true; c.visible = false; c.userData = { on: false, t: -1 }; scene.add(c); coins.push(c); }
 const CONF = 220, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), CONF);
 conf.frustumCulled = false; scene.add(conf);
 const cp = []; const dummy = new THREE.Object3D(), tmpC = new THREE.Color();
@@ -360,6 +360,83 @@ function burst(x, y, z, n, colors) {
     k++;
   }
   conf.instanceColor.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------ obstacles and the heart pickup */
+// low: a fallen book (jump over), bar: a ruler with a hanging note (slide under), tall: a tower of books (change lanes)
+const OBH = { low: 0.5, bar: 0.18, tall: 0.85 };                       // half-depth of each obstacle along the road
+const obGeos = { low: [], bar: [], tall: [] };
+seed = 777;
+for (const c of ['#c4552e', '#2f6fb5', '#7b5ea7']) {
+  const p = []; book(p, 0, 0, 0, 2.1, 0.56, 0.95, 0, c);
+  p.push({ g: rbox(0.07, 0.44, 0.012, 0.004, 1), m: M4(0.55, 0.3, 0.484), c: '#e7c15a' });       // bookmark ribbon
+  obGeos.low.push(merge(p));
+}
+for (const note of ['#f4a7b9', '#f7e27c']) {
+  const p = [];
+  for (const s of [-1, 1]) {
+    p.push({ g: new THREE.CylinderGeometry(0.12, 0.12, 0.22, 16), m: M4(s * 1.12, 0.11, 0), c: '#ec8f9e' });
+    p.push({ g: new THREE.CylinderGeometry(0.125, 0.125, 0.14, 16), m: M4(s * 1.12, 0.29, 0), c: '#c9c5ba' });
+    p.push({ g: new THREE.CylinderGeometry(0.12, 0.12, 2.3, 6), m: M4(s * 1.12, 1.51, 0, 0, Math.PI / 6), c: '#f2c230' });
+    p.push({ g: new THREE.ConeGeometry(0.12, 0.4, 6), m: M4(s * 1.12, 2.86, 0, 0, Math.PI / 6), c: '#f0d2a4' });
+    p.push({ g: new THREE.ConeGeometry(0.04, 0.13, 6), m: M4(s * 1.12, 3.0, 0, 0, Math.PI / 6), c: '#3a3a3a' });
+  }
+  p.push({ g: rbox(2.5, 0.28, 0.1, 0.03, 2), m: M4(0, 1.32, 0), c: '#efc867' });                  // the ruler
+  for (let i = 0; i <= 24; i++) { const h = i % 5 ? 0.07 : 0.13; p.push({ g: new THREE.BoxGeometry(0.014, h, 0.012), m: M4(-1.2 + i * 0.1, 1.46 - h / 2, 0.052), c: '#5b4a2a' }); }
+  p.push({ g: rbox(2.04, 1.06, 0.04, 0.03, 2), m: M4(0, 2.03, -0.02, 0, 0, 0.015), c: note });     // the note hanging above it
+  p.push({ g: rbox(0.5, 0.13, 0.05, 0.02, 1), m: M4(0, 2.55, 0.01, 0, 0, -0.04), c: '#f7f3ea' });
+  const arrow = note === '#f4a7b9' ? '#b8476a' : '#a07d12';
+  p.push({ g: rbox(0.13, 0.46, 0.02, 0.03, 1), m: M4(0, 2.12, 0.012), c: arrow });
+  p.push({ g: rbox(0.13, 0.4, 0.02, 0.03, 1), m: M4(-0.11, 1.9, 0.012, 0, 0, 0.8), c: arrow });
+  p.push({ g: rbox(0.13, 0.4, 0.02, 0.03, 1), m: M4(0.11, 1.9, 0.012, 0, 0, -0.8), c: arrow });
+  obGeos.bar.push(merge(p));
+}
+for (let v = 0; v < 3; v++) {
+  const p = []; let y = 0;
+  for (let i = 0; i < 5; i++) { const h = srand(0.46, 0.6); book(p, srand(-0.08, 0.08), y, srand(-0.08, 0.08), srand(1.95, 2.2), h, srand(1.4, 1.7), srand(-0.14, 0.14) + (i % 2 ? Math.PI : 0), spick(['#2f6fb5', '#0f5c3e', '#3a8f8a', '#2b3a55', '#7b5ea7', '#c4552e'])); y += h; }
+  obGeos.tall.push(merge(p));
+}
+const OBS = [];
+for (const [kind, n] of [['low', 14], ['bar', 10], ['tall', 14]]) for (let i = 0; i < n; i++) {
+  const m = new THREE.Mesh(obGeos[kind][i % obGeos[kind].length], sceneryMat); m.castShadow = m.receiveShadow = true; m.visible = false;
+  m.userData = { kind, on: false, k: -1, hit: false, v: new THREE.Vector3(), w: new THREE.Vector3() }; scene.add(m); OBS.push(m);
+}
+function spawnOb(kind, lane, z) {
+  const m = OBS.find(o => o.userData.kind === kind && !o.userData.on); if (!m) return;
+  m.position.set((lane - 1) * LANE, 0, z); m.rotation.set(0, kind === 'low' ? (Math.random() - 0.5) * 0.14 + (Math.random() < 0.5 ? Math.PI : 0) : 0, 0);
+  m.visible = true; Object.assign(m.userData, { on: true, k: -1, hit: false });
+}
+const heartP = (() => {
+  const h = new THREE.Shape();
+  h.moveTo(0, -0.34); h.bezierCurveTo(-0.06, -0.28, -0.44, -0.04, -0.44, 0.16); h.bezierCurveTo(-0.44, 0.38, -0.2, 0.46, 0, 0.28);
+  h.bezierCurveTo(0.2, 0.46, 0.44, 0.38, 0.44, 0.16); h.bezierCurveTo(0.44, -0.04, 0.06, -0.28, 0, -0.34);
+  const g = new THREE.ExtrudeGeometry(h, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 5, curveSegments: 20 }); g.center();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e2453a', roughness: 0.28, metalness: 0.15, emissive: '#6a0f08', emissiveIntensity: 0.35 }));
+  m.castShadow = true; m.visible = false; m.userData = { on: false, t: -1 }; scene.add(m); return m;
+})();
+function placeHeart(lane, z) { heartP.position.set((lane - 1) * LANE, 1.15, z); heartP.visible = true; heartP.scale.setScalar(1); Object.assign(heartP.userData, { on: true, t: -1 }); }
+function freeCoin() { return coins.find(c => !c.userData.on); }
+function coinAt(x, y, z) { const c = freeCoin(); if (!c) return; c.position.set(x, y, z); c.visible = true; c.scale.setScalar(1); Object.assign(c.userData, { on: true, t: -1, y0: y }); }
+function coinLine(lane, z0, n) { for (let k = 0; k < n; k++) coinAt((lane - 1) * LANE, 0.95, z0 - k * 2.4); }
+function coinArc(lane, z) { for (let k = -2; k <= 2; k++) coinAt((lane - 1) * LANE, 0.95 + 1.3 * (1 - (k / 2.5) ** 2), z - k * 1.5); }
+// One stretch of road between two gate rows: a few waves of obstacles (always with a way through) and coins.
+function buildSection(z0, z1) {
+  const d = clamp(S.secNo / 6, 0, 1); S.secNo++;
+  const kinds = ['low', 'bar', 'tall'], rk = () => kinds[Math.floor(Math.random() * 3)], ri = n => Math.floor(Math.random() * n);
+  let heartDone = !(S.hearts < 3 && !heartP.userData.on && Math.random() < 0.35);
+  for (let z = z0 - 4; z > z1; z -= Math.max(13, S.speed * 1.15) + Math.random() * 6) {
+    const lanes = [null, null, null], r = Math.random();
+    if (d < 0.17 || r < 0.45 - d * 0.25) lanes[ri(3)] = rk();
+    else if (r < 0.86) { const f = ri(3); for (let i = 0; i < 3; i++) if (i !== f) lanes[i] = rk(); }
+    else for (let i = 0; i < 3; i++) lanes[i] = Math.random() < 0.5 ? 'low' : 'bar';
+    lanes.forEach((k, i) => { if (k) spawnOb(k, i, z); });
+    const free = [0, 1, 2].filter(i => !lanes[i]), low = [0, 1, 2].filter(i => lanes[i] === 'low');
+    if (low.length && Math.random() < 0.45) coinArc(low[ri(low.length)], z);
+    else if (free.length) {
+      const fl = free[ri(free.length)];
+      if (!heartDone && Math.random() < 0.6) { placeHeart(fl, z + 2); heartDone = true; } else coinLine(fl, z + 5, 5);
+    }
+  }
 }
 
 /* ------------------------------------------------------------ sound (Web Audio, no files) */
@@ -382,6 +459,9 @@ const SFX = {
   jump: () => tone(420, 0.16, 'sine', 0.04, 0, 720),
   slide: () => tone(300, 0.18, 'triangle', 0.03, 0, 160),
   lane: () => tone(520, 0.05, 'sine', 0.02),
+  crash: () => { tone(140, 0.4, 'sawtooth', 0.07, 0, 55); tone(90, 0.3, 'square', 0.04, 0.02, 50); },
+  bump: () => tone(240, 0.12, 'square', 0.035, 0, 150),
+  heart: () => [880, 1109, 1319, 1760].forEach((f, k) => tone(f, 0.14, 'sine', 0.05, k * 0.05)),
   count: () => tone(523, 0.09, 'triangle', 0.06),
   go: () => { tone(784, 0.1, 'triangle', 0.07); tone(1046, 0.18, 'triangle', 0.07, 0.1); },
   end: () => [659, 523, 392].forEach((f, k) => tone(f, 0.22, 'triangle', 0.06, k * 0.13))
@@ -389,7 +469,7 @@ const SFX = {
 
 /* ------------------------------------------------------------ game state */
 const S = { mode: 'idle', z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, t: 0,
-  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, nextCoins: -30, shake: 0, missed: {}, lv: 1 };
+  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0 };
 let deck = [];
 function buildDeck() {
   const list = V.byLevel(S.lv).slice(), review = [], rest = [];
@@ -419,29 +499,24 @@ function placeRow(row, z) {
     drawWord(g, r.words[k].w);
   });
 }
-function placeCoins(z0) {
-  const lane = Math.floor(Math.random() * 3), n = 7;
-  let k = 0;
-  for (const c of coins) {
-    if (c.userData.on || k >= n) continue;
-    c.position.set((lane - 1) * LANE, 0.95, z0 - k * 2.6); c.visible = true; c.scale.setScalar(1); c.userData.on = true; c.userData.t = -1; k++;
-  }
-}
 function resetWorld() {
   Object.assign(S, { z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, score: 0, coins: 0, right: 0, wrong: 0,
-    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, nextCoins: -26, shake: 0, missed: {} });
+    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0 });
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
   coins.forEach(c => { c.visible = false; c.userData.on = false; });
+  OBS.forEach(o => { o.visible = false; o.userData.on = false; }); heartP.visible = false; heartP.userData.on = false;
+  R.fall = 0; R.trip = 0; R.root.visible = true;
   segs.forEach((g, i) => { g.position.z = SEG - i * SEG; });
+  camera.position.set(0, 3, 5.4); look.set(0, 1.6, -10); far.position.z = 0;
   buildDeck();
+  buildSection(-22, S.nextGate + 18);
   placeRow(rows[0], S.nextGate); S.nextGate -= GATE_GAP;         // the first gates are already standing on the start screen
-  placeCoins(S.nextCoins); S.nextCoins -= GATE_GAP;
 }
 
 /* ------------------------------------------------------------ input */
 function move(d) {
   if (S.mode !== 'run') return;
-  const l = clamp(S.lane + d, 0, 2); if (l !== S.lane) { S.lane = l; SFX.lane(); }
+  const l = clamp(S.lane + d, 0, 2); if (l !== S.lane) { S.prevLane = S.lane; S.lane = l; SFX.lane(); }
 }
 function jump() {
   if (S.mode !== 'run') return;
@@ -490,7 +565,7 @@ function hudHtml() {
     '<div class="wr-coin"><i></i><b class="mono" id="coins">0</b></div>' +
     '<button class="wr-ic" id="pauseBtn" aria-label="Pause">' + ICON.pause + '</button></div>' +
     '<div class="wr-prompt" id="prompt"><span class="cap">Find the word</span><b id="ptext"></b><span class="wr-pbar"><i id="pbar"></i></span></div>' +
-    '<div class="wr-streak" id="streak"></div></div>' +
+    '<div class="wr-streak" id="streak"></div><div class="wr-tip" id="tip"></div></div>' +
     '<div class="wr-pops" id="pops"></div><div class="wr-count" id="count"></div>';
 }
 function startHtml() {
@@ -541,6 +616,7 @@ function start() {
   step();
 }
 function finish() {
+  if (S.mode === 'over') return;
   S.mode = 'over'; V.save(); SFX.end();
   const score = Math.floor(S.score), nb = V.setBest('run', score) && score > 0;
   const missed = Object.keys(S.missed).map(i => WORDS[+i]);
@@ -582,11 +658,61 @@ function judge(row) {
     try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { }
   }
   hud();
-  if (S.hearts <= 0) setTimeout(finish, 700);
+  if (S.hearts <= 0) die();
+}
+const TIPKEY = 'isatprep:run:tips', TOUCH = window.matchMedia && matchMedia('(hover: none)').matches;
+const TIPS = { low: TOUCH ? 'Swipe up to jump' : 'Press ↑ to jump', bar: TOUCH ? 'Swipe down to slide' : 'Press ↓ to slide', tall: TOUCH ? 'Swipe left or right to dodge' : 'Press ← or → to dodge' };
+let tipsSeen = {}; try { tipsSeen = JSON.parse(get(TIPKEY) || '{}'); } catch (e) { }
+function showTip(kind) {
+  tipsSeen[kind] = 1; set(TIPKEY, JSON.stringify(tipsSeen)); S.slowT = 0.9;      // a moment of slow motion the first time
+  const t = $('tip'); if (!t) return; t.textContent = TIPS[kind]; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on');
+  clearTimeout(showTip.h); showTip.h = setTimeout(() => t.classList.remove('on'), 2400);
+}
+function die() {
+  if (S.mode !== 'run') return;
+  S.mode = 'dying'; S.dieT = 0; S.shake = 1.4; R.trip = 0;
+}
+function knock(o) {
+  const u = o.userData; u.k = 0;
+  u.v.set((o.position.x - S.x) * 2 + (Math.random() - 0.5) * 3, 5 + Math.random() * 2, -(S.speed + 7));
+  u.w.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8);
+}
+function crash(o) {
+  knock(o);
+  if (S.inv > 0) return;
+  S.hearts--; S.inv = 1.6; S.shake = 1.2; R.trip = 1; S.speed = Math.max(START_SPEED * 0.8, S.speed * 0.7);
+  SFX.crash(); pop('Ouch!', 'bad'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { }
+  hud();
+  if (S.hearts <= 0) die();
+}
+function collide() {
+  const sliding = S.slide > 0 && S.y < 0.05;
+  for (const o of OBS) {
+    const u = o.userData; if (!u.on || u.k >= 0) continue;
+    if (o.position.z > S.z + 14) { u.on = false; o.visible = false; continue; }
+    if (!tipsSeen[u.kind] && o.position.z < S.z && S.z - o.position.z < 22 && Math.abs(o.position.x - S.x) < 1.3) showTip(u.kind);
+    if (u.hit) continue;
+    const dz = Math.abs(o.position.z - S.z), dx = Math.abs(o.position.x - S.x);
+    if (dz > OBH[u.kind] + 0.3 || dx > 1.3) continue;
+    const hit = u.kind === 'low' ? S.y < 0.5 : u.kind === 'bar' ? !sliding : true;
+    if (!hit) continue;
+    u.hit = true;
+    const obLane = Math.round(o.position.x / LANE) + 1;
+    if (dx > 0.6 && obLane === S.lane && obLane !== S.prevLane) {             // clipped it from the side while changing lanes: bounce back
+      S.lane = S.prevLane; S.vx *= -0.4; S.shake = 0.5; R.trip = 0.45; SFX.bump(); u.hit = false; continue;
+    }
+    crash(o);
+  }
 }
 function step(dt) {
+  if (S.slowT > 0) { S.slowT -= dt; dt *= 0.45; }
   S.t += dt;
   const running = S.mode === 'run';
+  if (S.mode === 'dying') {
+    S.dieT += dt; S.speed = damp(S.speed, 0, 3, dt); S.z -= S.speed * dt; S.y = Math.max(0, S.y + (S.vy -= 27 * dt) * dt);
+    R.fall = damp(R.fall || 0, 1, 7, dt);
+    if (S.dieT > 1.3) finish();
+  }
   if (running) {
     S.speed = Math.min(MAX_SPEED, S.speed + dt * 0.09);
     S.z -= S.speed * dt; S.score += S.speed * dt * 0.5; S.phase += dt * S.speed * 0.6;
@@ -594,10 +720,13 @@ function step(dt) {
     const tx = (S.lane - 1) * LANE, k = 190; S.vx += (k * (tx - S.x) - 2 * Math.sqrt(k) * S.vx) * dt; S.x += S.vx * dt;
     if (S.y > 0 || S.vy > 0) { S.vy -= 27 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; R.sq = 1; } }
     if (S.slide > 0) S.slide -= dt;
+    if (S.inv > 0) S.inv -= dt;
+    collide();
     // gates: spawn ahead, judge on pass, show the nearest prompt
     while (S.nextGate > S.z - 190) {
       const free = rows.find(r => !r.visible || r.userData.z > S.z + 20);
       if (!free) break;
+      buildSection(S.nextGate + GATE_GAP - 14, S.nextGate + 18);
       placeRow(free, S.nextGate); S.nextGate -= GATE_GAP;
     }
     let near = null;
@@ -614,16 +743,30 @@ function step(dt) {
       pr.classList.add('on'); $('pbar').style.transform = 'scaleX(' + clamp(1 + d / PROMPT_AT, 0, 1).toFixed(3) + ')';
     } else pr.classList.remove('on');
     // coins
-    while (S.nextCoins > S.z - 150) { placeCoins(S.nextCoins); S.nextCoins -= GATE_GAP; }
     for (const c of coins) {
       if (!c.userData.on) continue;
-      if (c.userData.t < 0 && Math.abs(c.position.z - S.z) < 0.8 && Math.abs(c.position.x - S.x) < 1 && S.y < 1.6) { c.userData.t = 0; S.coins++; S.score += 10; SFX.coin(); hud(); }
+      if (c.userData.t < 0 && Math.abs(c.position.z - S.z) < 0.8 && Math.abs(c.position.x - S.x) < 1 && Math.abs(c.position.y - (S.y + 1)) < 1.1) { c.userData.t = 0; S.coins++; S.score += 10; SFX.coin(); hud(); }
       if (c.position.z > S.z + 12) { c.userData.on = false; c.visible = false; }
     }
+    const hp = heartP.userData;
+    if (hp.on && hp.t < 0 && Math.abs(heartP.position.z - S.z) < 0.9 && Math.abs(heartP.position.x - S.x) < 1 && S.y < 1.8) {
+      hp.t = 0; S.hearts = Math.min(3, S.hearts + 1); SFX.heart(); pop('+1 heart', 'heart'); hud();
+    }
+    if (hp.on && heartP.position.z > S.z + 12) { hp.on = false; heartP.visible = false; }
     $('score').textContent = fmt(Math.floor(S.score));
   }
+  // knocked-over obstacles tumble away
+  for (const o of OBS) {
+    const u = o.userData; if (!u.on || u.k < 0) continue;
+    u.k += dt; u.v.y -= 22 * dt; o.position.addScaledVector(u.v, dt); o.rotation.x += u.w.x * dt; o.rotation.y += u.w.y * dt; o.rotation.z += u.w.z * dt;
+    if (u.k > 1.6) { u.on = false; o.visible = false; }
+  }
+  if (heartP.userData.on) {
+    const hp = heartP.userData; heartP.rotation.y = S.t * 2.4; heartP.position.y = (hp.t < 0 ? 1.15 + Math.sin(S.t * 3) * 0.12 : heartP.position.y);
+    if (hp.t >= 0) { hp.t += dt; heartP.position.z = S.z - 0.4; heartP.position.y = 1.2 + hp.t * 4; heartP.scale.setScalar(Math.max(0.001, 1 + hp.t * 2 - hp.t * hp.t * 14)); if (hp.t > 0.4) { hp.on = false; heartP.visible = false; } }
+  }
   // recycle road chunks behind the camera
-  for (const g of segs) if (g.position.z - SEG > camera.position.z + 4) g.position.z -= NSEG * SEG;
+  for (const g of segs) if (g.position.z - SEG > S.z + 12) g.position.z -= NSEG * SEG;
 
   // runner
   R.root.position.set(S.x, S.y, S.z); R.shadow.position.set(S.x, 0.012, S.z);
@@ -631,13 +774,14 @@ function step(dt) {
   R.run = damp(R.run, running || S.mode === 'paused' ? 1 : 0, 6, dt);
   R.air = damp(R.air, S.y > 0.05 ? 1 : 0, 16, dt);
   R.sl = damp(R.sl, S.slide > 0 && S.y <= 0.001 ? 1 : 0, 18, dt);
-  R.sq = damp(R.sq, 0, 10, dt);
+  R.sq = damp(R.sq, 0, 10, dt); R.trip = damp(R.trip || 0, 0, 3.2, dt); const fall = R.fall || 0, trip = R.trip;
   const p = S.phase, run = R.run;
   for (const L of R.legs) {
     const q = p + (L.s < 0 ? 0 : Math.PI);
     let th = 0.9 * Math.sin(q) * run, kn = 0.06 + (0.18 + 1.35 * Math.pow(Math.max(0, Math.cos(q)), 1.4)) * run;
     th = lerp(th, L.s < 0 ? 1.0 : -0.3, R.air); kn = lerp(kn, L.s < 0 ? 1.5 : 0.5, R.air);
     th = lerp(th, L.s < 0 ? 1.5 : 1.2, R.sl); kn = lerp(kn, L.s < 0 ? 0.1 : 0.8, R.sl);
+    th = lerp(th, 0.15, fall); kn = lerp(kn, 0.1, fall);
     L.hip.rotation.x = th; L.knee.rotation.x = -kn; L.foot.rotation.x = 0.25 * Math.sin(q) * run * (1 - R.sl);
   }
   for (const A of R.arms) {
@@ -645,13 +789,15 @@ function step(dt) {
     let sh = 0.85 * Math.sin(q) * run, el = lerp(0.12, 1.3 + 0.25 * Math.sin(q), run), shz = A.s * 0.1;
     sh = lerp(sh, -0.5, R.air); shz = lerp(shz, A.s * 0.95, R.air); el = lerp(el, 0.6, R.air);
     sh = lerp(sh, -0.6, R.sl); shz = lerp(shz, A.s * 0.5, R.sl);
+    sh = lerp(sh, -0.4, trip) ; shz += A.s * 1.0 * trip; sh = lerp(sh, -2.6, fall); shz = lerp(shz, A.s * 0.3, fall);
     A.sh.rotation.set(sh, 0, shz); A.el.rotation.x = el;
   }
   R.hips.position.y = 0.86 + Math.abs(Math.sin(p)) * 0.07 * run * (1 - R.air) - R.sl * 0.52;
-  R.torso.rotation.set(lerp(-0.02, -0.2, run) + R.sl * 0.95 + R.air * 0.1, 0.15 * Math.sin(p) * run * (1 - R.sl), 0);
+  R.torso.rotation.set(lerp(-0.02, -0.2, run) + R.sl * 0.95 + R.air * 0.1 - trip * 0.55, 0.15 * Math.sin(p) * run * (1 - R.sl), 0);
   R.torso.scale.y = 1 + 0.012 * Math.sin(S.t * 2.4) * (1 - run);
   R.head.rotation.set(-R.sl * 0.75 + 0.1 * run, -0.12 * Math.sin(p) * run, 0);
-  R.body.rotation.set(0, clamp(-S.vx * 0.02, -0.25, 0.25), clamp(-S.vx * 0.045, -0.32, 0.32));
+  R.body.rotation.set(-1.4 * fall, clamp(-S.vx * 0.02, -0.25, 0.25), clamp(-S.vx * 0.045, -0.32, 0.32));
+  R.root.visible = !(S.inv > 0 && S.mode === 'run' && Math.floor(S.t * 14) % 2 === 0);
   const sq = R.sq; R.body.scale.set(1 + 0.08 * sq, 1 - 0.14 * sq, 1 + 0.08 * sq);
 
   // passed rows fold down into the road so the camera glides over them
@@ -667,7 +813,7 @@ function step(dt) {
   for (const c of coins) {
     if (!c.userData.on) continue;
     c.rotation.y = S.t * 3 + c.position.z * 0.3;
-    if (c.userData.t >= 0) { c.userData.t += dt; const t = c.userData.t; c.position.y = 0.95 + t * 5; c.position.z = S.z - 0.5; c.scale.setScalar(Math.max(0.001, 1 - t * 3)); if (t > 0.35) { c.visible = false; c.userData.on = false; } }
+    if (c.userData.t >= 0) { c.userData.t += dt; const t = c.userData.t; c.position.y = (c.userData.y0 || 0.95) + t * 5; c.position.z = S.z - 0.5; c.scale.setScalar(Math.max(0.001, 1 - t * 3)); if (t > 0.35) { c.visible = false; c.userData.on = false; } }
   }
   // confetti
   let live = false;
@@ -719,7 +865,7 @@ function frame(now) {
 }
 
 // a test hook (used only in local checks): step the game by hand when the page has no animation frames
-window.__wr = { S, rows, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide };
+window.__wr = { S, rows, OBS, heartP, segs, camera, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide };
 
 if (!V || !WORDS.length) app.innerHTML = '<p class="wr-err">Couldn’t load the words. Check your connection and reload.</p>';
 else (window.IsatGate || (f => f()))(() => {
