@@ -1,4 +1,4 @@
-/* isatprep · the five-tab bar on every page, plus the "active today" day log used for streaks.
+/* isatprep · the tab bar on every page, plus the "active today" day log used for streaks.
    On Home, Mocks and Me the bar is always there. On the mock, Practice and Battle pages it shows only on their
    start/results screens (the ones with the brand header), never during a test, a practice set or a battle. */
 (function () {
@@ -7,6 +7,7 @@
     { id: 'home', href: 'home.html', label: 'Home', icon: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
     { id: 'mocks', href: 'mocks.html', label: 'Mocks', icon: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
     { id: 'practice', href: 'practice.html', label: 'Practice', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>' },
+    { id: 'vocab', href: 'vocab.html', label: 'Vocab', icon: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M6.5 8h2M15.5 8h2M6.5 11h2M15.5 11h2"/>' },
     { id: 'battle', href: 'battle.html', label: 'Battle', icon: '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>' },
     // top: Ranks sits in the header tab row on wide screens; on phones it's the trophy button in the header (paintRk below)
     { id: 'ranks', href: 'ranks.html', label: 'Ranks', top: true, icon: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>' },
@@ -16,7 +17,7 @@
     { id: 'me', href: 'profile.html', label: 'Me', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>' }
   ];
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'battle.html': 'battle', 'ranks.html': 'ranks', 'community.html': 'community', 'user.html': 'community', 'messages.html': 'me', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
+  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'vocab', 'battle.html': 'battle', 'ranks.html': 'ranks', 'community.html': 'community', 'user.html': 'community', 'messages.html': 'me', 'profile.html': 'me', 'admin.html': 'me' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
 
   function el() {
