@@ -1,7 +1,8 @@
 /* isatprep · winter look (js/xmas.js turns it on with html.xmas until mid-January).
    Snow behind the page, glass-bulb lights under the header, a Santa hat on the logo, stockings on the main
    button of each start screen, holly on the main card, and a drawn snowflake on the loading screen.
-   Never shown on test, break, question or battle screens: those screens don't have the classes used here. */
+   Never shown on test, break, question or battle screens: those screens don't have the classes used here.
+   The landing page opts in with .xm-holly (score card) and .xm-stocking (first sign-in button). */
 
 /* ------------------------------------------------------------------ snow (canvas drawn by js/xmas.js) */
 .xm-snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; display: block; }
@@ -49,8 +50,8 @@ html.xmas .logo i::before, html.xmas .app.stk .wordmark .wm-mark::before {
 }
 
 /* ------------------------------------------------------------------ stockings on the main buttons */
-html.xmas .today .btn, html.xmas .app.stk #startBtn, html.xmas .app.stk .start-card .btn.primary.big { position: relative; overflow: visible; }
-html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after {
+html.xmas .today .btn, html.xmas .app.stk #startBtn, html.xmas .app.stk .start-card .btn.primary.big, html.xmas .xm-stocking { position: relative; overflow: visible; }
+html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after, html.xmas .xm-stocking::after {
   content: ""; position: absolute; right: -13px; top: -11px; width: 27px; height: 38px; pointer-events: none;
   transform-origin: 50% 2px; animation: xmSway 3.4s ease-in-out infinite;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 24 34'%3E%3Cpath d='M4 9h16v11l3 4c2 7-5 8-5 8h-7c-7 0-7-7-7-7z' fill='%23b8322a'/%3E%3Cpath d='M4 12.5h16M4 15.5h16M4 18.5h16' stroke='%238f231c' stroke-width='.7' stroke-dasharray='1.2 1'/%3E%3Cpath d='M15.5 26c2.3-1 4.7-1 7.1.6.4 3-2 4.6-4.6 5.2h-3.2c.2-2 .3-3.8.7-5.8z' fill='%238f231c'/%3E%3Cpath d='M4 25.5c1.7-.5 3.3-.3 5 .8-.2 2.3.5 4 1.6 5.6C4.6 32 4 27 4 27z' fill='%238f231c'/%3E%3Cpath d='M6 21c4 .7 8.7.5 13-.5' stroke='%23d65046' stroke-width='.6' fill='none' opacity='.8'/%3E%3Cpath d='M2 3c6.7-1.3 13.3-1.3 20 0v6c-6.7-1-13.3-1-20 0z' fill='%23fff' stroke='%23e2e2e2' stroke-width='.5'/%3E%3Ccircle cx='4.5' cy='5.8' r='1.8' fill='%23fff'/%3E%3Ccircle cx='9.5' cy='5.4' r='1.9' fill='%23fff'/%3E%3Ccircle cx='14.5' cy='5.5' r='1.8' fill='%23fff'/%3E%3Ccircle cx='19.5' cy='5.9' r='1.7' fill='%23fff'/%3E%3Ccircle cx='7' cy='7.6' r='1.3' fill='%23f2f2f2'/%3E%3Ccircle cx='17' cy='7.6' r='1.3' fill='%23f2f2f2'/%3E%3Cpath d='M12 9v2' stroke='%23a07a2a' stroke-width='.6'/%3E%3Ccircle cx='12' cy='12.4' r='1.7' fill='%23e6b84a'/%3E%3Ccircle cx='11.4' cy='11.8' r='.5' fill='%23fff' opacity='.8'/%3E%3Cpath d='M12 3c-1-2.5 0-4 1-5' stroke='%23888' fill='none' stroke-width='.6'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -58,15 +59,15 @@ html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .ap
 @keyframes xmSway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 
 /* ------------------------------------------------------------------ holly on the main card */
-html.xmas .today, html.xmas .app.stk .start-card, html.xmas .app.stk .msg-card { position: relative; }
-html.xmas .today::before, html.xmas .app.stk .start-card::before, html.xmas .app.stk .msg-card::before {
+html.xmas .today, html.xmas .app.stk .start-card, html.xmas .app.stk .msg-card, html.xmas .xm-holly { position: relative; }
+html.xmas .today::before, html.xmas .app.stk .start-card::before, html.xmas .app.stk .msg-card::before, html.xmas .xm-holly::before {
   content: ""; position: absolute; left: -13px; top: -13px; width: 42px; height: 42px; pointer-events: none; z-index: 1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M8 20c1-6 5-9 11-8-2 2-1 4 1 5-5 1-8 4-12 3z' fill='%232e7d4f'/%3E%3Cpath d='M9.5 18.5c2.5-3 5.5-4.5 9-5' stroke='%231f5a37' stroke-width='.6' fill='none'/%3E%3Cpath d='M20 8c5-1 9 2 10 8-2-1-4 0-5 2-1-5-3-7-5-10z' fill='%23256b43'/%3E%3Cpath d='M21.5 9.5c3 1 5.5 3 7 5.5' stroke='%231a4f31' stroke-width='.6' fill='none'/%3E%3Ccircle cx='20' cy='18' r='2.6' fill='%23c0392b'/%3E%3Ccircle cx='23.5' cy='20' r='2.4' fill='%23d24435'/%3E%3Ccircle cx='19' cy='21.8' r='2.2' fill='%23b5332a'/%3E%3Ccircle cx='19.3' cy='17.3' r='.7' fill='%23fff' opacity='.7'/%3E%3Ccircle cx='22.8' cy='19.3' r='.6' fill='%23fff' opacity='.6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html.xmas .boot-mark, .xm-lights .t0, .xm-lights .t1, .xm-lights .t2,
-  html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after { animation: none; }
+  html.xmas .today .btn::after, html.xmas .app.stk #startBtn::after, html.xmas .app.stk .start-card .btn.primary.big::after, html.xmas .xm-stocking::after { animation: none; }
 }
 @media print { .xm-snow, .xm-lights { display: none; } }
 

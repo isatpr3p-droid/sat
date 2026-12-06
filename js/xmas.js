@@ -3,7 +3,8 @@
    - snow behind the page (dots and drawn crystals on one canvas), only on Home/Mocks/Me/Community/Messages and on the
      start/results screens of the mock, Practice and Battle pages (the ones tagged .stk), never during a test,
      a break, a practice question or a battle;
-   - glass-bulb lights hanging under the page header.
+   - glass-bulb lights hanging under the page header;
+   - on the landing page (welcome.html): snow (body[data-xm-snow]) and lights ([data-xm-lights]), no music.
    Students can turn it all off on the Me page (key isatprep:xmas = "off"). Reduced-motion users get no snow. */
 (function () {
   'use strict';
@@ -37,7 +38,7 @@
   /* ---------------------------------------------------------------- where the snow may fall */
   function snowAllowed() {
     if (!IsatXmas.on() || reduce || IsatXmas.shell) return false;
-    if (document.body && document.body.classList.contains('hub')) return true;
+    if (document.body && (document.body.classList.contains('hub') || document.body.hasAttribute('data-xm-snow'))) return true;   // data-xm-snow: the landing page (snow, no music)
     var app = document.getElementById('app');
     if (!app) return false;
     if (app.querySelector(':scope > .boot')) return true;
@@ -120,7 +121,7 @@
   })();
   function lights() {
     var on = IsatXmas.on();
-    var heads = document.querySelectorAll('.top, .app.stk .brandbar');
+    var heads = document.querySelectorAll('.top, .app.stk .brandbar, [data-xm-lights]');
     for (var i = 0; i < heads.length; i++) {
       var has = heads[i].querySelector(':scope > .xm-lights');
       if (on && !has) heads[i].insertAdjacentHTML('beforeend', LIGHTS);
