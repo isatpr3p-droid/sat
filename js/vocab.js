@@ -59,10 +59,14 @@
     words: W, levels: LEVELS, load: function () { P = load(); return P; }, save: save, record: record, learned: learned,
     stat: st, level: function () { return P.lvl || 1; }, byLevel: byLevel, dayKey: dayKey,
     best: function (g) { return P.best[g] || 0; },
+    setLevel: function (l) { P.lvl = l; save(); },
+    shaky: shaky,
     setBest: function (g, v) { if (v > (P.best[g] || 0)) { P.best[g] = v; save(); return true; } return false; },
     toggleSave: function (i) { if (P.saved[i]) delete P.saved[i]; else P.saved[i] = 1; save(); return !!P.saved[i]; },
     isSaved: function (i) { return !!P.saved[i]; }
   };
+  // Game pages (word-match.html, word-run.html) load this file only for the store above.
+  if (document.body.getAttribute('data-page') !== 'vocab') return;
 
   /* ------------------------------------------------------------ shared bits */
   function name() {
@@ -171,7 +175,7 @@
       { id: 'run', name: 'Word Run', soon: true, href: 'word-run.html', art: artRun(),
         text: 'Read the meaning, then run through the gate with the right word. Dodge barriers, slide under bars, grab coins.',
         rules: ['← → or swipe to switch lanes', '↑ jump · ↓ slide', '3 lives'] },
-      { id: 'match', name: 'Word Match', soon: true, href: 'word-match.html', art: artMatch(),
+      { id: 'match', name: 'Word Match', href: 'word-match.html', art: artMatch(),
         text: 'Tap a word, then its meaning. You have 60 seconds, and every right pair buys you more time.',
         rules: ['Right pair +2 s', 'Wrong pair −3 s', 'Combos score more'] }
     ];
