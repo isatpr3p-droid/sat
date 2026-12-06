@@ -246,7 +246,7 @@
     MOCKS.wait.push(cb); if (MOCKS.st === 1) return; MOCKS.st = 1;
     var fin = function () { MOCKS.list.sort(function (a, b) { return a.e.n - b.e.n; }); MOCKS.st = 2; var w = MOCKS.wait; MOCKS.wait = []; w.forEach(function (f) { f(); }); };
     var list = (window.SAT_CATALOG || []).filter(answersOpen);
-    if (!list.length || !(window.IsatAccount && IsatAccount.protected())) return fin();
+    if (!list.length || !(window.IsatAccount && IsatAccount.protected()) || (IsatAccount.isMember && !IsatAccount.isMember())) return fin();   // past mocks: members only
     var left = list.length, ver = Math.floor(now() / 600000);
     list.forEach(function (e) {
       IsatAccount.loadContent('tests/' + e.id, ver).then(function (T) {

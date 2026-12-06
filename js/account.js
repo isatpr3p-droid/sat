@@ -1,8 +1,10 @@
 /* isatprep · Telegram accounts.
    Every page waits for IsatGate(fn) before drawing itself. With  accounts: false  in config.js, fn runs at once
    (the site works as before, progress stays on the device). With  accounts: true :
-     • a visitor without a session sees the "Log in with Telegram" screen; the isatprep bot checks that they are in
-       the marathon group and confirms the login (Edge Function "isatprep", see supabase/functions/isatprep);
+     • a visitor without a session is sent to the landing page (welcome.html?next=<page>), which logs them in with
+       Google (anyone; supabase/google.sql) or Telegram (the isatprep bot checks that they are in the marathon group and
+       confirms the login; Edge Function "isatprep", see supabase/functions/isatprep). Everyone signed in gets every page
+       except the daily mock and check.html, which need a marathon member (they show the 'mocks' screen otherwise);
      • mock results, Practice progress, active days and the name are copied between this device and the account
        (acct_* functions in supabase/accounts.sql), and old results from the results sheet come in on the first login;
      • the question files are locked (.enc); IsatAccount.loadContent() asks the server for this member's key and
@@ -40,7 +42,7 @@
     sbP = new Promise(function (res, rej) {
       var go = function () {
         try {
-          res(window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: 'isatprep-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }));
+          res(window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: 'isatprep-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'pkce' } }));
         } catch (e) { sbP = null; rej(e); }
       };
       if (window.supabase && window.supabase.createClient) return go();
@@ -63,9 +65,27 @@
   }
 
   /* ------------------------------------------------------------------ who is logged in */
-  var ME = json(CACHE);   // { tg_id, username, first_name, last_name, member, checked_at, is_admin }
+  // { tg_id, username, first_name, last_name, member, checked_at, is_admin, kind }
+  // kind 'google': signed in with Google (tg_id < 0, no Telegram). member = in the marathon group and channel, which
+  // only daily mocks need; every signed-in account gets Practice, Vocabulary, Battle, Community and Messages.
+  var ME = json(CACHE);
   function remember(me) { ME = me || null; if (me) set(CACHE, JSON.stringify(me)); else del(CACHE); }
-  function freshEnough(me) { return me && me.member && me.checked_at && Date.now() - Date.parse(me.checked_at) < OFFLINE_DAYS * 864e5; }
+  function isGoogle(me) { return !!(me && (me.kind === 'google' || +me.tg_id < 0)); }
+  function freshEnough(me) { return !!me && (isGoogle(me) || (me.checked_at && Date.now() - Date.parse(me.checked_at) < OFFLINE_DAYS * 864e5)); }
+  // Pages that need a marathon member: the daily mock and its result check.
+  function pageName() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
+  function needsMember() { return /^(index|check)\.html$/.test(pageName()); }
+  function onWelcome() { return pageName() === 'welcome.html'; }
+  // Logged out: the landing page, which brings the visitor back here after logging in.
+  function toWelcome() {
+    var here = pageName() + location.search + location.hash;
+    var next = /^(index\.html|home\.html)$/.test(here) ? '' : '?next=' + encodeURIComponent(here);
+    location.replace('welcome.html' + next);
+  }
+  function nextPage() {
+    var n = ''; try { n = new URLSearchParams(location.search).get('next') || ''; } catch (e) { }
+    return /^[a-z0-9-]+\.html([?#][^\s]*)?$/i.test(n) && !/^welcome\.html/i.test(n) ? n : 'home.html';
+  }
   function displayName(me) { me = me || ME; return me ? ((me.first_name || '') + (me.last_name ? ' ' + me.last_name : '')).trim() : ''; }
 
   // A device used by someone else before: clear their progress before this person's comes in.
@@ -187,8 +207,8 @@
     return Promise.all([data, keyFor(file)]).then(function (x) {
       return unlock(x[0], x[1]).catch(function () { return keyFor(file, true).then(function (k) { return unlock(x[0], k); }); });
     }).catch(function (e) {
-      if (e && e.code === 'not_member') showGate('left');
-      if (e && e.code === 'not_signed_in') showGate('login');
+      if (e && e.code === 'not_member' && needsMember()) showGate('mocks');
+      if (e && e.code === 'not_signed_in') toWelcome();
       throw e;
     });
   }
@@ -208,14 +228,20 @@
         '<p class="acct-wait"><span class="acct-dot"></span>Waiting for Telegram…</p>' +
         '<div class="acct-row"><a class="acct-btn" href="' + esc(info.link) + '" target="_blank" rel="noopener">' + ICON_TG + 'Open Telegram again</a><button class="acct-btn ghost" data-acct="cancel">Start over</button></div>' +
         '<p class="acct-fine">Not in the group or the channel yet? The bot tells you which one and sends the link. Join, then tap <b>try again</b> in the bot.</p>';
-    } else if (state === 'left') {
+    } else if (state === 'mocks' && isGoogle(ME)) {
+      body = '<div class="cap acct-kick">Marathon members only</div><h1>Daily mocks are for the marathon</h1>' +
+        '<p>Practice, Vocabulary, Battle and Community are yours with Google. The daily full SAT mocks, their scores and leaderboards are for members of our free Telegram marathon.</p>' +
+        '<ol class="acct-steps"><li><b>Join the marathon group and our channel</b><span>Both are free. If you’re already in them, skip this.</span>' + (group || channel ? '<div class="acct-row">' + group + channel + '</div>' : '') + '</li>' +
+        '<li><b>Log in with Telegram once</b><span>Your Google account gets linked to it, so your practice comes with you. After that, either button logs you in.</span><div><button class="acct-btn" data-acct="login">' + ICON_TG + 'Log in with Telegram</button></div></li></ol>' +
+        '<p class="acct-fine"><a href="home.html">Back to Home</a></p>';
+    } else if (state === 'left' || state === 'mocks') {
       body = '<div class="cap acct-kick">Members only</div><h1>Join the group and the channel</h1>' +
-        '<p>isatprep is free for members of our daily SAT mock marathon' + (ME && ME.username ? ' (you’re logged in as <b>@' + esc(ME.username) + '</b>)' : '') + '. You need to be in <b>both</b> the marathon group and our Telegram channel. Join the one you’re missing, then check again.</p>' +
+        '<p>Daily mocks are free for members of our SAT mock marathon' + (ME && ME.username ? ' (you’re logged in as <b>@' + esc(ME.username) + '</b>)' : '') + '. You need to be in <b>both</b> the marathon group and our Telegram channel. Join the one you’re missing, then check again.</p>' +
         '<div class="acct-row">' + group.replace('acct-btn ghost', 'acct-btn') + channel.replace('acct-btn ghost', 'acct-btn') + '<button class="acct-btn ghost" data-acct="recheck">I’ve joined, check again</button></div>' +
-        '<p class="acct-fine"><a href="#" data-acct="logout">Log out</a></p>';
+        '<p class="acct-fine"><a href="home.html">Back to Home</a> · <a href="#" data-acct="logout">Log out</a></p>';
     } else if (state === 'error') {
       body = '<div class="cap acct-kick">Something went wrong</div><h1>Couldn’t log you in</h1><p>' + esc(info && info.msg || 'Please check your connection and try again.') + '</p>' +
-        '<div class="acct-row"><button class="acct-btn" data-acct="login">Try again</button></div>';
+        '<div class="acct-row"><button class="acct-btn" data-acct="' + (info && info.retry || 'login') + '">Try again</button><button class="acct-btn ghost" data-acct="cancel">Back</button></div>';
     } else {
       body = '<div class="cap acct-kick">Daily SAT mock marathon</div><h1>Log in with Telegram</h1>' +
         '<p>isatprep is free for members of our Telegram group and channel. Every day there’s a full adaptive SAT mock, plus a question bank, an AI tutor and 1v1 battles.</p>' +
@@ -227,6 +253,7 @@
     return '<div class="acct-wrap">' + head + '<main class="acct-card" aria-live="polite">' + body + '</main><p class="acct-foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></div>';
   }
   function showGate(state, info) {
+    if (state === 'login') { if (onWelcome()) { hideGate(); return; } return toWelcome(); }   // logging in starts on the landing page
     if (!gateEl) {
       gateEl = document.createElement('div'); gateEl.className = 'acct-screen'; gateEl.setAttribute('role', 'dialog'); gateEl.setAttribute('aria-modal', 'true');
       document.body.appendChild(gateEl);
@@ -264,8 +291,9 @@
     stopPoll(); pending(null);
     // Open the Telegram tab right away (in the click), then point it at the bot once we have a code.
     var win = null; try { win = window.open('', '_blank'); } catch (e) { win = null; }
+    // With a session (an anonymous Battle card, or a Google account to link), the server keeps it for this login.
     session().catch(function () { return null; }).then(function (s) {
-      return callFn({ action: 'start' }, s && s.user && s.user.is_anonymous ? s.access_token : null);
+      return callFn({ action: 'start' }, s ? s.access_token : null);
     }).then(function (d) {
       if (!d || !d.code || !d.bot) throw new Error(d && d.error || 'start');
       var info = { code: d.code, pin: d.pin, bot: d.bot, link: 'https://t.me/' + d.bot + '?start=' + d.code, until: Date.now() + 15 * 60000 };
@@ -305,19 +333,57 @@
         });
       }).then(function (r) {
         if (r.error || !r.data || !r.data.session) throw new Error('verify');
-        remember(d.me);
-        if (claimDevice(d.me)) { location.reload(); return; }
-        return sync().then(function () { passGate(); });
+        // A Google account was linked to this Telegram account: same person, keep this device's progress.
+        if (d.linked_from != null && get(OWNER) === String(d.linked_from)) set(OWNER, String(d.me.tg_id));
+        return loggedIn(d.me);
       });
     }).catch(function () { showGate('error', { msg: 'The login didn’t finish. Tap Try again.' }); });
   }
+  // After any login: claim the device, sync, then carry on (the landing page goes to the page the visitor came from).
+  function loggedIn(me) {
+    remember(me);
+    if (onWelcome()) { claimDevice(me); return sync().then(function () { location.replace(nextPage()); }); }
+    if (claimDevice(me)) { location.reload(); return; }
+    return sync().then(function () { admit(me); });
+  }
+  function admit(me) {
+    if (needsMember() && !(me && me.member)) return showGate('mocks');
+    passGate();
+  }
+
+  /* Google (Supabase Auth, provider "google"; see GOOGLE_SETUP.md). Leaves for Google, comes back to
+     welcome.html?code=…, where finishGoogle() turns the code into a session and makes or finds the account. */
+  function startGoogle(next) {
+    var base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+    var back = base + 'welcome.html' + (next && next !== 'home.html' ? '?next=' + encodeURIComponent(next) : '');
+    return client().then(function (sb) {
+      return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: { prompt: 'select_account' } } });
+    }).then(function (r) { if (r && r.error) throw r.error; });
+  }
+  function finishGoogle(code) {
+    return client().then(function (sb) { return sb.auth.exchangeCodeForSession(code); }).then(function (r) {
+      if (r.error || !r.data || !r.data.session) throw new Error('exchange');
+      return rpc('acct_google_join');
+    }).then(function (me) {
+      if (!me) throw new Error('join');
+      return loggedIn(me);
+    });
+  }
+  // Landing page: already logged in → go on; a Telegram login in progress (phones leave for Telegram) → keep waiting.
+  function resume() {
+    var pd = pending(); if (pd) { waitFor(pd); return Promise.resolve('waiting'); }
+    return session().then(function (s) {
+      if (!s || (s.user && s.user.is_anonymous)) return 'out';
+      return timeout(rpc('acct_me'), 8000).then(function (me) { if (!me) return 'out'; remember(me); location.replace(nextPage()); return 'in'; });
+    }).catch(function () { return 'out'; });
+  }
   function recheck() {
     session().then(function (s) {
-      if (!s) return showGate('login');
+      if (!s) return toWelcome();
       return callFn({ action: 'me' }, s.access_token).then(function (d) {
-        if (d.me) remember(d.me);
-        if (d.me && d.me.member) return sync().then(passGate);
-        showGate(d.me ? 'left' : 'login');
+        if (!d.me) return toWelcome();
+        remember(d.me);
+        return sync().then(function () { admit(d.me); });
       });
     }).catch(function () { showGate('error'); });
   }
@@ -325,7 +391,7 @@
     stopPoll(); pending(null);
     client().then(function (sb) { return sb.auth.signOut(); }).catch(function () { }).then(function () {
       clearPersonal(); del(CACHE); del(OWNER); del('isatprep:acct:synced'); ME = null;
-      location.href = 'home.html';
+      location.href = 'welcome.html';
     });
   }
   document.addEventListener('click', function (ev) {
@@ -333,6 +399,7 @@
     ev.preventDefault();
     var a = b.getAttribute('data-acct');
     if (a === 'login') startLogin();
+    else if (a === 'google') startGoogle(onWelcome() ? nextPage() : pageName() + location.search).catch(function () { showGate('error', { msg: 'Couldn’t open Google sign-in. Check your connection and try again.', retry: 'google' }); });
     else if (a === 'cancel') { stopPoll(); pending(null); showGate('login'); }
     else if (a === 'recheck') recheck();
     else if (a === 'logout') logout();
@@ -352,31 +419,31 @@
   // check, which need the server's copy of an attempt before drawing.
   function hasToken() { try { return !!localStorage.getItem('isatprep-auth'); } catch (e) { return false; } }
   function canFast() {
-    var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-    return !/^(index|check)\.html$/.test(page) && !!(ME && ME.member && ME.checked_at && Date.now() - Date.parse(ME.checked_at) < 12 * 3600e3) && hasToken();
+    if (needsMember() || !ME || !hasToken()) return false;
+    return isGoogle(ME) || !!(ME.checked_at && Date.now() - Date.parse(ME.checked_at) < 12 * 3600e3);
   }
   function runGate() {
     var fast = canFast();
     if (fast) passGate();
     session().then(function (s) {
-      if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : showGate('login'); }
+      if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : toWelcome(); }
       return timeout(rpc('acct_me'), 8000).then(function (me) {
-        if (!me) { remember(null); return showGate('login'); }
+        if (!me) { remember(null); return toWelcome(); }
         remember(me);
         if (claimDevice(me)) { location.reload(); return; }
-        if (!me.member) return recheck();
-        var stale = !me.checked_at || Date.now() - Date.parse(me.checked_at) > 12 * 3600e3;
-        if (stale) callFn({ action: 'me' }, s.access_token).then(function (d) { if (d.me) { remember(d.me); if (!d.me.member) showGate('left'); } }, function () { });
+        if (!me.member && !isGoogle(me) && needsMember()) return recheck();     // maybe joined since the last check
+        var stale = !isGoogle(me) && (!me.checked_at || Date.now() - Date.parse(me.checked_at) > 12 * 3600e3);
+        if (stale) callFn({ action: 'me' }, s.access_token).then(function (d) { if (d.me) { remember(d.me); if (!d.me.member && needsMember()) showGate('mocks'); } }, function () { });
         var last = +get('isatprep:acct:synced') || 0;
         var s2 = Date.now() - last > 30000 ? timeout(sync({ quiet: true }), 8000).catch(function () { }) : Promise.resolve();
-        return s2.then(function () { passGate(); if (fast) { try { window.dispatchEvent(new Event('isatprep:synced')); } catch (e) { } } });
+        return s2.then(function () { admit(me); if (fast) { try { window.dispatchEvent(new Event('isatprep:synced')); } catch (e) { } } });
       }, function () {
         // Offline or the server is slow: a member checked recently may carry on (e.g. reloading mid-test).
-        if (freshEnough(ME)) return passGate();
+        if (freshEnough(ME)) return admit(ME);
         showGate('error', { msg: 'Couldn’t reach the server. Check your connection and reload.' });
       });
     }, function () {
-      if (freshEnough(ME)) return passGate();
+      if (freshEnough(ME)) return admit(ME);
       showGate('error', { msg: 'Couldn’t load the login. Check your connection and reload.' });
     });
   }
@@ -391,6 +458,17 @@
     on: function () { return ON; },
     protected: function () { return ON; },
     me: function () { return ME; },
+    isMember: function () { return !ON || !!(ME && ME.member); },     // daily mocks need this
+    isGoogle: function () { return isGoogle(ME); },
+    google: !!CFG.googleLogin,
+    // landing page (welcome.html)
+    resume: resume,
+    loginTelegram: startLogin,
+    loginGoogle: function () { return startGoogle(nextPage()); },
+    finishGoogle: finishGoogle,
+    showError: function (msg, retry) { showGate('error', { msg: msg, retry: retry }); },
+    nextPage: nextPage,
+    teaser: function () { return rpc('rk_teaser', {}); },
     username: function () { return ON && ME ? ME.username || '' : ''; },
     displayName: function () { return displayName(); },
     lastPull: function () { return LAST; },
