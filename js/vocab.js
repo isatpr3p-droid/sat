@@ -176,8 +176,8 @@
         text: 'Read the meaning, then run through the gate with the right word. Dodge barriers, slide under bars, grab coins.',
         rules: ['← → or swipe to switch lanes', '↑ jump · ↓ slide', '3 lives'] },
       { id: 'match', name: 'Word Match', href: 'word-match.html', art: artMatch(),
-        text: 'Tap a word, then its meaning. You have 60 seconds, and every right pair buys you more time.',
-        rules: ['Right pair +2 s', 'Wrong pair −3 s', 'Combos score more'] }
+        text: 'Boards of 6 words and 6 meanings. Match every pair to clear the board and buy more time on the 60-second clock.',
+        rules: ['6 pairs a board', 'Board cleared +4 s', 'Mistake −3 s'] }
     ];
     document.getElementById('app').innerHTML = '<div class="wrap">' + header() +
       '<div class="cap">SAT vocabulary · ' + fmt(total) + ' words</div>' +
