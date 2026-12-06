@@ -5,6 +5,13 @@
    snow and the lights; css/xmas.css draws the Santa hat (.logo i), the holly (.xm-holly) and the stocking (.xm-stocking).
    Phone first. */
 
+/* While Instrument Serif loads, Georgia stands in, scaled to the same width (measured: 74% upright, 75.5% italic),
+   so the headings keep their line breaks and nothing below them jumps. */
+@font-face { font-family: "Serif fallback"; src: local("Georgia"), local("Noto Serif"); font-style: normal;
+  size-adjust: 74%; ascent-override: 134%; descent-override: 42%; line-gap-override: 0%; }
+@font-face { font-family: "Serif fallback"; src: local("Georgia Italic"), local("Georgia-Italic"), local("Noto Serif Italic"); font-style: italic;
+  size-adjust: 75.5%; ascent-override: 131%; descent-override: 41%; line-gap-override: 0%; }
+
 .wl {
   --bg: #f7f7f5; --paper: #fff; --ink: #141414; --soft: #62625d; --mute: #8e8e87; --hair: #e1e1db; --line: #d4d4cd;
   --fog: #efefea; --strip: #fbfbf9; --raise: #fff; --grid: rgba(20, 20, 15, .05);
@@ -16,6 +23,7 @@
   --r: 14px;
   --font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: "Instrument Serif", "Serif fallback", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--font);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%; overflow-x: hidden;
@@ -43,6 +51,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .wl .cap { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
 .wl .acc { color: var(--acc); }
 .wl .mute { color: var(--mute); }
+/* serif display type: the big headlines, plan titles and the vocabulary word; the grey half of a heading is italic */
+.wl h2 .mute, .wl h1 .mute { font-style: italic; }
 .wl .fine { font-size: 13px; color: var(--soft); line-height: 1.5; }
 .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 18px; }
 @media (min-width: 760px) { .wrap { padding: 0 32px; } }
@@ -112,7 +122,8 @@ html[data-theme="dark"] .tsw .i-moon { display: none; }
 }
 #today { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 10px; border: 1px solid var(--hair); border-radius: 99px; background: var(--paper); box-shadow: var(--sh-1); font-size: 11.5px; }
 #today::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-.hero h1 { margin-top: 22px; font-size: clamp(46px, 11.5vw, 86px); line-height: .98; letter-spacing: -.052em; }
+.hero h1 { margin-top: 20px; font-family: var(--serif); font-weight: 400; font-size: clamp(56px, 14.5vw, 104px); line-height: .94; letter-spacing: -.025em; }
+.hero h1 .acc { font-style: italic; }
 .lead { margin-top: 22px; max-width: 46ch; font-size: 17px; line-height: 1.6; color: var(--soft); }
 .cta { display: flex; flex-direction: column; gap: 10px; margin-top: 30px; }
 .live { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; font-size: 14px; color: var(--soft) !important; text-decoration: none; }
@@ -177,7 +188,7 @@ html.xmas .hero .cta { column-gap: 22px; }   /* room for the stocking between th
 .head { max-width: 700px; }
 .head .cap.acc { display: inline-flex; align-items: center; gap: 12px; }
 .head .cap.acc::before { content: ""; width: 20px; height: 1px; background: currentColor; }
-.head h2 { margin-top: 16px; font-size: clamp(32px, 6.6vw, 52px); line-height: 1.04; letter-spacing: -.042em; }
+.head h2 { margin-top: 16px; font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 8.2vw, 64px); line-height: 1; letter-spacing: -.02em; }
 .head > p:not(.cap) { margin-top: 18px; max-width: 56ch; color: var(--soft); font-size: 17px; }
 .head a { text-decoration: underline; text-decoration-color: var(--acc); text-underline-offset: 3px; }
 .list { list-style: none; padding: 0; margin: 28px 0 0; border-top: 1px solid var(--hair); }
@@ -268,7 +279,7 @@ html.xmas .hero .cta { column-gap: 22px; }   /* room for the stocking between th
 /* ------------------------------------------------------------------ 04: vocabulary */
 .word { display: grid; }
 .wd { padding: 24px 22px 26px; }
-.wd b { display: block; margin-top: 12px; font-size: clamp(40px, 9vw, 52px); font-weight: 600; letter-spacing: -.045em; line-height: 1.05; }
+.wd b { display: block; margin-top: 10px; font-family: var(--serif); font-size: clamp(50px, 11vw, 64px); font-weight: 400; letter-spacing: -.015em; line-height: 1; }
 .wd p { margin-top: 12px; font-size: 16px; font-weight: 500; }
 .wd .ex { margin-top: 6px; font-weight: 400; color: var(--soft); font-size: 15px; }
 .wd .ex em { font-style: normal; color: var(--acc); font-weight: 500; }
@@ -308,7 +319,7 @@ html.xmas .hero .cta { column-gap: 22px; }   /* room for the stocking between th
 .plan-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .plan-top .cap { padding-top: 4px; }
 .tag { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 99px; background: var(--ink); color: var(--bg); white-space: nowrap; }
-.plan h3 { margin-top: 12px; font-size: 28px; line-height: 1.15; letter-spacing: -.035em; }
+.plan h3 { margin-top: 12px; font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.05; letter-spacing: -.015em; }
 .plan ul { list-style: none; padding: 0; margin: 22px 0 22px; border-top: 1px solid var(--hair); }
 .plan ul li { padding: 11px 0 11px 30px; border-bottom: 1px solid var(--hair); position: relative; font-size: 15px; }
 .plan ul li::before { content: "✓"; position: absolute; left: 0; top: 12px; width: 18px; height: 18px; border-radius: 50%; background: var(--accbg); color: var(--acc); font: 700 10.5px/18px var(--font); text-align: center; }
@@ -356,7 +367,7 @@ html.xmas .hero .cta { column-gap: 22px; }   /* room for the stocking between th
   mask-image: radial-gradient(ellipse 70% 120% at 100% 50%, #000 10%, transparent 70%);
 }
 .final > * { position: relative; }
-.final h2 { font-size: clamp(30px, 6vw, 46px); line-height: 1.05; letter-spacing: -.042em; }
+.final h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 8vw, 60px); line-height: 1; letter-spacing: -.02em; }
 .final h2 .mute { color: rgba(128, 128, 128, .9); color: color-mix(in srgb, var(--bg) 52%, var(--ink)); }
 .final p { margin-top: 12px; color: color-mix(in srgb, var(--bg) 70%, var(--ink)); }
 .final .cta { margin-top: 0; }
