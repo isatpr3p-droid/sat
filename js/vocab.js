@@ -172,7 +172,7 @@
     var L = LEVELS[(P.lvl || 1) - 1];
     var stat = function (lab, val, extra) { return '<div class="ms"><div class="cap">' + lab + '</div><div class="ms-v mono">' + val + '</div>' + extra + '</div>'; };
     var games = [
-      { id: 'run', name: 'Word Run', soon: true, href: 'word-run.html', art: artRun(),
+      { id: 'run', name: 'Word Run', href: 'word-run.html', art: artRun(),
         text: 'Read the meaning, then run through the gate with the right word. Dodge barriers, slide under bars, grab coins.',
         rules: ['← → or swipe to switch lanes', '↑ jump · ↓ slide', '3 lives'] },
       { id: 'match', name: 'Word Match', href: 'word-match.html', art: artMatch(),
