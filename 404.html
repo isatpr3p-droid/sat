@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f7f7f5">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('isatprep:theme')==='dark'?'dark':'light')}catch(e){}</script>
+  <title>Page not found · isatprep</title>
+  <!-- GitHub Pages serves this page for any missing address, at any depth, so it carries its own styles and no relative links:
+       the script below points the links at the site's home (/sat/ on github.io, / on a custom domain). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap">
+  <style>
+    :root { --bg: #f7f7f5; --paper: #fff; --ink: #141414; --soft: #62625d; --mute: #8e8e87; --hair: #e1e1db; --line: #d4d4cd; --strip: #fbfbf9;
+      --acc: #0f5c3e; --accbg: #e6efe9; --grid: rgba(20, 20, 15, .05);
+      --sh: 0 1px 2px rgba(20, 20, 15, .05), 0 30px 60px -30px rgba(20, 20, 15, .26);
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    [data-theme="dark"] { --bg: #121312; --paper: #1a1b1a; --ink: #ededea; --soft: #a3a39c; --mute: #74756f; --hair: #2b2c2a; --line: #3a3b38; --strip: #1d1e1d;
+      --acc: #6cc79a; --accbg: #1c3328; --grid: rgba(255, 255, 255, .035);
+      --sh: inset 0 1px 0 rgba(255, 255, 255, .04), 0 34px 70px -30px rgba(0, 0, 0, .85); }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+    body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 44px 44px; background-position: center;
+      -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000 20%, transparent 75%); }
+    a { color: inherit; }
+    header { max-width: 1160px; width: 100%; margin: 0 auto; padding: 0 18px; height: 64px; display: flex; align-items: center; }
+    .logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 18px; letter-spacing: -.025em; text-decoration: none; }
+    .logo i { width: 10px; height: 10px; background: var(--acc); display: block; }
+    main { flex: 1; display: grid; place-items: center; padding: 24px 18px 64px; }
+    .box { width: 100%; max-width: 520px; }
+    .cap { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--acc); display: inline-flex; align-items: center; gap: 12px; }
+    .cap::before { content: ""; width: 20px; height: 1px; background: currentColor; }
+    h1 { margin: 16px 0 0; font-size: clamp(36px, 9vw, 52px); line-height: 1.04; letter-spacing: -.045em; font-weight: 600; text-wrap: balance; }
+    h1 span { color: var(--mute); }
+    .card { margin-top: 32px; background: var(--paper); border: 1px solid var(--hair); border-radius: 14px; box-shadow: var(--sh); overflow: hidden; }
+    .q-h { display: flex; justify-content: space-between; padding: 14px 20px; background: var(--strip); border-bottom: 1px solid var(--hair); font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+    .q { padding: 20px 20px 22px; }
+    .q p { margin: 0 0 16px; font-size: 16px; }
+    .opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 10px; font-size: 15px; color: var(--soft); text-decoration: none; }
+    .opt + .opt { margin-top: 8px; }
+    .opt b { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; font: 500 12px/1 var(--mono); color: var(--soft); }
+    .opt.ok { color: var(--ink); border-color: var(--acc); background: var(--accbg); font-weight: 500; transition: transform .18s ease; }
+    .opt.ok b { border-color: var(--acc); background: var(--acc); color: var(--paper); }
+    .opt.ok:hover { transform: translateY(-1px); }
+    .opt.ok::after { content: "→"; margin-left: auto; color: var(--acc); }
+    .opt s { text-decoration-color: var(--line); }
+    footer { text-align: center; padding: 0 18px 28px; font-size: 13px; color: var(--soft); }
+    :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .opt.ok:hover { transform: none; } }
+  </style>
+</head>
+<body>
+  <header><a class="logo" href="/sat/" data-home><i aria-hidden="true"></i>isatprep</a></header>
+  <main>
+    <div class="box">
+      <span class="cap">Error 404</span>
+      <h1>This page isn’t <span>on the test.</span></h1>
+      <div class="card">
+        <div class="q-h"><span>Question 404</span><span>1 point</span></div>
+        <div class="q">
+          <p>The page at this address doesn’t exist, or it moved. Which choice is the best next step?</p>
+          <span class="opt"><b>A</b><s>Refresh until it appears</s></span>
+          <a class="opt ok" href="/sat/" data-home><b>B</b>Go to the isatprep home page</a>
+          <span class="opt"><b>C</b><s>Guess the address again</s></span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>Free Digital SAT prep · isatprep</footer>
+  <script>
+    (function () {   // the site's home: /<repo>/ on github.io, / on any other host (a custom domain, or a local server)
+      var h = location.hostname, seg = location.pathname.split('/')[1];
+      var home = /\.github\.io$/.test(h) && seg ? '/' + seg + '/' : '/';
+      var links = document.querySelectorAll('[data-home]');
+      for (var i = 0; i < links.length; i++) links[i].setAttribute('href', home);
+      if (document.documentElement.getAttribute('data-theme') === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121312');
+    })();
+  </script>
+</body>
+</html>

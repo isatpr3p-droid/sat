@@ -32,6 +32,24 @@
   var grp = $('#grpLink'); if (grp) { if (CFG.telegramGroup) grp.href = CFG.telegramGroup; else grp.removeAttribute('href'); }
   var ch = $('#chLink'); if (ch && CFG.telegram) ch.href = CFG.telegram;
 
+  /* ------------------------------------------------------------------ light / dark switch (the same isatprep:theme as inside) */
+  var root = document.documentElement, tb = $('#themeBtn'), meta = $('meta[name="theme-color"]');
+  function isDark() { return root.getAttribute('data-theme') === 'dark'; }
+  function paintTheme() {
+    tb.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
+    if (meta) meta.setAttribute('content', isDark() ? '#121312' : '#f7f7f5');
+  }
+  tb.addEventListener('click', function () {
+    var t = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('isatprep:theme', t); } catch (e) { }
+    if (!calm) { root.classList.add('th-anim'); clearTimeout(tb._t); tb._t = setTimeout(function () { root.classList.remove('th-anim'); }, 450); }
+    root.setAttribute('data-theme', t); paintTheme();
+  });
+  window.addEventListener('storage', function (ev) {   // switched in another tab
+    if (ev.key === 'isatprep:theme') { root.setAttribute('data-theme', ev.newValue === 'dark' ? 'dark' : 'light'); paintTheme(); }
+  });
+  paintTheme();
+
   // the stocking hangs on the first sign-in button you can see (Google, or Telegram when Google is off)
   var first = $$('.hero .cta .btn').filter(function (b) { return !b.hidden; })[0];
   if (first) first.classList.add('xm-stocking');
