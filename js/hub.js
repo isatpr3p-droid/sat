@@ -310,18 +310,71 @@
   }
 
   /* ------------------------------------------------------------ Mocks */
-  var filter = 'all';
+  var filter = 'all', kindF = 'all';
+  // Mock type, from the catalog tag (build/catalog.py META). One chip per type on the Mocks page.
+  var KINDS = [['daily', 'Daily'], ['hard', 'Hardest'], ['exam', 'Exam level'], ['new', 'New set']];
+  function kindOf(e) {
+    var t = (e.tag || '').toLowerCase();
+    if (/hard/.test(t)) return 'hard';
+    if (/exam|real/.test(t)) return 'exam';
+    if (/new|december/.test(t)) return 'new';
+    return 'daily';
+  }
+  function kindName(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return 'Daily'; }
+  function dur(min) { return min ? Math.floor(min / 60) + ' h ' + (min % 60) + ' m' : ''; }
+  function mockCard(m, primary) {
+    var e = m.e, s = status(m), k = kindOf(e), today = dayKey(now()) === e.date;
+    var tag = m.st === 'testing' ? '<span class="tg tg-w">In progress</span>'
+      : today && m.st === 'open' ? '<span class="tg tg-o">New today</span>'
+      : '<span class="tg tg-' + k + '">' + kindName(k) + '</span>';
+    var head = '<div class="mc-h"><span class="mc-n mono">' + pad2(e.n) + '</span>' + tag + '</div>';
+    var body, btn;
+    if (m.st === 'done') {
+      var rw = m.rw || 0, ma = m.math || 0;
+      body = '<div class="mc-sc"><b class="mono">' + m.score + '</b><span>' + esc(e.label) + ' · ' + fmtDay(e.date) + '</span></div>' +
+        (m.ans.open ? '<div class="mc-split"><span>R&amp;W <b class="mono">' + rw + '</b></span><span>Math <b class="mono">' + ma + '</b></span></div>'
+          : '<div class="mc-note">' + esc(m.ans.text) + '</div>') +
+        '<div class="mc-bar" role="img" aria-label="Reading and Writing ' + rw + ', Math ' + ma + '"><i class="rw" style="width:' + (rw / 16).toFixed(1) + '%"></i><i class="ma" style="width:' + (ma / 16).toFixed(1) + '%"></i></div>';
+      btn = '<a class="mc-btn" href="' + m.href + '">' + (m.ans.open ? 'Review' : 'See results') + '</a>';
+    } else {
+      var meta = fmtDay(e.date) + (e.questions ? ' · ' + e.questions + ' Qs' : '') + (e.minutes ? ' · ' + dur(e.minutes) : '');
+      body = '<div class="mc-t">' + esc(e.label) + '</div><div class="mc-meta">' + meta + '</div><div class="mc-note">' + esc(s.note) + '</div>';
+      btn = s.act ? '<a class="mc-btn' + (primary ? ' pri' : '') + (m.st === 'testing' ? ' warn' : '') + '" href="' + m.href + '">' + s.act + (primary ? ' <span aria-hidden="true">→</span>' : '') + '</a>'
+        : '<span class="mc-btn off">' + s.pill + '</span>';
+    }
+    return '<article class="mc mc-' + m.st + (primary && m.st !== 'testing' ? ' hot' : '') + '">' + head + body + btn + '</article>';
+  }
   function renderMocks() {
     var list = allMocks().reverse();
     var done = list.filter(function (m) { return m.st === 'done'; });
-    var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
-    var shown = list.filter(function (m) { return filter === 'all' ? true : filter === 'done' ? m.st === 'done' : (m.st === 'open' || m.st === 'testing'); });
-    var f = function (id, label) { return '<button data-filter="' + id + '" aria-pressed="' + (filter === id) + '">' + label + '</button>'; };
+    var todo = list.filter(function (m) { return m.st === 'open' || m.st === 'testing'; });
+    var best = done.reduce(function (b, m) { return m.score > b.score ? m : b; }, { score: 0 });
+    var avg = done.length ? Math.round(done.reduce(function (t, m) { return t + m.score; }, 0) / done.length) : 0;
+    var newest = todo.filter(function (m) { return m.st === 'open'; })[0];
+    var next = todo.filter(function (m) { return m.st === 'testing'; })[0] || newest;
+    var shown = list.filter(function (m) {
+      return (kindF === 'all' || kindOf(m.e) === kindF) &&
+        (filter === 'all' ? true : filter === 'done' ? m.st === 'done' : (m.st === 'open' || m.st === 'testing'));
+    });
+    var cnt = function (k) { return list.filter(function (m) { return kindOf(m.e) === k; }).length; };
+    var chip = function (attr, id, label, on) { return '<button class="chip" ' + attr + '="' + id + '" aria-pressed="' + on + '">' + label + '</button>'; };
+    var stat = function (lab, val, extra) { return '<div class="ms"><div class="cap">' + lab + '</div><div class="ms-v mono">' + val + '</div>' + extra + '</div>'; };
+    var pct = list.length ? Math.round(done.length / list.length * 100) : 0;
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('mocks') +
-      '<div class="cap">' + done.length + ' of ' + list.length + ' done' + (best ? ' · best ' + best : '') + '</div>' +
-      '<h1 class="hello">Mocks</h1><p class="sub">A new mock every day. Open one to start, continue or review it.</p>' +
-      '<div class="filters" role="group" aria-label="Show">' + f('all', 'All') + f('todo', 'To do') + f('done', 'Done') + '</div>' +
-      (shown.length ? '<div class="panel">' + mockTable(shown) + '</div>' : '<div class="empty">' + (filter === 'done' ? 'Nothing finished yet. Start with the newest mock.' : 'You’re all caught up. The next mock opens tomorrow.') + '</div>') +
+      '<div class="cap">' + esc(todayLine()) + '</div>' +
+      '<h1 class="hello">Mocks</h1><p class="sub">A new full SAT every day. Pick one to start, continue or review.</p>' +
+      '<section class="mstats">' +
+        stat('Done', done.length + '<small>/' + list.length + '</small>', '<div class="mc-bar one"><i class="rw" style="width:' + pct + '%"></i></div>') +
+        stat('Best', best.score || '—', '<small>' + (best.score ? 'Mock ' + pad2(best.e.n) : 'No score yet') + '</small>') +
+        stat('Average', avg || '—', '<small>' + (done.length ? 'of ' + done.length + ' finished' : 'Finish one to see it') + '</small>') +
+        stat('To do', todo.length, '<small>' + (next ? 'Next: Mock ' + pad2(next.e.n) : 'All caught up') + '</small>') +
+      '</section>' +
+      '<div class="mfilt"><div class="chips" role="group" aria-label="Type">' + chip('data-kind', 'all', 'All <i>' + list.length + '</i>', kindF === 'all') +
+        KINDS.filter(function (k) { return cnt(k[0]); }).map(function (k) { return chip('data-kind', k[0], k[1] + ' <i>' + cnt(k[0]) + '</i>', kindF === k[0]); }).join('') + '</div>' +
+      '<div class="chips" role="group" aria-label="Status">' + chip('data-filter', 'all', 'Any', filter === 'all') + chip('data-filter', 'todo', 'To do', filter === 'todo') + chip('data-filter', 'done', 'Done', filter === 'done') + '</div></div>' +
+      (shown.length ? '<div class="mgrid">' + shown.map(function (m) { return mockCard(m, m === newest || m.st === 'testing'); }).join('') + '</div>'
+        : '<div class="empty">' + (filter === 'done' ? 'Nothing finished here yet. Start with the newest mock.' : filter === 'todo' ? 'You’re all caught up here. A new mock opens every day.' : 'No mocks of this type yet.') + '</div>') +
+      (done.length ? '<p class="mlegend"><i class="rw"></i>Reading and Writing <i class="ma"></i>Math <span>each out of 800</span></p>' : '') +
       '<p class="foot">Every mock link you’ve shared before still works.</p></div>';
   }
 
@@ -427,8 +480,9 @@
     tickClocks();
   }
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('[data-filter]'); if (!b) return;
-    filter = b.getAttribute('data-filter'); renderMocks();
+    var b = ev.target.closest && ev.target.closest('[data-filter],[data-kind]'); if (!b) return;
+    if (b.hasAttribute('data-kind')) kindF = b.getAttribute('data-kind'); else filter = b.getAttribute('data-filter');
+    renderMocks();
   });
   // Another tab (a mock, Practice, Battle) may change progress or the theme: refresh when we come back.
   // only saved settings from another tab redraw the page (not this tab's session data, e.g. the music position saved every few seconds)
