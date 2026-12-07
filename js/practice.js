@@ -427,67 +427,62 @@
   }
 
   /* =================================================================== welcome */
+  // Practice start screen, bento look (css/practice.css ".pw"): the section switch, where you left off, the mode,
+  // your weak spots and two shortcuts. Without an account and before a name is given it shows the sign-up form instead.
   function screenWelcome() {
     stopTicker();
     $app.className = 'app page stk';
-    // Signed in (Google or Telegram): the account already knows who this is, so no name form; straight to the start card.
+    // Signed in (Google or Telegram): the account already knows who this is, so no name form.
     var acct = !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me());
     if (!P.user && acct) {
       var an = (Store.get('isatprep:name') || IsatAccount.displayName() || '').trim().replace(/\s+/g, ' ');
       if (an.length >= 2) { P.user = { name: an.slice(0, 40), tg: (IsatAccount.username() || '').slice(0, 32) }; P.sync.dirty = true; save(); }
     }
-    var u = P.user, done = doneCount('rw') + doneCount('math');
-    var rules = [
-      acct ? [I.shield, 'Saved to your account', 'Every answer is saved to your account, so your progress follows you to any phone or laptop.']
-        : [I.shield, 'Use your real name and Telegram username', 'Your progress is saved under it, and it’s how you appear on the leaderboard.'],
-      [I.unlock, 'Nothing is locked', 'Pick any question, in any order, and come back to it as many times as you like.'],
-      [I.bot, 'Use the built-in AI tutor', 'Stuck? Ask the tutor for a hint. No outside AI or answer keys: the point is to learn.'],
-      [I.send, 'Share your report', 'Finish a section and post your report in the channel.']
-    ];
-    var modes = '<div class="mode-pick" role="radiogroup" aria-label="Practice mode">' +
-      modeCard('untimed', I.leaf, 'Untimed practice', 'No limits. A stopwatch shows how long each question takes.') +
-      modeCard('rush', I.bolt, 'Rush mode', 'Every question has a countdown. Beat the clock, build a streak.') + '</div>';
-    var form;
+    var u = P.user, sec = P.sec === 'math' ? 'math' : 'rw';
+    var total = SEC.rw.count + SEC.math.count + packTotal('rw') + packTotal('math');
+    var seg = '<div class="pw-seg" role="tablist" aria-label="Section">' + ['rw', 'math'].map(function (s) {
+      return '<button type="button" role="tab" data-action="pw-sec" data-sec="' + s + '" aria-selected="' + (s === sec) + '">' + SEC[s].name + '</button>';
+    }).join('') + '</div>';
+    var modes = '<div class="mode-pick pw-modes" role="radiogroup" aria-label="Practice mode">' +
+      modeCard('untimed', I.leaf, 'Untimed', 'No clock. A stopwatch shows your pace.') +
+      modeCard('rush', I.bolt, 'Rush', 'A countdown on every question.') + '</div>';
+    var main, side;
     if (u) {
-      form = '<div class="start-card" id="startForm">' +
-        '<h2>' + (done ? 'Welcome back, ' + esc(u.name.split(' ')[0]) + '!' : 'Ready when you are, ' + esc(u.name.split(' ')[0]) + '.') + '</h2>' +
-        (done ? '<div class="wb-stats"><div><b>' + done + '</b><span>questions done</span></div><div><b>' + pct(correctCount('rw') + correctCount('math'), done) + '%</b><span>correct</span></div><div><b>' + P.best + '</b><span>best streak</span></div></div>' : '') +
-        '<span class="field-lbl">Mode</span>' + modes +
-        '<button class="btn primary big block" data-action="go">' + (done ? 'Continue practicing' : 'Start practicing') + ' ' + I.chevRight + '</button>' +
-        '<button class="btn ghost block" data-action="skills">' + I.target + ' Practice my weak areas</button>' +
-        '<button class="btn ghost block" data-action="report">' + I.chart + ' My report</button>' +
-        '<a class="btn ghost block" href="battle.html">' + I.swords + ' Battle Mode</a>' +
-        (acct ? '' : '<p class="fine">' + I.info + '<span>Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></span></p>') +
-        '</div>';
+      main = seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section>' + modes +
+        (acct ? '' : '<p class="pw-fine">Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></p>');
+      side = '<section class="pw-tile" id="pwWeak"></section>' +
+        '<div class="pw-links"><button type="button" class="pw-tile pw-link" data-action="skills">' + I.target + '<b>Choose skills</b><span>Practice only the ones you pick</span></button>' +
+        '<button type="button" class="pw-tile pw-link" data-action="report">' + I.chart + '<b>My report</b><span>Your accuracy, skill by skill</span></button></div>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
-      form = '<form class="start-card" id="startForm" novalidate autocomplete="on">' +
+      var rules = [
+        [I.shield, 'Use your real name and Telegram username', 'Your progress is saved under it, and it’s how you appear on the leaderboard.'],
+        [I.unlock, 'Nothing is locked', 'Pick any question, in any order, and come back to it as many times as you like.'],
+        [I.bot, 'Use the built-in AI tutor', 'Stuck? Ask the tutor for a hint. No outside AI or answer keys: the point is to learn.'],
+        [I.send, 'Share your report', 'Finish a section and post your report in the channel.']
+      ];
+      main = seg + '<form class="start-card pw-card" id="startForm" novalidate autocomplete="on">' +
         '<h2>Who’s practicing?</h2>' +
         '<label class="field"><span>Full name</span><input id="fName" type="text" maxlength="40" autocomplete="name" placeholder="e.g. Aziza Karimova" value="' + esc(name) + '"></label>' +
         '<label class="field"><span>Telegram username</span><div class="at-input"><b>@</b><input id="fTg" type="text" maxlength="33" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="username" value="' + esc(tg) + '"></div></label>' +
-        '<span class="field-lbl">Mode</span>' + modes +
         '<label class="agree"><input type="checkbox" id="fAgree"><span>I’ve read the rules and I’ll follow them.</span></label>' +
         '<p class="field-err" id="fErr" hidden></p>' +
-        '<button class="btn primary big block" type="submit">Start practicing ' + I.chevRight + '</button>' +
+        '<button class="pw-btn" type="submit">Start practicing <span aria-hidden="true">→</span></button>' +
         '<p class="fine">' + I.laptop + '<span>Works on laptops and phones. Your progress is saved on this device.</span></p>' +
-        '</form>';
+        '</form>' + modes;
+      side = '<section class="pw-tile pw-rules"><h3>How it works</h3><ol>' + rules.map(function (r) {
+        return '<li><span class="pw-ri">' + r[0] + '</span><div><b>' + r[1] + '</b><p>' + r[2] + '</p></div></li>';
+      }).join('') + '</ol></section>';
     }
     $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="home.html">' + wordmark() + '</a></header>' +
-      '<main class="welcome">' +
-      '<section class="hero">' +
-        '<div class="hero-copy">' +
-          '<div class="eyebrow">' + I.spark + ' Practice Mode</div>' +
-          '<h1>SAT Question Bank</h1>' +
-          '<div class="chips"><span>' + I.book + ' ' + fmtN(packTotal('rw') + packTotal('math') + 355) + ' questions + past mocks</span><span>' + I.grid + ' R&amp;W ' + fmtN(185 + packTotal('rw')) + ' · Math ' + fmtN(170 + packTotal('math')) + '</span><span><i class="dd e"></i><i class="dd m"></i><i class="dd h"></i> Easy · Medium · Hard</span></div>' +
-          '<div class="rules-card"><h2>How it works</h2><ol class="rule-list">' + rules.map(function (r, i) {
-            return '<li><span class="rl-ico">' + r[0] + '</span><div><b>' + (i + 1) + '. ' + r[1] + '</b><p>' + r[2] + '</p></div></li>';
-          }).join('') + '</ol></div>' +
-        '</div>' + form +
-      '</section>' +
-      '<footer class="foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</footer>' +
+      '<main class="pw">' +
+        '<h1 class="pw-h">Practice<span>' + fmtN(total) + ' questions, any order.</span></h1>' +
+        '<div class="pw-grid"><div class="pw-main">' + main + '</div><div class="pw-side">' + side + '</div></div>' +
+        '<footer class="foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</footer>' +
       '</main>';
     paintModePick();
     $$('.mode-card').forEach(function (b) { b.addEventListener('click', function () { P.mode = b.getAttribute('data-mode'); save(); paintModePick(); }); });
+    paintPw();
     var f = $('form#startForm');
     if (f) {
       var nameIn = $('#fName'), tgIn = $('#fTg'), err = $('#fErr'), agree = $('#fAgree');
@@ -511,6 +506,42 @@
     return '<button type="button" class="mode-card" role="radio" data-mode="' + id + '"><span class="mc-ico ' + id + '">' + ico + '</span><span><b>' + title + '</b><small>' + desc + '</small></span></button>';
   }
   function paintModePick() { $$('.mode-card').forEach(function (b) { var on = b.getAttribute('data-mode') === P.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
+  // The parts of the start screen that depend on the section: the switch, "where you left off" and the weak spots.
+  // Both need the question bank for skill names, so they are filled again once it has loaded.
+  function pwWeak(sec) {
+    return skillTable(sec).filter(function (r) { return r.weak; }).sort(function (a, b) { return a.p - b.p; });
+  }
+  function paintPw() {
+    var sec = P.sec === 'math' ? 'math' : 'rw', rc = $('#pwResume'), wk = $('#pwWeak');
+    $$('.pw-seg [data-sec]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sec') === sec ? 'true' : 'false'); });
+    if (!rc && !wk) return;
+    var have = !!BANK[sec], d = doneCount(sec), go = function (lab) { return '<button type="button" class="pw-btn" data-action="go">' + lab + ' <span aria-hidden="true">→</span></button>'; };
+    if (rc) {
+      if (!d) rc.innerHTML = '<div class="pw-kick">Start here</div><h2>' + esc(SEC[sec].name) + '</h2>' +
+        '<p>Easy to hard, ' + fmtN(SEC[sec].count + packTotal(sec)) + ' questions. The AI tutor helps when you’re stuck.</p>' + go('Start practicing');
+      else {
+        var q = have ? qAt(sec, P.cur[sec]) : null, ok = correctCount(sec);
+        rc.innerHTML = '<div class="pw-kick">Where you left off</div><h2>Question ' + esc(q ? qLabel(q) : String(P.cur[sec] || 1)) + '</h2>' +
+          '<p class="pw-where">' + (q ? esc([q.dom, q.sk, DIFF[q.d]].filter(Boolean).join(' · ')) : have ? '' : 'Loading…') + '</p>' +
+          '<div class="pw-chips"><span>' + d + ' answered</span><span>' + pct(ok, d) + '% right</span></div>' +
+          go('Continue practicing');
+      }
+    }
+    if (wk) {
+      var head = '<div class="pw-head"><h3>Your weak spots</h3>', list = have ? pwWeak(sec) : [];
+      if (!have) wk.innerHTML = head + '</div><p class="pw-none">Loading your skills…</p>';
+      else if (!list.length) wk.innerHTML = head + '<button type="button" class="pw-a" data-action="skills">Pick skills</button></div>' +
+        '<p class="pw-none">Answer a few questions in ' + esc(SEC[sec].name) + ' and your three weakest skills show up here.</p>';
+      else wk.innerHTML = head + '<button type="button" class="pw-a" data-action="pw-drill">Practice these</button></div>' + list.map(function (r) {
+        var v = pct(r.ok, r.done);
+        return '<div class="pw-wk"><div><span>' + esc(r.sk) + '</span><b>' + v + '%</b></div><span class="pw-bar"><span style="width:' + v + '%"></span></span></div>';
+      }).join('');
+    }
+    if (!have) loadBank(sec, function (okd) {
+      if ((P.sec === 'math' ? 'math' : 'rw') !== sec || (!$('#pwResume') && !$('#pwWeak'))) return;
+      if (okd) paintPw(); else { var w = $('#pwWeak'); if (w) w.innerHTML = '<div class="pw-head"><h3>Your weak spots</h3></div><p class="pw-none">Couldn’t load your skills. Check your connection.</p>'; }
+    });
+  }
 
   /* =================================================================== practice screen */
   var view = { qStart: 0, ticker: null, pendingAnswer: null, rushLeft: null };
@@ -1282,6 +1313,8 @@
       case 'hl-help': toast('Select any words in the passage or the question, then pick a colour. Tap a highlight to change its colour or remove it.', 'info', 5000); break;
       case 'theme': toggleTheme(); break;
       case 'go': closeLayer(); if (!P.user) return screenWelcome(); startPractice(); break;
+      case 'pw-sec': var ps = t.getAttribute('data-sec') === 'math' ? 'math' : 'rw'; if (ps !== P.sec) { P.sec = ps; P.f.sk = ''; P.f.sks = []; save(); } paintPw(); break;
+      case 'pw-drill': var pl = BANK[P.sec] ? pwWeak(P.sec).map(function (r) { return r.sk; }) : []; if (pl.length) startDrill(P.sec, pl); break;
       case 'home': e.preventDefault(); goHome(); break;
       case 'switch-user': e.preventDefault(); modal({ title: 'Switch student?', cls: 'narrow', body: '<p>This clears <b>' + esc(P.user.name) + '</b>’s progress from this device so someone else can start. Progress already sent to the sheet stays there.</p>', actions: [{ label: 'Cancel', action: 'layer-close' }, { label: 'Clear and switch', action: 'switch-confirm', kind: 'primary' }] }); break;
       case 'switch-confirm': Store.del(KEY); P = fresh(); closeLayer(); screenWelcome(); break;

@@ -5,8 +5,9 @@
 
 /* ------------------------------------------------------------------ tokens */
 .app.stk, body:has(> .app.stk) {
-  --l-bg: #f7f7f5; --l-paper: #fff; --l-ink: #141414; --l-soft: #62625d; --l-hair: #dcdcd6; --l-fog: #eeeee9;
-  --l-acc: #0f5c3e; --l-accbg: #e6efe9; --l-red: #a3321f; --l-redbg: #f6e4df; --l-warn: #7a5200; --l-warnbg: #f5ecd7;
+  --l-bg: #fbfbfa; --l-paper: #fff; --l-ink: #0d0d0c; --l-soft: #6b6b66; --l-hair: #e4e4df; --l-fog: #ecece7;
+  --l-tile: #f2f2ef; --l-bar: #dadad4; --l-g2: #8a8a83; --l-sh: 0 1px 2px rgba(15, 15, 10, .04), 0 14px 32px -20px rgba(15, 15, 10, .2);
+  --l-acc: #0f5c3e; --l-accbg: #e3eee7; --l-red: #b0402a; --l-redbg: #f7e4de; --l-warn: #7a5200; --l-warnbg: #f5ecd7;
   --l-font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --l-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* re-point the old palette so anything not restyled below (pop-ups, review panels) still fits */
@@ -16,8 +17,9 @@
   --grad: var(--l-ink); --shadow: none;
 }
 html[data-theme="dark"] .app.stk, html[data-theme="dark"] body:has(> .app.stk) {
-  --l-bg: #121312; --l-paper: #1a1b1a; --l-ink: #ededea; --l-soft: #a3a39c; --l-hair: #30312f; --l-fog: #242523;
-  --l-acc: #6cc79a; --l-accbg: #1c3328; --l-red: #ec8a76; --l-redbg: #3b231e; --l-warn: #e0b25c; --l-warnbg: #3a2f1a;
+  --l-bg: #0b0b0a; --l-paper: #1f1f1d; --l-ink: #f2f2ef; --l-soft: #9d9d96; --l-hair: #2b2b29; --l-fog: #2c2c2a;
+  --l-tile: #161615; --l-bar: #2f2f2c; --l-g2: #75756f; --l-sh: inset 0 1px 0 rgba(255, 255, 255, .04), 0 16px 34px -20px rgba(0, 0, 0, .7);
+  --l-acc: #6cc79a; --l-accbg: #1b3328; --l-red: #ec8a76; --l-redbg: #3b231e; --l-warn: #e0b25c; --l-warnbg: #3a2f1a;
   --brand-200: #55564f;
 }
 .app.stk { font-family: var(--l-font); background: var(--l-bg); color: var(--l-ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
@@ -29,9 +31,9 @@ body:has(> .app.stk) { background: var(--l-bg); }
 .app.stk .foot { color: var(--l-soft); }
 
 /* ------------------------------------------------------------------ header */
-.app.stk .brandbar { border-bottom: 1px solid var(--l-hair); max-width: none; padding-left: max(16px, calc((100% - 1180px) / 2 + 16px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 16px)); margin-bottom: 8px; }
-.app.stk .wordmark { color: var(--l-ink); font-weight: 600; font-size: 18px; letter-spacing: -.02em; gap: 9px; }
-.app.stk .wm-mark { display: inline-block; width: 10px; height: 10px; background: var(--l-acc); }
+.app.stk .brandbar { max-width: none; padding-left: max(16px, calc((100% - 1180px) / 2 + 16px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 16px)); margin-bottom: 8px; }
+.app.stk .wordmark { color: var(--l-ink); font-weight: 700; font-size: 18px; letter-spacing: -.02em; gap: 9px; }
+.app.stk .wm-mark { display: inline-block; width: 22px; height: 22px; border-radius: 7px; background: var(--l-acc); flex: none; }
 .app.stk .wm-mark svg { display: none; }
 .app.stk .theme-pill, .app.stk .btn.ghost, .app.stk .back-btn {
   background: var(--l-paper); color: var(--l-ink); border: 1px solid var(--l-hair); box-shadow: none; border-radius: 6px; font-weight: 500;

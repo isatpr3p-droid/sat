@@ -447,3 +447,76 @@ body.has-tabbar .sk-bar { bottom: calc(70px + env(safe-area-inset-bottom)); padd
 
 /* Signed in (no name form): on phones the start card comes first, the "How it works" notes after it */
 @media (max-width: 899px) { .welcome .hero > div.start-card { order: -1; } }
+
+/* ------------------------------------------------------------------ Practice start screen · bento (js/practice.js screenWelcome, paintPw)
+   Same look as Home: a big two-line title, a grey section switch, one white card with the button, grey tiles for the rest.
+   Phones: one column. Wide screens: the card and the mode on the left, weak spots and shortcuts on the right. */
+.app.stk .pw { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; font-family: var(--l-font); color: var(--l-ink); }
+.app.stk .pw-h { font-size: clamp(34px, 4.6vw, 52px); font-weight: 700; letter-spacing: -.035em; line-height: 1.08; margin: 14px 0 20px; }
+.app.stk .pw-h span { display: block; color: var(--l-g2); }
+.app.stk .pw-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.app.stk .pw-main, .app.stk .pw-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+@media (min-width: 900px) {
+  .app.stk .pw-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .app.stk .pw-main, .app.stk .pw-side { gap: 16px; }
+}
+.app.stk .pw-seg { display: flex; gap: 4px; padding: 4px; background: var(--l-tile); border-radius: 16px; }
+.app.stk .pw-seg button { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--l-soft); font: 500 15px var(--l-font); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-tap-highlight-color: transparent; }
+.app.stk .pw-seg button[aria-selected="true"] { background: var(--l-paper); color: var(--l-ink); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 15, 10, .12); }
+.app.stk .pw .pw-card { background: var(--l-paper); color: var(--l-ink); border: 0; border-radius: 28px; padding: 22px; box-shadow: var(--l-sh); gap: 14px; }
+.app.stk .pw-kick { font-size: 13px; font-weight: 600; color: var(--l-acc); }
+.app.stk .pw .pw-card h2 { margin: 6px 0 2px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.app.stk .pw .pw-card p { margin: 0; color: var(--l-soft); }
+.app.stk .pw-where { min-height: 1.5em; }
+.app.stk .pw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.app.stk .pw-chips span { background: var(--l-tile); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app.stk .pw-btn { margin-top: 18px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 20px; border: 0; border-radius: 16px;
+  background: var(--l-ink); color: var(--l-bg); font: 600 16px var(--l-font); cursor: pointer; transition: opacity .15s, transform .15s; -webkit-tap-highlight-color: transparent; }
+.app.stk .pw-btn:hover { opacity: .9; }
+.app.stk .pw-btn:active { transform: scale(.985); }
+.app.stk form.pw-card .pw-btn { margin-top: 4px; }
+.app.stk .pw .pw-card .agree { border: 0; background: var(--l-tile); border-radius: 14px; }
+.app.stk .pw .pw-card .field input { border-radius: 12px; }
+@media (min-width: 900px) { .app.stk .pw .pw-card { padding: 28px; } }
+/* mode: two radio tiles */
+.app.stk .pw .pw-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.app.stk .pw .pw-modes .mode-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; min-width: 0; text-align: left; border: 0; border-radius: 24px; padding: 18px; background: var(--l-tile); color: var(--l-soft); box-shadow: none; font: 400 13px/1.45 var(--l-font); }
+.app.stk .pw .pw-modes .mode-card:hover { background: var(--l-fog); }
+.app.stk .pw .pw-modes .mode-card.on { background: var(--l-paper); box-shadow: 0 0 0 2px var(--l-ink); }
+.app.stk .pw .pw-modes .mc-ico, .app.stk .pw .pw-modes .mode-card.on .mc-ico { display: block; width: 22px; height: 22px; border: 0; border-radius: 0; background: none; color: var(--l-acc); }
+.app.stk .pw .pw-modes .mc-ico.rush, .app.stk .pw .pw-modes .mode-card.on .mc-ico.rush { color: var(--l-red); }
+.app.stk .pw .pw-modes .mc-ico svg { width: 22px; height: 22px; }
+.app.stk .pw .pw-modes .mode-card b { display: block; margin: 8px 0 2px; font-size: 16px; font-weight: 600; color: var(--l-ink); }
+.app.stk .pw .pw-modes .mode-card small { font-size: 13px; color: var(--l-soft); margin: 0; }
+/* tiles: weak spots, shortcuts, rules */
+.app.stk .pw-tile { background: var(--l-tile); border-radius: 24px; padding: 18px; min-width: 0; color: var(--l-ink); }
+@media (min-width: 900px) { .app.stk .pw-tile { padding: 22px; } }
+.app.stk .pw-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.app.stk .pw-head h3 { margin: 0 auto 0 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.app.stk .pw-a { border: 0; background: none; padding: 0; color: var(--l-ink); font: 600 14px var(--l-font); cursor: pointer; white-space: nowrap; }
+.app.stk .pw-a:hover { color: var(--l-acc); }
+.app.stk .pw-wk { padding: 8px 0; }
+.app.stk .pw-wk > div { display: flex; gap: 12px; font-size: 14px; }
+.app.stk .pw-wk > div span { flex: 1; min-width: 0; font-weight: 500; }
+.app.stk .pw-wk b { font-variant-numeric: tabular-nums; }
+.app.stk .pw-bar { display: block; height: 6px; border-radius: 3px; background: var(--l-bar); overflow: hidden; margin-top: 6px; }
+.app.stk .pw-bar span { display: block; height: 100%; border-radius: 3px; background: var(--l-acc); }
+.app.stk .pw-none { margin: 4px 0 2px; color: var(--l-soft); font-size: 14px; }
+.app.stk .pw-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .app.stk .pw-links { gap: 16px; } }
+.app.stk .pw-link { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; text-align: left; cursor: pointer; font: 400 13px/1.4 var(--l-font); color: var(--l-soft); transition: background .15s; }
+.app.stk .pw-link:hover { background: var(--l-fog); }
+.app.stk .pw-link svg { width: 22px; height: 22px; color: var(--l-ink); margin-bottom: 8px; }
+.app.stk .pw-link b { font-size: 16px; font-weight: 600; color: var(--l-ink); }
+.app.stk .pw-rules h3 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.app.stk .pw-rules ol { list-style: none; margin: 0; padding: 0; }
+.app.stk .pw-rules li { display: flex; gap: 12px; padding: 10px 0; }
+.app.stk .pw-rules li + li { border-top: 1px solid var(--l-hair); }
+.app.stk .pw-ri { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--l-paper); display: grid; place-items: center; }
+.app.stk .pw-ri svg { width: 18px; height: 18px; }
+.app.stk .pw-rules b { font-weight: 600; }
+.app.stk .pw-rules p { margin: 2px 0 0; color: var(--l-soft); font-size: 14px; }
+.app.stk .pw-fine { margin: 0; text-align: center; font-size: 14px; color: var(--l-soft); }
+.app.stk .pw-fine a { color: var(--l-ink); font-weight: 600; }
+.app.stk .pw > .foot { margin-top: 28px; }
+@media (prefers-reduced-motion: reduce) { .app.stk .pw-btn { transition: none; } }

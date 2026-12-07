@@ -133,17 +133,17 @@
   }
   function startCard(pr) {
     var n = pr.answered;
-    return '<section class="today s-open">' +
-      '<div class="td-main"><div class="cap kick">' + (n ? 'Keep going' : 'Start here') + '</div><h2>' + (n ? 'Back to practice.' : 'Practice SAT questions.') + '</h2>' +
+    return '<section class="bn-card bn-today s-open"><div class="bn-kick">' + (n ? 'Keep going' : '<span class="bn-live"></span>Start here') + '</div>' +
+      '<h2>' + (n ? 'Back to practice.' : 'Practice SAT questions.') + '</h2>' +
       '<p>' + (n ? 'You’ve answered ' + n + (n === 1 ? ' question' : ' questions') + ' so far. Pick up where you left off.'
-        : 'Reading &amp; Writing and Math, easy to hard, with an AI tutor when you’re stuck. Any question, in any order.') + '</p></div>' +
-      '<div class="td-kv"><div class="kv"><span>Questions</span><b>3,600+</b></div><div class="kv"><span>Sections</span><b>R&amp;W, Math</b></div><div class="kv"><span>AI tutor</span><b>Built in</b></div></div>' +
-      '<div class="td-act"><a class="btn" href="practice.html">' + (n ? 'Continue practicing' : 'Start practicing') + '</a></div></section>';
+        : 'Reading and Writing and Math, easy to hard, with an AI tutor when you’re stuck.') + '</p>' +
+      '<div class="bn-chips"><span>3,600+ questions</span><span>AI tutor</span><span>Free</span></div>' +
+      '<a class="bn-btn" href="practice.html">' + (n ? 'Continue practicing' : 'Start practicing') + ' <span aria-hidden="true">→</span></a></section>';
   }
   function unlockCard() {
-    return '<section class="unlock"><h3>Daily full mocks</h3>' +
-      '<p>A full adaptive SAT every day, with a score and a leaderboard. Free for members of our Telegram marathon: join the group and the channel, then log in with Telegram once.</p>' +
-      '<a class="btn line" href="index.html">Unlock daily mocks</a></section>';
+    return '<section class="unlock bn-card ring bn-unlock full"><div><h3>Daily full mocks</h3>' +
+      '<p>A full adaptive SAT every day, with a score and a leaderboard. Free for members of our Telegram marathon: join the group and the channel, then log in with Telegram once.</p></div>' +
+      '<a class="bn-btn sm light" href="index.html">Unlock daily mocks</a></section>';
   }
   function name() {
     var n = (get('isatprep:name') || '').trim();
@@ -226,85 +226,95 @@
     var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
     var gst = guest();
 
+    // the grey second line of the greeting
     var sub;
-    if (gst) sub = 'Practice, Vocabulary and Battle are open to you. Here’s a good place to start.';
-    else if (!tm) sub = 'Welcome to isatprep.';
+    if (gst || !tm) sub = 'Let’s practice.';
     else if (tm.st === 'done') sub = 'Mock #' + tm.e.n + ' is done. Nice work.';
     else if (tm.st === 'testing') sub = 'You have a mock in progress.';
     else if (tm.st === 'closed') sub = 'Today’s mock has closed.';
     else if (tm.st === 'soon') sub = 'Mock #' + tm.e.n + ' opens ' + fmtWhen(tm.e.opensAt) + '.';
-    else sub = 'Mock #' + tm.e.n + ' is open today.';
+    else sub = 'Mock #' + tm.e.n + ' is open.';
 
-    // Today panel: what it is | key facts | the button
-    var today = '';
-    if (gst) today = startCard(pr);
-    else if (tm) {
-      var e = tm.e, kick, h2, p, kv = [], cta, clock = '';
+    // Today's card: what it is, a few chips, one big button
+    var today;
+    if (gst || !tm) today = startCard(pr);
+    else {
+      var e = tm.e, kick, h2, p, chips = [], href = tm.href, label, clock = '';
       var hrs = Math.floor(e.minutes / 60) + 'h ' + (e.minutes % 60) + 'm';
       if (tm.st === 'done') {
         kick = 'Mock ' + e.n + ' · Done'; h2 = 'You scored ' + tm.score + '.';
         p = best === tm.score && done.length > 1 ? 'Your best score so far.' : 'Your score report is ready.';
-        kv = [['Reading &amp; Writing', tm.rw], ['Math', tm.math], ['Total', tm.score]];
-        cta = '<a class="btn" href="' + tm.href + '">See results</a>';
+        chips = ['Reading and Writing ' + tm.rw, 'Math ' + tm.math]; label = 'See results';
       } else if (tm.st === 'testing') {
         kick = 'Mock ' + e.n + ' · In progress'; h2 = 'You’re mid-test.';
-        p = 'Your answers are saved on this device. Pick up right where you left off.';
-        cta = '<a class="btn" href="' + tm.href + '">Continue</a>';
+        p = 'Your answers are saved on this device. Pick up right where you left off.'; label = 'Continue';
       } else if (tm.st === 'closed') {
         kick = 'Mock ' + e.n + ' · Closed'; h2 = 'This one has closed.'; p = 'A new mock opens every day. Older mocks are on the Mocks page.';
-        cta = '<a class="btn" href="mocks.html">All mocks</a>';
+        href = 'mocks.html'; label = 'All mocks';
       } else {
-        kick = 'Today · Mock ' + e.n + (e.tag ? ' · ' + esc(e.tag) : '') + (tm.st === 'soon' ? ' · opens ' + fmtWhen(e.opensAt) : '');
+        kick = (tm.st === 'open' ? '<span class="bn-live"></span>' : '') + 'Today · Mock ' + e.n + (e.tag ? ' · ' + esc(e.tag) : '') + (tm.st === 'soon' ? ' · opens ' + fmtWhen(e.opensAt) : '');
         h2 = esc(e.headline); p = esc(e.blurb);
-        kv = [['Questions', e.questions], ['Time', hrs], ['Format', 'Adaptive']];
-        cta = '<a class="btn" href="' + tm.href + '">Start mock</a>';
+        chips = [e.questions + ' questions', hrs, 'Adaptive']; label = 'Start mock';
       }
-      if (!tm.ans.open && tm.ans.at) clock = '<div class="clock cap">Answers open in<b data-until="' + tm.ans.at + '">--:--:--</b></div>';
-      today = '<section class="today s-' + tm.st + (kv.length ? '' : ' nokv') + '">' +
-        '<div class="td-main"><div class="cap kick">' + kick + '</div><h2>' + h2 + '</h2><p>' + p + '</p></div>' +
-        (kv.length ? '<div class="td-kv">' + kv.map(function (r) { return '<div class="kv"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div>' : '') +
-        '<div class="td-act">' + cta + clock + '</div></section>';
+      if (!tm.ans.open && tm.ans.at) clock = '<p class="bn-clock">Answers open in <b data-until="' + tm.ans.at + '">--:--:--</b></p>';
+      today = '<section class="bn-card bn-today s-' + tm.st + '"><div class="bn-kick">' + kick + '</div><h2>' + h2 + '</h2><p>' + p + '</p>' +
+        '<div class="bn-chips">' + chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
+        '<a class="bn-btn" href="' + href + '">' + label + ' <span aria-hidden="true">→</span></a>' + clock + '</section>';
     }
 
-    // Numbers row
+    // Number tiles
+    function stat(href, lab, val, note, word) {
+      var tag = href ? 'a' : 'div';
+      return '<' + tag + ' class="bn-tile bn-stat"' + (href ? ' href="' + href + '"' : '') + '><span class="bn-lbl">' + lab + '</span>' +
+        '<b class="bn-num' + (word ? ' t' : '') + '">' + val + '</b>' + note + '</' + tag + '>';
+    }
+    function note(txt, cls) { return '<span class="bn-note' + (cls ? ' ' + cls : '') + '">' + txt + '</span>'; }
     var delta = last && prev ? last.score - prev.score : null;
-    var m1 = cell('Last score', last ? last.score + (delta != null ? '<span class="delta' + (delta < 0 ? ' neg' : '') + '">' + (delta >= 0 ? '+' : '−') + Math.abs(delta) + '</span>' : '') : '—',
-      '<p class="sub">' + (last ? (last.score === best && done.length > 1 ? 'Your best so far' : 'Mock #' + last.e.n) : 'Finish a mock to get a score') + '</p>');
-    var sq = ''; for (var i = 6; i >= 0; i--) sq += '<i' + (seen[shiftDay(dayKey(now()), -i)] ? ' class="on"' : '') + ' title="' + fmtDay(shiftDay(dayKey(now()), -i)) + '"></i>';
-    var m2 = cell('Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), '<div class="sq" aria-label="Last 7 days">' + sq + '</div><p class="sub">' +
-      (sk.n === 0 ? 'Do one thing today to start one.' : sk.today ? 'You showed up today.' : 'Don’t break it today.') + '</p>');
-    var bval, bsub;
-    if (bt && bt.rank) { bval = esc(bt.rank.name); bsub = bt.rating + (bt.next ? ' · ' + (bt.next.min - bt.rating) + ' to ' + bt.next.name : ' · top rank'); }
-    else if (bt && bt.battles) { bval = 'Level ' + bt.level; bsub = bt.w + ' wins so far'; }
-    else { bval = '—'; bsub = 'No battles yet'; }
-    var m3 = cell('Battle rank', bval, '<p class="sub">' + bsub + ' · <a class="tl" href="battle.html">' + (bt && bt.battles ? 'Play' : 'Start') + '</a></p>');
-    var m4 = cell('Mocks done', done.length + ' of ' + list.length, '<p class="sub">' + (tm && (tm.st === 'open' || tm.st === 'testing') ? 'Next: Mock #' + tm.e.n : 'A new one every day') + '</p>');
+    var tScore = stat('mocks.html', 'Last score', last ? last.score : '—',
+      delta != null ? note((delta >= 0 ? '+' : '−') + Math.abs(delta) + ' since Mock #' + prev.e.n, delta < 0 ? 'down' : 'up')
+        : note(last ? (last.score === best && done.length > 1 ? 'Your best so far' : 'Mock #' + last.e.n) : 'Finish a mock to get one'));
+    var dots = '', on7 = 0;
+    for (var i = 6; i >= 0; i--) {
+      var dk = shiftDay(dayKey(now()), -i);
+      if (seen[dk]) on7++;
+      dots += '<i class="' + (seen[dk] ? 'on' : '') + (i === 0 ? ' now' : '') + '" title="' + fmtDay(dk) + '"></i>';
+    }
+    var tStreak = stat('', 'Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), '<span class="bn-dots" role="img" aria-label="Active on ' + on7 + ' of the last 7 days">' + dots + '</span>' +
+      note(sk.n === 0 ? 'Do one thing today to start one' : sk.today ? 'You showed up today' : 'Keep it going today'));
+    var tPractice = stat('practice.html', 'Practice', pr.answered,
+      note(pr.answered ? 'answered · ' + Math.round(pr.ok / pr.answered * 100) + '% right' : 'Start with one question'));
+    var bval, bsub, bword = true;
+    if (bt && bt.rank) { bval = esc(bt.rank.name); bsub = bt.rating + ' rating' + (bt.next ? ' · ' + (bt.next.min - bt.rating) + ' to ' + bt.next.name : ''); }
+    else if (bt && bt.battles) { bval = 'Level ' + bt.level; bsub = bt.w + (bt.w === 1 ? ' win' : ' wins') + ' so far'; }
+    else { bval = '—'; bsub = 'Play your first battle'; bword = false; }
+    var tBattle = stat('battle.html', 'Battle', bval, note(bsub), bword);
+    var tiles;
     if (gst) {
       var vw = vocabLearned();
-      m1 = cell('Words learned', vw, '<p class="sub">' + (vw ? 'Keep them coming' : 'Play a word game') + ' · <a class="tl" href="vocab.html">Vocab</a></p>');
-      m4 = cell('Practice', pr.answered + ' answered', '<p class="sub">' + (pr.answered ? Math.round(pr.ok / pr.answered * 100) + '% right' : 'Start with one question') + ' · <a class="tl" href="practice.html">Go</a></p>');
-    }
+      tiles = tPractice + tStreak + stat('vocab.html', 'Words learned', vw, note(vw ? 'Keep them coming' : 'Play a word game')) + tBattle;
+    } else tiles = tScore + tStreak + tPractice + tBattle;
+    tiles = '<div class="bn-tiles">' + tiles + '</div>';
 
-    // Weak spots
+    // Weak spots + score history
     var weak = weakAreas(list), wk;
     if (weak.length) {
       var w0 = weak[0];
-      wk = '<div class="panel"><h3>Weak spots <a class="tl" href="practice.html?sec=' + (w0.sec === 'math' ? 'math' : 'rw') + '">Practise ' + (w0.sec === 'math' ? 'Math' : 'R&amp;W') + '</a></h3>' +
+      wk = '<section class="bn-tile"><div class="bn-head"><h3>Weak spots</h3><a href="practice.html?sec=' + (w0.sec === 'math' ? 'math' : 'rw') + '">Practice ' + (w0.sec === 'math' ? 'Math' : 'R&amp;W') + '</a></div>' +
         weak.map(function (g) {
           var pc = Math.round(g.p * 100);
-          return '<div class="wk"><span>' + esc(DOMAIN_SHORT[g.d] || g.d) + '<small>' + (g.sec === 'math' ? 'Math' : 'Reading &amp; Writing') + ' · ' + g.c + ' of ' + g.t + ' right</small></span><b>' + pc + '%</b><span class="bar"><i style="width:' + pc + '%"></i></span></div>';
-        }).join('') + '</div>';
-    } else wk = '<div class="panel"><h3>Weak spots <a class="tl" href="practice.html">Open Practice</a></h3><p class="empty">Finish a mock and your three weakest areas show up here.</p></div>';
-    var hist = '<div class="panel"><h3>Score history' + (done.length ? ' <span class="cap">' + done.length + ' finished</span>' : '') + '</h3><div class="box">' + chart(done) + '</div></div>';
+          return '<div class="wk"><span>' + esc(DOMAIN_SHORT[g.d] || g.d) + '<small>' + (g.sec === 'math' ? 'Math' : 'Reading and Writing') + ' · ' + g.c + ' of ' + g.t + ' right</small></span><b>' + pc + '%</b><span class="bar"><i style="width:' + pc + '%"></i></span></div>';
+        }).join('') + '</section>';
+    } else wk = '<section class="bn-tile"><div class="bn-head"><h3>Weak spots</h3><a href="practice.html">Open Practice</a></div><p class="empty">Finish a mock and your three weakest areas show up here.</p></section>';
+    var hist = '<section class="bn-tile"><div class="bn-head"><h3>Score history</h3>' + (done.length ? '<small>' + done.length + ' finished</small>' : '') + '</div>' + chart(done) + '</section>';
+    var mocks = '<section class="bn-card ring full"><div class="bn-head"><h3>Your mocks</h3><small>' + done.length + ' of ' + list.length + ' done</small><a href="mocks.html">See all</a></div>' +
+      mockTable(list.slice().reverse().slice(0, 5)) + '</section>';
 
+    var cards = gst
+      ? today + tiles + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
+      : today + tiles + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
-      '<div class="cap">' + todayLine() + '</div>' +
-      '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.</h1><p class="sub">' + sub + '</p>' +
-      (gst ? today + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' +
-          (done.length ? '<div class="two">' + hist + wk + '</div>' : '')
-        : today + '<div id="rkHome"></div>' + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + '<div id="rkTalk"></div>' +
-          '<div class="two">' + hist + wk + '</div>' +
-          '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>') +
+      '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.<span>' + sub + '</span></h1>' +
+      '<div class="bento">' + cards + '</div>' +
       '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
     if (window.IsatRanks) { IsatRanks.homeCard(document.getElementById('rkHome')); IsatRanks.talkCard(document.getElementById('rkTalk')); tour(); }
   }

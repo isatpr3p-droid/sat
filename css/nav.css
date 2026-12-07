@@ -1,6 +1,6 @@
 /* isatprep · the tab bar shown on every page (Home, Mocks, Practice, Battle, Community, Me). Drawn by js/nav.js. "Ledger" look. */
 .isat-tabbar {
-  --tb-ink: #141414; --tb-soft: #62625d; --tb-paper: #fff; --tb-hair: #dcdcd6;
+  --tb-ink: #0d0d0c; --tb-soft: #6b6b66; --tb-paper: #fff; --tb-hair: #e4e4df;
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex;
   background: var(--tb-paper); border-top: 1px solid var(--tb-hair);
   padding: 0 4px env(safe-area-inset-bottom); font-family: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -14,7 +14,7 @@
 .isat-tabbar a:hover { color: var(--tb-ink); }
 .isat-tabbar a.on { color: var(--tb-ink); border-top-color: var(--tb-ink); font-weight: 600; }
 .isat-tabbar a:focus-visible { outline: 2px solid #0f5c3e; outline-offset: -2px; }
-[data-theme="dark"] .isat-tabbar { --tb-ink: #ededea; --tb-soft: #a3a39c; --tb-paper: #1a1b1a; --tb-hair: #30312f; }
+[data-theme="dark"] .isat-tabbar { --tb-ink: #f2f2ef; --tb-soft: #9d9d96; --tb-paper: #161615; --tb-hair: #2b2b29; }
 body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 /* Hub pages (Home, Mocks, Me) show the tabs in the header on wide screens instead. */
 @media (min-width: 900px) {
@@ -83,6 +83,14 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 900px) { .isat-rk + .isat-mu, .top:has(.dnav a[href="messages.html"]) .isat-mu { margin-left: auto; } }
 .isat-mu + .me { margin-left: 8px; }
+/* Studio Light inside: 40px round icons (36px on small phones, where Battle shows five) and a plain avatar */
+.isat-rk, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 40px; height: 40px; }
+.isat-rk svg, .isat-dm svg, .isat-mu svg { width: 18px; height: 18px; }
+.isat-me { border: 0; }
+@media (max-width: 400px) {
+  .isat-rk, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 36px; height: 36px; }
+  .top > .isat-rk, .top > .isat-dm, .top > .isat-mu, .top > .me, .brandbar > :not(.wordmark) { margin-left: 6px !important; }
+}
 
 /* ---- quiet page transitions (browsers with cross-page View Transitions; others just switch pages as before)
    The old page fades out fast, the new one fades in rising 6px. The header and the bottom tabs stay put. */

@@ -53,45 +53,60 @@
       return '<li' + (x.me ? ' class="is-me"' : '') + '>' + pos(x.pos) + '<span class="rk-n">' + (kind === 'b' ? battleWho(x) : who(x)) + '</span><b>' + (kind === 'b' ? x.pts + ' pts' : x.total) + '</b></li>';
     }).join('') + '</ol>';
   }
+  // Home's "Leaderboard" tile: the latest mock board and this week's Battle league, one at a time (a two-way switch).
   function homeCard(el) {
     if (!el) return;
     if (!signedIn()) { el.innerHTML = ''; return; }
-    el.innerHTML = '<div class="rk-card"><div class="rk-card-head"><div><div class="cap kick">Leaderboard</div><h2>Where do you rank?</h2></div><a class="btn" href="ranks.html">See all ranks</a></div>' +
-      '<div class="rk-cols"><div class="rk-col" id="rkM"><div class="cap">Latest mock</div><p class="rk-none">Loading…</p></div>' +
-      '<div class="rk-col" id="rkB"><div class="cap">Battle · this week</div><p class="rk-none">Loading…</p></div></div></div>';
+    el.innerHTML = '<section class="bn-tile rk-card"><div class="bn-head"><h3>Leaderboard</h3><a href="ranks.html">See all</a></div>' +
+      '<div class="rk-seg" role="tablist" aria-label="Board"><button type="button" role="tab" id="rkTabM" aria-selected="true" aria-controls="rkM" data-b="rkM">Latest mock</button>' +
+      '<button type="button" role="tab" aria-selected="false" aria-controls="rkB" data-b="rkB">Battle this week</button></div>' +
+      '<div class="rk-col" id="rkM" role="tabpanel"><p class="rk-none">Loading…</p></div><div class="rk-col" id="rkB" role="tabpanel" hidden><p class="rk-none">Loading…</p></div></section>';
+    el.querySelector('.rk-seg').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-b]'); if (!b) return;
+      el.querySelectorAll('.rk-seg [data-b]').forEach(function (x) {
+        var on = x === b, pn = document.getElementById(x.getAttribute('data-b'));
+        x.setAttribute('aria-selected', on ? 'true' : 'false'); if (pn) pn.hidden = !on;
+      });
+    });
+    var guest = window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember();
     latestMock().then(function (lm) {
       var c = document.getElementById('rkM'); if (!c) return;
-      if (!lm) { c.innerHTML = '<div class="cap">Latest mock</div><p class="rk-none">No mocks yet.</p>'; return; }
-      var d = lm.data, me = d && d.me;
-      c.innerHTML = '<div class="cap">' + esc(mockName(lm.id)) + (d ? ' · ' + d.n + ' finished' : '') + '</div>' + mini(d && d.top, 'm') +
-        '<p class="rk-you">' + (me ? 'You’re <b>#' + me.pos + '</b> of ' + d.n + ' with ' + me.total + '. <a class="tl" href="ranks.html#mock=' + encodeURIComponent(lm.id) + '">See the full board</a>'
-          : window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember() ? 'Members of the marathon take the daily mocks. <a class="tl" href="index.html">Unlock them</a>'
-          : 'Finish it to get your place. <a class="tl" href="ranks.html#mock=' + encodeURIComponent(lm.id) + '">See the board</a>') + '</p>';
-    }, function () { var c = document.getElementById('rkM'); if (c) c.innerHTML = '<div class="cap">Latest mock</div><p class="rk-none">Couldn’t load the board.</p>'; });
+      if (!lm) { c.innerHTML = '<p class="rk-none">No mocks yet.</p>'; return; }
+      var d = lm.data, me = d && d.me, full = 'ranks.html#mock=' + encodeURIComponent(lm.id), tab = document.getElementById('rkTabM');
+      if (tab) tab.textContent = mockName(lm.id);
+      c.innerHTML = mini(d && d.top, 'm') +
+        (me ? '<a class="rk-mebar" href="' + full + '"><span>#' + me.pos + '</span><b>You, of ' + d.n + '</b><b>' + me.total + '</b></a>'
+          : '<p class="rk-you">' + (d && d.n ? d.n + ' finished. ' : '') + (guest ? 'Members of the marathon take the daily mocks. <a class="tl" href="index.html">Unlock them</a>'
+            : 'Finish it to get your place. <a class="tl" href="' + full + '">See the board</a>') + '</p>');
+    }, function () { var c = document.getElementById('rkM'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the board.</p>'; });
     boardBattle('week').then(function (b) {
       var c = document.getElementById('rkB'); if (!c) return;
       var me = b && b.me, top = (b && b.top || []).map(function (x) { return { pos: x.pos, nick: x.nick, pts: x.pts, me: !!(me && me.pos && me.pos === x.pos) }; });
-      c.innerHTML = '<div class="cap">Battle · this week · resets in ' + weekLeft() + '</div>' + mini(top, 'b') +
-        '<p class="rk-you">' + (me && me.pos ? 'You’re <b>#' + me.pos + '</b> with ' + me.pts + ' pts. ' : 'Win a Quick Match to get on the board. ') + '<a class="tl" href="battle.html">Play</a></p>';
-    }, function () { var c = document.getElementById('rkB'); if (c) c.innerHTML = '<div class="cap">Battle · this week</div><p class="rk-none">Couldn’t load the league.</p>'; });
+      c.innerHTML = mini(top, 'b') +
+        (me && me.pos ? '<a class="rk-mebar" href="ranks.html"><span>#' + me.pos + '</span><b>You</b><b>' + me.pts + ' pts</b></a>'
+          : '<p class="rk-you">Win a Quick Match to get on the board. <a class="tl" href="battle.html">Play</a></p>') +
+        '<p class="rk-you">Resets in ' + weekLeft() + '.</p>';
+    }, function () { var c = document.getElementById('rkB'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the league.</p>'; });
   }
-  // "Talk to other students": who's active, the newest Community posts, and the way to Messages.
+  // Home's "Talk to other students" card: who's active, the newest Community posts, and the way in.
   function talkCard(el) {
     if (!el) return;
     if (!signedIn()) { el.innerHTML = ''; return; }
-    el.innerHTML = '<div class="rk-talk"><div class="rk-card-head"><div><div class="cap kick" id="rkAct">Community</div><h2>Talk to other students</h2>' +
-      '<p class="rk-sub">Ask about a question, share your score, or message someone from the leaderboard.</p></div>' +
-      '<div class="rk-acts"><a class="btn" href="community.html#new">Write a post</a><a class="mini" href="messages.html">Messages</a></div></div><ul class="rk-posts" id="rkPosts"></ul></div>';
+    el.innerHTML = '<section class="bn-card ring rk-talk"><div class="bn-kick" id="rkAct">Community</div><h3>Talk to other students</h3>' +
+      '<p class="rk-sub">Ask about a question, share your score, or message someone from the board.</p><ul class="rk-posts" id="rkPosts"></ul>' +
+      '<div class="rk-acts"><a class="bn-btn sm light" href="community.html">See all posts</a><a class="bn-btn sm" href="community.html#new">Write a post</a></div></section>';
     rpc('rk_teaser', {}).then(function (t) {
       var c = t && t.counts, a = document.getElementById('rkAct');
-      if (a && c) a.innerHTML = '<span class="rk-live"></span>' + c.active + ' students active today';
+      if (a && c && c.active) a.innerHTML = '<span class="bn-live"></span>' + c.active + (c.active === 1 ? ' student' : ' students') + ' active today';
     }, function () { });
     rpc('cm_feed', { p_sort: 'new', p_flair: null, p_page: 0 }).then(function (f) {
       var ul = document.getElementById('rkPosts'); if (!ul) return;
       var posts = (f && (f.posts || f)) || [];
-      if (!posts.length) { ul.outerHTML = '<p class="rk-none">No posts yet. <a class="tl" href="community.html#new">Be the first.</a></p>'; return; }
+      if (!posts.length) { ul.outerHTML = '<p class="rk-none">No posts yet. Be the first.</p>'; return; }
       ul.innerHTML = posts.slice(0, 3).map(function (p) {
-        return '<li><a href="community.html#p=' + p.id + '"><b>' + esc(p.title) + '</b><span>' + esc(((p.author && p.author.name) || '').split(' ')[0]) + ' · ' + (p.comments || 0) + ' comments</span></a></li>';
+        var nm = ((p.author && p.author.name) || '').split(' ')[0], n = p.comments || 0;
+        return '<li><a href="community.html#p=' + p.id + '"><i class="rk-av" aria-hidden="true">' + esc((nm || '?').charAt(0).toUpperCase()) + '</i>' +
+          '<span><b>' + esc(p.title) + '</b><small>' + (nm ? esc(nm) + ' · ' : '') + n + (n === 1 ? ' comment' : ' comments') + '</small></span></a></li>';
       }).join('');
     }, function () { var ul = document.getElementById('rkPosts'); if (ul) ul.remove(); });
   }

@@ -3,8 +3,7 @@
    - snow behind the page (dots and drawn crystals on one canvas), only on Home/Mocks/Me/Community/Messages and on the
      start/results screens of the mock, Practice and Battle pages (the ones tagged .stk), never during a test,
      a break, a practice question or a battle;
-   - glass-bulb lights hanging under the page header;
-   - on the landing page (welcome.html): snow (body[data-xm-snow]) and lights ([data-xm-lights]), no music.
+   - on the landing page (welcome.html): snow (body[data-xm-snow]), no music.
    Students can turn it all off on the Me page (key isatprep:xmas = "off"). Reduced-motion users get no snow. */
 (function () {
   'use strict';
@@ -103,32 +102,6 @@
     if (want && !running) { running = true; if (!raf) raf = requestAnimationFrame(frame); }
     if (!want && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; if (cx) cx.clearRect(0, 0, W, H); }
   }
-
-  /* ---------------------------------------------------------------- lights under the header */
-  var LIGHTS = (function () {
-    var w = 2400, cols = ['#e0493c', '#f0b93f', '#3a9a63', '#4a86e0', '#c45ad1'], h = '', d = '';
-    function wy(x) { return 3 + 8 * Math.abs(Math.sin(Math.PI * x / 90)); }
-    for (var x = 0; x <= w; x += 4) d += (x ? ' L' : 'M') + x + ' ' + wy(x).toFixed(1);
-    h += '<path class="xw" d="' + d + '" stroke-width="1.2" fill="none"/>';
-    for (var i = 0, bx = 15; bx < w; i++, bx += 30) {
-      var y = wy(bx), c = cols[i % 5], f = function (n) { return n.toFixed(1); };
-      h += '<g class="t' + (i % 3) + '"><circle cx="' + bx + '" cy="' + f(y + 11) + '" r="8" fill="' + c + '" opacity=".2"/>' +
-        '<path d="M' + f(bx - 3.2) + ' ' + f(y + 4) + 'Q' + f(bx - 5) + ' ' + f(y + 11) + ' ' + bx + ' ' + f(y + 15.5) + 'Q' + f(bx + 5) + ' ' + f(y + 11) + ' ' + f(bx + 3.2) + ' ' + f(y + 4) + 'Z" fill="' + c + '"/>' +
-        '<path d="M' + f(bx - 1.4) + ' ' + f(y + 6) + 'Q' + f(bx - 2.5) + ' ' + f(y + 9.5) + ' ' + f(bx - 1) + ' ' + f(y + 12) + '" stroke="#fff" stroke-width="1" opacity=".55" fill="none"/></g>' +
-        '<rect class="xc" x="' + f(bx - 2.6) + '" y="' + f(y + .4) + '" width="5.2" height="4" rx=".8"/>';
-    }
-    return '<svg class="xm-lights" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">' + h + '</svg>';
-  })();
-  function lights() {
-    var on = IsatXmas.on();
-    var heads = document.querySelectorAll('.top, .app.stk .brandbar, [data-xm-lights]');
-    for (var i = 0; i < heads.length; i++) {
-      var has = heads[i].querySelector(':scope > .xm-lights');
-      if (on && !has) heads[i].insertAdjacentHTML('beforeend', LIGHTS);
-      if (!on && has) has.parentNode.removeChild(has);
-    }
-  }
-
 
   /* ---------------------------------------------------------------- background music (audio/*.m4a, a playlist)
      Two audio players take turns, so songs flow into each other with no gap: near the end of a song the next one starts
@@ -459,7 +432,7 @@
   function apply() {
     root.classList.toggle('xmas', IsatXmas.on());
     if (!document.body) return;
-    lights(); snow(); music();
+    snow(); music();
   }
   root.classList.toggle('xmas', IsatXmas.on());
   var queued = false;
