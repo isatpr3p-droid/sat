@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/account.css?v=a6c51091b8">
-  <link rel="stylesheet" href="css/welcome.css?v=4ebd505658">
+  <link rel="stylesheet" href="css/welcome.css?v=d7af847307">
   <link rel="stylesheet" href="css/xmas.css?v=f6bc7bbe41">
   <script src="js/xmas.js?v=723538b0b7"></script>
 </head>
@@ -35,7 +35,8 @@
           <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
           <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z"/></svg>
         </button>
-        <a class="pill-btn" href="#join">Log in</a>
+        <a class="pill-btn" href="#join" data-out>Log in</a>
+        <a class="pill-btn" href="home.html" data-in data-into><span class="me-i" data-me-i aria-hidden="true"></span>Open app</a>
       </div>
     </div>
   </header>
@@ -44,13 +45,16 @@
     <!-- ================================================================ hero: one headline, two buttons, the test on a phone -->
     <section class="hero wrap">
       <a class="eyebrow" href="#mock" id="liveMock"><span class="dot" aria-hidden="true"></span><span>A new full SAT opens every day</span></a>
-      <h1>The SAT.<br><span class="g2">Every day.</span></h1>
+      <h1><span class="w" style="--i:0">The</span> <span class="w" style="--i:1">SAT.</span><br><span class="g2"><span class="w" style="--i:2">Every</span> <span class="w" style="--i:3">day.</span></span></h1>
       <p class="lead">A full adaptive Digital SAT every day, 3,600+ practice questions, an AI tutor and 1v1 battles. All free.</p>
       <div class="cta">
-        <button class="btn dark" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-        <button class="btn light" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+        <button class="btn dark" data-acct="google" data-google data-out><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+        <button class="btn light" data-acct="login" data-out><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+        <a class="btn dark" href="home.html" data-in data-into>Open isatprep</a>
+        <a class="btn light" href="practice.html" data-in data-in-next>Practice</a>
       </div>
-      <p class="note" id="heroNote">Free forever · no card · works on your phone</p>
+      <p class="note" id="heroNote" data-out>Free forever · no card · works on your phone</p>
+      <p class="note" data-in>Signed in as <b data-me-name></b> · <button class="lnk" type="button" data-acct="logout">Log out</button></p>
 
       <div class="stage" aria-label="Example: a question from the daily mock, on a phone">
         <div class="float f1" aria-hidden="true"><small id="fMock">Mock score</small><strong>1490</strong><span class="up">▲ 60 since your first mock</span></div>
@@ -58,12 +62,30 @@
         <div class="phone" aria-hidden="true">
           <div class="scr">
             <div class="notch"></div>
-            <div class="qh"><span>Section 1, Module 2</span><em>18:42</em></div>
-            <div class="qbar"><span class="qn">7</span><span class="mark">Mark for review</span></div>
-            <p class="qp">Although the novelist’s early works were dismissed by critics as <u>______</u>, her later books, with their intricate plots and layered characters, were widely praised for their depth.</p>
-            <p class="qq">Which choice completes the text with the most logical and precise word?</p>
-            <div class="ch"><div class="on"><b>A</b>superficial</div><div><b>B</b>profound</div><div><b>C</b>controversial</div><div><b>D</b>lengthy</div></div>
-            <div class="qf"><span>Question 7 of 27</span><b>Next</b></div>
+            <div class="qh"><span id="phMod">Section 1, Module 2</span><em id="phT">18:42</em></div>
+            <div class="frs">
+              <div class="fr on">
+                <div class="qbar"><span class="qn">7</span><span class="mark">Mark for review</span></div>
+                <p class="qp">Although the novelist’s early works were dismissed by critics as <u>______</u>, her later books, with their intricate plots and layered characters, were widely praised for their depth.</p>
+                <p class="qq">Which choice completes the text with the most logical and precise word?</p>
+                <div class="ch"><div class="on"><b>A</b>superficial</div><div><b>B</b>profound</div><div><b>C</b>controversial</div><div><b>D</b>lengthy</div></div>
+              </div>
+              <div class="fr">
+                <div class="qbar"><span class="qn">8</span><span class="mark">Mark for review</span></div>
+                <p class="qp">The engineers expected the new alloy to crack at high heat. <u>______</u> it kept its shape even at 1,200°C, surprising the whole team.</p>
+                <p class="qq">Which choice completes the text with the most logical transition?</p>
+                <div class="ch"><div><b>A</b>Therefore,</div><div><b>B</b>However,</div><div><b>C</b>For example,</div><div><b>D</b>Likewise,</div></div>
+              </div>
+              <div class="fr dn">
+                <span class="dn-ic"></span>
+                <b>Module 1 complete</b>
+                <p>24 of 27 correct</p>
+                <div class="dn-bar"><i></i></div>
+                <div class="dn-next"><span>Up next</span><b>Module 2 · Harder</b></div>
+              </div>
+            </div>
+            <div class="qf"><span id="phN">Question 7 of 27</span><b>Next</b></div>
+            <i class="tap"></i>
           </div>
         </div>
       </div>
@@ -235,7 +257,7 @@
     </section>
 
     <!-- ================================================================ join -->
-    <section class="sec wrap" id="join">
+    <section class="sec wrap" id="join" data-out>
       <header class="head">
         <p class="kick">Join free</p>
         <h2>Two ways in. <span class="g2">Both free.</span></h2>
@@ -300,10 +322,13 @@
     <section class="sec wrap">
       <div class="final">
         <h2>Your next score <span class="g2">starts today.</span></h2>
-        <p>Join free, take today’s mock, and see where you stand.</p>
+        <p data-out>Join free, take today’s mock, and see where you stand.</p>
+        <p data-in>Pick up where you left off.</p>
         <div class="cta">
-          <button class="btn dark" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-          <button class="btn light" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+          <button class="btn dark" data-acct="google" data-google data-out><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+          <button class="btn light" data-acct="login" data-out><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+          <a class="btn dark" href="home.html" data-in data-into>Open isatprep</a>
+          <a class="btn light" href="practice.html" data-in data-in-next>Practice</a>
         </div>
       </div>
     </section>
@@ -312,7 +337,7 @@
   <footer class="foot wrap">
     <div class="foot-row">
       <a class="brand" href="#main"><i aria-hidden="true"></i>isatprep</a>
-      <nav aria-label="Links"><a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a><a href="#faq">FAQ</a><a href="#join">Log in</a><a href="privacy.html">Privacy</a></nav>
+      <nav aria-label="Links"><a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a><a href="#faq">FAQ</a><a href="#join" data-out>Log in</a><a href="home.html" data-in>Open isatprep</a><a href="privacy.html">Privacy</a></nav>
     </div>
     <p>Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p>
     <div class="wordmark" aria-hidden="true">isatprep</div>
@@ -320,14 +345,15 @@
 
   <!-- phone: a sign-in bar once the hero buttons are off screen -->
   <div class="dock" id="dock" aria-hidden="true">
-    <button class="btn dark" data-acct="google" data-google tabindex="-1"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-    <button class="btn light dock-tg" data-acct="login" tabindex="-1" aria-label="Log in with Telegram"><span class="tg-ico" aria-hidden="true"></span><span class="dock-tgl">Log in with Telegram</span></button>
+    <button class="btn dark" data-acct="google" data-google data-out tabindex="-1"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+    <button class="btn light dock-tg" data-acct="login" data-out tabindex="-1" aria-label="Log in with Telegram"><span class="tg-ico" aria-hidden="true"></span><span class="dock-tgl">Log in with Telegram</span></button>
+    <a class="btn dark" href="home.html" data-in data-into tabindex="-1">Open isatprep</a>
   </div>
 
   <noscript><p class="nojs">isatprep needs JavaScript to log in. Please open the link in Chrome or Safari.</p></noscript>
   <script src="js/config.js?v=d4b8acef40"></script>
-  <script src="js/account.js?v=5cf70ba6a3"></script>
+  <script src="js/account.js?v=b0b331c3af"></script>
   <script src="js/catalog.js?v=b6790c5ac5"></script>
-  <script src="js/welcome.js?v=a862de5bda"></script>
+  <script src="js/welcome.js?v=e00def4286"></script>
 </body>
 </html>

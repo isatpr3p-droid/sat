@@ -369,13 +369,20 @@
       return loggedIn(me);
     });
   }
-  // Landing page: already logged in → go on; a Telegram login in progress (phones leave for Telegram) → keep waiting.
+  // Landing page: a Telegram login in progress (phones leave for Telegram) → keep waiting ('waiting'). Logged in → stay
+  // and show the page signed in ('in'), unless another page sent the visitor here (?next=…): then go on ('away').
+  // No session → 'out'. A network error keeps the account this device already knows.
   function resume() {
     var pd = pending(); if (pd) { waitFor(pd); return Promise.resolve('waiting'); }
     return session().then(function (s) {
       if (!s || (s.user && s.user.is_anonymous)) return 'out';
-      return timeout(rpc('acct_me'), 8000).then(function (me) { if (!me) return 'out'; remember(me); location.replace(nextPage()); return 'in'; });
-    }).catch(function () { return 'out'; });
+      return timeout(rpc('acct_me'), 8000).then(function (me) {
+        if (!me) return 'out';
+        remember(me);
+        if (nextPage() !== 'home.html') { location.replace(nextPage()); return 'away'; }
+        return 'in';
+      });
+    }).catch(function () { return ME ? 'in' : 'out'; });
   }
   function recheck() {
     session().then(function (s) {
