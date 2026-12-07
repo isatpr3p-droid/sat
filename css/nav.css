@@ -58,6 +58,32 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 @media (max-width: 560px) { .brandbar > .rb-actions { width: 100%; } }      /* phones: logo + icons on top, the page's buttons below */
 .brandbar .isat-dm { color: var(--l-ink, #141414) !important; border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
 
+/* ---- one header on every page: the logo on the left; on the right, 8px apart and always in this order:
+   [Battle: sound] Ranks, Messages, Music (in season, js/xmas.js), you. js/nav.js places them. */
+.isat-mu, .isat-me { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; box-sizing: border-box; margin-left: 8px; }
+.isat-mu { color: var(--ink, #141414); border: 1px solid var(--hair, #dcdcd6); background: var(--paper, #fff); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+.isat-mu svg { width: 17px; height: 17px; }
+.isat-mu .xm-eq { height: 14px; }
+.isat-mu:hover { border-color: var(--ink, #141414); }
+.isat-mu.on { color: #0f5c3e; border-color: #0f5c3e; }
+[data-theme="dark"] .isat-mu.on { color: #6cc79a; border-color: #6cc79a; }
+.isat-mu:focus-visible, .isat-me:focus-visible { outline: 2px solid #0f5c3e; outline-offset: 2px; }
+.isat-me { background: var(--l-fog, #eeeee9); border: 1px solid var(--l-hair, #dcdcd6); color: var(--l-ink, #141414) !important; font: 600 14px/1 "Geist", system-ui, -apple-system, sans-serif; text-decoration: none !important; }
+.brandbar .isat-mu { color: var(--l-ink, #141414); border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
+.brandbar { column-gap: 0; }
+.brandbar > .wordmark { margin-right: auto; }
+.brandbar > :not(.wordmark) { margin-left: 8px !important; }
+@media (max-width: 560px) { .brandbar > .rb-actions { margin-left: 0 !important; } }
+.app.stk .brandbar > .snd-pill { width: 34px; height: 34px; padding: 0; border-width: 1px; border-radius: 50%; display: grid; place-items: center; }
+.app.stk .brandbar > .snd-pill span { display: none; }
+@media (max-width: 899px) {
+  .top { column-gap: 0; }
+  .top:has(.me) > .logo { margin-right: auto; }               /* not the admin page, which has its own label there */
+  .top > .isat-rk, .top > .isat-dm, .top > .isat-mu, .top > .me { margin-left: 8px !important; }
+}
+@media (min-width: 900px) { .isat-rk + .isat-mu, .top:has(.dnav a[href="messages.html"]) .isat-mu { margin-left: auto; } }
+.isat-mu + .me { margin-left: 8px; }
+
 /* ---- quiet page transitions (browsers with cross-page View Transitions; others just switch pages as before)
    The old page fades out fast, the new one fades in rising 6px. The header and the bottom tabs stay put. */
 @view-transition { navigation: auto; }

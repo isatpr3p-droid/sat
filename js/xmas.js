@@ -283,12 +283,14 @@
     b.classList.toggle('on', on && M.playing);
     M.ui.querySelector('.xm-msw').setAttribute('aria-checked', String(on));
     var hint = M.ui.querySelector('.xm-mhint');
-    hint.textContent = on && !M.playing ? 'Tap anywhere on the page to start it.' : 'Drag the button to move it.';
+    hint.textContent = on && !M.playing ? 'Tap anywhere on the page to start it.' : M.ui.classList.contains('docked') ? '' : 'Drag the button to move it.';
     var tk = TRACKS[M.idx];
     M.ui.querySelector('.xm-mnow b').textContent = tk.t;
     M.ui.querySelector('.xm-mnow small').textContent = tk.a || ('Song ' + (M.idx + 1) + ' of ' + N);
     var items = M.ui.querySelectorAll('.xm-mlist button');
     for (var i = 0; i < items.length; i++) { if (i === M.idx) items[i].setAttribute('aria-current', 'true'); else items[i].removeAttribute('aria-current'); }
+    paintDock();                                         // the header buttons: this page's and the framed page's
+    try { var fw = IsatXmas.frame && IsatXmas.frame.contentWindow; if (fw && fw.IsatXmas && fw.IsatXmas.paintDock) fw.IsatXmas.paintDock(); } catch (e) { }
   }
   function escH(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function buildMusic() {
@@ -319,7 +321,8 @@
       if (musicWanted()) { sset(MK, 'off'); pause(); } else { sset(MK, null); play(); }
       paintMusic();
     });
-    function openPanel(o) { panel.hidden = !o; btn.setAttribute('aria-expanded', String(o)); }
+    function openPanel(o) { if (!o && !panel.hidden) M.closedAt = Date.now(); panel.hidden = !o; btn.setAttribute('aria-expanded', String(o)); }
+    M.open = openPanel;
     // drag to move; a tap without moving opens the panel
     var st = null;
     btn.addEventListener('pointerdown', function (e) {
@@ -345,11 +348,64 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openPanel(false); });
     var p = savedPlace(); placeMusic(p.x, p.y); paintMusic();
   }
+  /* ---------------------------------------------------------------- the music button sits in the page header
+     (next to Ranks and Messages; js/nav.js keeps the order), not floating over the page. Every page, the host or the one
+     in its frame, draws its own header button; a tap opens the host's panel right under it. A page with no header
+     (the word games) gets the old floating button. */
+  function headerOf(doc) { return doc.querySelector('#app .top') || doc.querySelector('#app.stk .brandbar'); }
+  function paintDock() {
+    var b = document.querySelector('.isat-mu'); if (!b) return;
+    var st; try { st = (SH || IsatXmas).musicState(); } catch (e) { st = { on: musicWanted(), playing: false }; }
+    var k = !st.on ? 'm' : st.playing ? 'p' : 's';
+    if (b.getAttribute('data-st') === k) return;         // only touch the page when something changed
+    b.setAttribute('data-st', k);
+    b.innerHTML = k === 'm' ? MUTE : k === 'p' ? BARS : NOTE;
+    b.classList.toggle('on', k === 'p');
+    b.setAttribute('aria-label', k === 'p' ? 'Music is playing. Music controls' : 'Background music');
+  }
+  IsatXmas.paintDock = paintDock;
+  var scrollHooked = false;
+  function dock() {
+    var h = document.body && headerOf(document), b = h && h.querySelector('.isat-mu');
+    if (!(IsatXmas.on() && screenAllowed()) || !h) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'isat-mu'; b.setAttribute('aria-haspopup', 'dialog');
+      b.addEventListener('click', function () { try { (SH || IsatXmas).musicPanel(b); } catch (e) { } });
+      if (window.IsatNav && IsatNav.place) IsatNav.place(h, b); else h.appendChild(b);
+    }
+    paintDock();
+    if (!scrollHooked) { scrollHooked = true; addEventListener('scroll', function () { try { (SH || IsatXmas).musicClose(); } catch (e) { } }, { passive: true }); }
+  }
+  function frameDoc() { try { return IsatXmas.frame && IsatXmas.frame.contentDocument; } catch (e) { return null; } }
+  function setDocked() {                                 // host only: hide the floating button while a header button is on screen
+    if (!M.ui) return;
+    var d = IsatXmas.shell ? frameDoc() : document, on = !!(d && d.querySelector('.isat-mu')), was = M.ui.classList.contains('docked');
+    if (on === was) return;
+    M.ui.classList.toggle('docked', on);
+    if (M.open) M.open(false);
+    if (!on) { var p = savedPlace(); placeMusic(p.x, p.y); }
+    paintMusic();
+  }
+  IsatXmas.redock = function () { setDocked(); };
+  IsatXmas.musicState = function () { return { on: musicWanted(), playing: !!M.playing }; };
+  IsatXmas.musicClose = function () { if (M.ui && M.open && M.ui.classList.contains('docked')) M.open(false); };
+  IsatXmas.musicPanel = function (anchor) {
+    if (!M.ui) buildMusic();
+    setDocked();
+    var panel = M.ui.querySelector('.xm-mpanel');
+    if (!panel.hidden || Date.now() - (M.closedAt || 0) < 400) { M.open(false); return; }   // a second tap on the button closes it
+    var r = anchor.getBoundingClientRect();             // the frame fills the window, so its page's coordinates are ours too
+    M.ui.hidden = false; M.ui.style.left = r.left + 'px'; M.ui.style.top = r.top + 'px';
+    M.ui.classList.toggle('xm-right', r.left + r.width / 2 > innerWidth / 2); M.ui.classList.remove('xm-low');
+    M.open(true);
+  };
   function music() {
-    if (SH) { try { SH.frameAllow(IsatXmas.on() && screenAllowed()); SH.frameSync(); } catch (e) { } return; }
+    dock();
+    if (SH) { try { SH.frameAllow(IsatXmas.on() && screenAllowed()); SH.frameSync(); SH.redock(); } catch (e) { } return; }
     var ok = musicAllowed();
     if (ok && !M.ui) buildMusic();
     if (M.ui) M.ui.hidden = !ok;
+    setDocked();
     if (!ok || document.hidden) pause(); else if (musicWanted() && (M.t.length || navigator.userActivation && navigator.userActivation.hasBeenActive)) play();
   }
   IsatXmas.kick = function () { onGesture(); };
@@ -381,7 +437,7 @@
     var f = IsatXmas.frame; if (!f) return;
     try { if (f.contentWindow.location.href !== location.href) f.contentWindow.location.replace(location.href); } catch (e) { }
   });
-  addEventListener('blur', function () { if (M.ui && IsatXmas.shell) { var pn = M.ui.querySelector('.xm-mpanel'); if (pn && !pn.hidden) { pn.hidden = true; M.ui.querySelector('.xm-mbtn').setAttribute('aria-expanded', 'false'); } } });
+  addEventListener('blur', function () { if (M.ui && IsatXmas.shell && M.open) M.open(false); });
   // link clicks (after the page's own handlers)
   addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

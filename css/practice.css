@@ -444,3 +444,6 @@ body.has-tabbar .sk-bar { bottom: calc(70px + env(safe-area-inset-bottom)); padd
 /* figures from question packs (images, loaded when the question opens) */
 .qfig { display: block; max-width: 100%; height: auto; margin: 4px auto 14px; border-radius: 4px; }
 .tile.w4 { font-size: 11px; letter-spacing: -.02em; }
+
+/* Signed in (no name form): on phones the start card comes first, the "How it works" notes after it */
+@media (max-width: 899px) { .welcome .hero > div.start-card { order: -1; } }

@@ -65,6 +65,7 @@
       var d = lm.data, me = d && d.me;
       c.innerHTML = '<div class="cap">' + esc(mockName(lm.id)) + (d ? ' · ' + d.n + ' finished' : '') + '</div>' + mini(d && d.top, 'm') +
         '<p class="rk-you">' + (me ? 'You’re <b>#' + me.pos + '</b> of ' + d.n + ' with ' + me.total + '. <a class="tl" href="ranks.html#mock=' + encodeURIComponent(lm.id) + '">See the full board</a>'
+          : window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember() ? 'Members of the marathon take the daily mocks. <a class="tl" href="index.html">Unlock them</a>'
           : 'Finish it to get your place. <a class="tl" href="ranks.html#mock=' + encodeURIComponent(lm.id) + '">See the board</a>') + '</p>';
     }, function () { var c = document.getElementById('rkM'); if (c) c.innerHTML = '<div class="cap">Latest mock</div><p class="rk-none">Couldn’t load the board.</p>'; });
     boardBattle('week').then(function (b) {

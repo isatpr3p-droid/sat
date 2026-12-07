@@ -387,7 +387,7 @@
     var doms = DOMS[sec].concat(list.map(function (r) { return r.dom; }).filter(function (d, i, a) { return DOMS[sec].indexOf(d) < 0 && a.indexOf(d) === i; }));
     var mc = mockCount(sec), pc = packCount(sec);
     $app.className = 'app page stk';
-    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="' + (P.user ? 'go' : 'home') + '">' + I.chevLeft + ' Back</button></div></header>' +
+    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="home.html">' + wordmark() + '</a><div class="rb-actions"><button class="btn ghost" data-action="' + (P.user ? 'go' : 'home') + '">' + I.chevLeft + ' Back</button></div></header>' +
       '<main class="results skills-page">' +
       '<section class="sk-hero"><div class="eyebrow">' + I.target + ' Weak areas</div><h1>What do you want to work on?</h1>' +
         '<p>Pick one skill or a few. You’ll only get questions from those skills, starting with the ones you haven’t tried.' + (mc || pc ? ' Includes ' + [mc ? mc + ' from past mocks' : '', pc ? pc + ' from Question bank 2' : ''].filter(Boolean).join(' and ') + '.' : '') + '</p></section>' +
@@ -430,9 +430,16 @@
   function screenWelcome() {
     stopTicker();
     $app.className = 'app page stk';
+    // Signed in (Google or Telegram): the account already knows who this is, so no name form; straight to the start card.
+    var acct = !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me());
+    if (!P.user && acct) {
+      var an = (Store.get('isatprep:name') || IsatAccount.displayName() || '').trim().replace(/\s+/g, ' ');
+      if (an.length >= 2) { P.user = { name: an.slice(0, 40), tg: (IsatAccount.username() || '').slice(0, 32) }; P.sync.dirty = true; save(); }
+    }
     var u = P.user, done = doneCount('rw') + doneCount('math');
     var rules = [
-      [I.shield, 'Use your real name and Telegram username', 'Your progress is saved under it, and it’s how you appear on the leaderboard.'],
+      acct ? [I.shield, 'Saved to your account', 'Every answer is saved to your account, so your progress follows you to any phone or laptop.']
+        : [I.shield, 'Use your real name and Telegram username', 'Your progress is saved under it, and it’s how you appear on the leaderboard.'],
       [I.unlock, 'Nothing is locked', 'Pick any question, in any order, and come back to it as many times as you like.'],
       [I.bot, 'Use the built-in AI tutor', 'Stuck? Ask the tutor for a hint. No outside AI or answer keys: the point is to learn.'],
       [I.send, 'Share your report', 'Finish a section and post your report in the channel.']
@@ -443,14 +450,14 @@
     var form;
     if (u) {
       form = '<div class="start-card" id="startForm">' +
-        '<h2>Welcome back, ' + esc(u.name.split(' ')[0]) + '!</h2>' +
-        '<div class="wb-stats"><div><b>' + done + '</b><span>questions done</span></div><div><b>' + pct(correctCount('rw') + correctCount('math'), done) + '%</b><span>correct</span></div><div><b>' + P.best + '</b><span>best streak</span></div></div>' +
+        '<h2>' + (done ? 'Welcome back, ' + esc(u.name.split(' ')[0]) + '!' : 'Ready when you are, ' + esc(u.name.split(' ')[0]) + '.') + '</h2>' +
+        (done ? '<div class="wb-stats"><div><b>' + done + '</b><span>questions done</span></div><div><b>' + pct(correctCount('rw') + correctCount('math'), done) + '%</b><span>correct</span></div><div><b>' + P.best + '</b><span>best streak</span></div></div>' : '') +
         '<span class="field-lbl">Mode</span>' + modes +
-        '<button class="btn primary big block" data-action="go">Continue practicing ' + I.chevRight + '</button>' +
+        '<button class="btn primary big block" data-action="go">' + (done ? 'Continue practicing' : 'Start practicing') + ' ' + I.chevRight + '</button>' +
         '<button class="btn ghost block" data-action="skills">' + I.target + ' Practice my weak areas</button>' +
         '<button class="btn ghost block" data-action="report">' + I.chart + ' My report</button>' +
         '<a class="btn ghost block" href="battle.html">' + I.swords + ' Battle Mode</a>' +
-        '<p class="fine">' + I.info + '<span>Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></span></p>' +
+        (acct ? '' : '<p class="fine">' + I.info + '<span>Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></span></p>') +
         '</div>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
@@ -465,7 +472,7 @@
         '<p class="fine">' + I.laptop + '<span>Works on laptops and phones. Your progress is saved on this device.</span></p>' +
         '</form>';
     }
-    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a>' + themeBtn('theme-pill') + '</header>' +
+    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="home.html">' + wordmark() + '</a></header>' +
       '<main class="welcome">' +
       '<section class="hero">' +
         '<div class="hero-copy">' +
@@ -885,7 +892,7 @@
     var rep = reportSec;
     var A = rep === 'rw' ? R : M;
     $app.className = 'app page stk';
-    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + themeBtn('theme-pill') + '<button class="btn ghost" data-action="go">' + I.chevLeft + ' Back to practice</button></div></header>' +
+    $app.innerHTML = '<header class="brandbar"><a class="wordmark" href="home.html">' + wordmark() + '</a><div class="rb-actions"><button class="btn ghost" data-action="go">' + I.chevLeft + ' Back to practice</button></div></header>' +
       '<main class="results report">' +
       '<section class="score-hero rep-hero"><div><div class="eyebrow light">' + I.chart + ' My report</div><h1>' + esc(name.split(' ')[0] || 'Your') + '’s progress</h1>' +
         '<p>' + done + ' of ' + (R.total + M.total) + ' questions done · <b>' + pct(ok, done) + '%</b> correct on the first try · ' + fmtLong(R.ms + M.ms) + ' practiced · best streak ' + P.best + '.</p>' +

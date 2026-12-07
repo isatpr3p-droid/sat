@@ -64,10 +64,15 @@
   // The header that gets the Messages and Ranks icons: .top on Home/Mocks/Me/Community, or the brand bar of the mock,
   // Practice and Battle screens that show the bottom tab bar (that bar has no Messages or Ranks tab).
   function headerEl() { return document.querySelector('#app .top') || document.querySelector('#app.stk .brandbar'); }
+  // The header icons always come in this order, whatever order the scripts add them in: Ranks, Messages, Music (js/xmas.js),
+  // then you. On the mock, Practice and Battle brand bars they go before the page's own buttons (.rb-actions).
+  var ORDER = ['isat-rk', 'isat-dm', 'isat-mu', 'isat-me', 'me'];
+  function rankOf(n) { for (var i = 0; i < ORDER.length; i++) if (n.classList && n.classList.contains(ORDER[i])) return i; return -1; }
   function placeIcon(host, el) {
-    var pill = host.querySelector(':scope > .rb-actions') || host.querySelector('.theme-pill');   // next to the logo row, before the page's own buttons
-    if (host.classList.contains('brandbar') && pill) { var dm = host.querySelector(':scope > .isat-dm'); host.insertBefore(el, el.className.indexOf('isat-rk') === 0 && dm ? dm : pill); }
-    else host.insertBefore(el, host.querySelector('.isat-dm') && el.className.indexOf('isat-rk') === 0 ? host.querySelector('.isat-dm') : host.querySelector('.me'));
+    var r = rankOf(el), before = null, kids = host.children;
+    for (var i = 0; i < kids.length; i++) if (rankOf(kids[i]) > r) { before = kids[i]; break; }
+    if (!before && host.classList.contains('brandbar')) before = host.querySelector(':scope > .rb-actions') || host.querySelector(':scope > .theme-pill:not(.snd-pill)');
+    host.insertBefore(el, before);
   }
   function paintDm() {
     if (!accountsOn()) return;
@@ -154,9 +159,23 @@
     var a = document.createElement('a'); a.className = 'isat-rk' + (ACTIVE === 'ranks' ? ' on' : ''); a.href = 'ranks.html'; a.setAttribute('aria-label', 'Ranks'); a.innerHTML = TROPHY;
     placeIcon(top, a);
   }
+  // You: the round initial that opens Me. Home, Mocks, Me and the other hub pages draw it themselves (.me); the Practice
+  // and Battle brand bars get it here, so every header ends the same way. The mock's own screens keep their Night button.
+  function initial() {
+    var n = ''; try { n = localStorage.getItem('isatprep:name') || ''; } catch (e) { }
+    if (!n.trim() && window.IsatAccount && IsatAccount.me()) n = IsatAccount.displayName();
+    return (n.trim().charAt(0) || '?').toUpperCase();
+  }
+  function paintMe() {
+    if (page !== 'practice.html' && page !== 'battle.html') return;
+    var top = document.querySelector('#app.stk .brandbar');
+    if (!top || top.querySelector('.isat-me')) return;
+    var a = document.createElement('a'); a.className = 'isat-me'; a.href = 'profile.html'; a.setAttribute('aria-label', 'Your profile'); a.textContent = initial();
+    placeIcon(top, a);
+  }
   var appR = document.getElementById('app');
-  if (appR && window.MutationObserver) new MutationObserver(paintRk).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  paintRk();
+  if (appR && window.MutationObserver) new MutationObserver(function () { paintRk(); paintMe(); }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  paintRk(); paintMe();
 
-  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound };
+  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon };
 })();

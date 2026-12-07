@@ -124,6 +124,11 @@ html.xmas .today::before, html.xmas .app.stk .start-card::before, html.xmas .app
 .xm-mhint { display: block; color: var(--xm-s); font-size: 12px; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .xm-eq i { animation: none; transform: scaleY(.7); } }
 @media print { .xm-music { display: none; } }
+/* docked: the music button is in the page header (js/xmas.js dock); this box only holds the panel under it */
+.xm-music.docked { width: 34px; height: 34px; pointer-events: none; }
+.xm-music.docked .xm-mbtn { visibility: hidden; }
+.xm-music.docked .xm-mpanel { top: 42px; pointer-events: auto; }
+.xm-mhint:empty { display: none; }
 
 /* ------------------------------------------------------------------ the page that keeps the music playing (js/xmas.js):
    it hides its own content and shows the next pages in a full-window frame; the music button stays on top */

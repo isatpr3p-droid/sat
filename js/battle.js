@@ -239,7 +239,7 @@
   }
   function brandbar() {
     return (DEMO ? '<div class="demo-bar"><b>Preview</b> Online modes are simulated here. Nobody else sees this.</div>' : '') +
-      '<header class="brandbar"><a class="wordmark" href="practice.html">' + wordmark() + '</a><div class="rb-actions">' + soundBtn() + themeBtn('theme-pill') + '<a class="btn ghost" href="practice.html">' + I.book + ' Practice</a></div></header>';
+      '<header class="brandbar"><a class="wordmark" href="home.html">' + wordmark() + '</a>' + soundBtn() + '</header>';
   }
   // timers that belong to the current screen (cleared when the screen changes)
   var timers = [];

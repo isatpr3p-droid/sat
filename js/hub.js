@@ -123,6 +123,28 @@
       .filter(function (g) { return g.t >= 4; }).sort(function (a, b) { return a.p - b.p; }).slice(0, 3);
   }
   function ACC() { return window.IsatAccount && IsatAccount.on() && IsatAccount.me() ? IsatAccount.me() : null; }
+  // Signed in with Google but not in the Telegram marathon: Practice, Vocabulary, Battle and Community are theirs,
+  // the daily mocks are not, so Home and Mocks lead with what is open to them.
+  function guest() { return !!(ACC() && IsatAccount.isMember && !IsatAccount.isMember()); }
+  function vocabLearned() {
+    var V = json('isatprep:vocab:v1'), n = 0;
+    if (V && V.w) Object.keys(V.w).forEach(function (k) { var s = V.w[k]; if (s && s[2] >= 3) n++; });
+    return n;
+  }
+  function startCard(pr) {
+    var n = pr.answered;
+    return '<section class="today s-open">' +
+      '<div class="td-main"><div class="cap kick">' + (n ? 'Keep going' : 'Start here') + '</div><h2>' + (n ? 'Back to practice.' : 'Practice SAT questions.') + '</h2>' +
+      '<p>' + (n ? 'You’ve answered ' + n + (n === 1 ? ' question' : ' questions') + ' so far. Pick up where you left off.'
+        : 'Reading &amp; Writing and Math, easy to hard, with an AI tutor when you’re stuck. Any question, in any order.') + '</p></div>' +
+      '<div class="td-kv"><div class="kv"><span>Questions</span><b>3,600+</b></div><div class="kv"><span>Sections</span><b>R&amp;W, Math</b></div><div class="kv"><span>AI tutor</span><b>Built in</b></div></div>' +
+      '<div class="td-act"><a class="btn" href="practice.html">' + (n ? 'Continue practicing' : 'Start practicing') + '</a></div></section>';
+  }
+  function unlockCard() {
+    return '<section class="unlock"><h3>Daily full mocks</h3>' +
+      '<p>A full adaptive SAT every day, with a score and a leaderboard. Free for members of our Telegram marathon: join the group and the channel, then log in with Telegram once.</p>' +
+      '<a class="btn line" href="index.html">Unlock daily mocks</a></section>';
+  }
   function name() {
     var n = (get('isatprep:name') || '').trim();
     if (!n) { var b = json('isatprep:battle:profile'); n = b && b.nick ? b.nick : ''; }
@@ -202,18 +224,21 @@
     var byFinish = done.slice().sort(function (a, b) { return (a.finishedAt || 0) - (b.finishedAt || 0); });
     var last = byFinish[byFinish.length - 1], prev = byFinish[byFinish.length - 2];
     var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
+    var gst = guest();
 
     var sub;
-    if (!tm) sub = 'Welcome to isatprep.';
+    if (gst) sub = 'Practice, Vocabulary and Battle are open to you. Here’s a good place to start.';
+    else if (!tm) sub = 'Welcome to isatprep.';
     else if (tm.st === 'done') sub = 'Mock #' + tm.e.n + ' is done. Nice work.';
     else if (tm.st === 'testing') sub = 'You have a mock in progress.';
     else if (tm.st === 'closed') sub = 'Today’s mock has closed.';
     else if (tm.st === 'soon') sub = 'Mock #' + tm.e.n + ' opens ' + fmtWhen(tm.e.opensAt) + '.';
-    else sub = 'Mock #' + tm.e.n + ' is open' + (tm.e.tag ? ', and it’s the ' + esc(String(tm.e.tag).toLowerCase()) + ' one' : '') + '.';
+    else sub = 'Mock #' + tm.e.n + ' is open today.';
 
     // Today panel: what it is | key facts | the button
     var today = '';
-    if (tm) {
+    if (gst) today = startCard(pr);
+    else if (tm) {
       var e = tm.e, kick, h2, p, kv = [], cta, clock = '';
       var hrs = Math.floor(e.minutes / 60) + 'h ' + (e.minutes % 60) + 'm';
       if (tm.st === 'done') {
@@ -254,6 +279,11 @@
     else { bval = '—'; bsub = 'No battles yet'; }
     var m3 = cell('Battle rank', bval, '<p class="sub">' + bsub + ' · <a class="tl" href="battle.html">' + (bt && bt.battles ? 'Play' : 'Start') + '</a></p>');
     var m4 = cell('Mocks done', done.length + ' of ' + list.length, '<p class="sub">' + (tm && (tm.st === 'open' || tm.st === 'testing') ? 'Next: Mock #' + tm.e.n : 'A new one every day') + '</p>');
+    if (gst) {
+      var vw = vocabLearned();
+      m1 = cell('Words learned', vw, '<p class="sub">' + (vw ? 'Keep them coming' : 'Play a word game') + ' · <a class="tl" href="vocab.html">Vocab</a></p>');
+      m4 = cell('Practice', pr.answered + ' answered', '<p class="sub">' + (pr.answered ? Math.round(pr.ok / pr.answered * 100) + '% right' : 'Start with one question') + ' · <a class="tl" href="practice.html">Go</a></p>');
+    }
 
     // Weak spots
     var weak = weakAreas(list), wk;
@@ -270,9 +300,11 @@
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
       '<div class="cap">' + todayLine() + '</div>' +
       '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.</h1><p class="sub">' + sub + '</p>' +
-      today + '<div id="rkHome"></div>' + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + '<div id="rkTalk"></div>' +
-      '<div class="two">' + hist + wk + '</div>' +
-      '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>' +
+      (gst ? today + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' +
+          (done.length ? '<div class="two">' + hist + wk + '</div>' : '')
+        : today + '<div id="rkHome"></div>' + '<section class="metrics">' + m1 + m2 + m3 + m4 + '</section>' + '<div id="rkTalk"></div>' +
+          '<div class="two">' + hist + wk + '</div>' +
+          '<div class="panel"><h3>Your mocks <a class="tl" href="mocks.html">See all</a></h3>' + mockTable(list.slice().reverse().slice(0, 5)) + '</div>') +
       '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
     if (window.IsatRanks) { IsatRanks.homeCard(document.getElementById('rkHome')); IsatRanks.talkCard(document.getElementById('rkTalk')); tour(); }
   }
@@ -339,7 +371,8 @@
     } else {
       var meta = fmtDay(e.date) + (e.questions ? ' · ' + e.questions + ' Qs' : '') + (e.minutes ? ' · ' + dur(e.minutes) : '');
       body = '<div class="mc-t">' + esc(e.label) + '</div><div class="mc-meta">' + meta + '</div><div class="mc-note">' + esc(s.note) + '</div>';
-      btn = s.act ? '<a class="mc-btn' + (primary ? ' pri' : '') + (m.st === 'testing' ? ' warn' : '') + '" href="' + m.href + '">' + s.act + (primary ? ' <span aria-hidden="true">→</span>' : '') + '</a>'
+      var act = s.act && guest() && m.st === 'open' ? 'Unlock' : s.act;
+      btn = act ? '<a class="mc-btn' + (primary ? ' pri' : '') + (m.st === 'testing' ? ' warn' : '') + '" href="' + m.href + '">' + act + (primary ? ' <span aria-hidden="true">→</span>' : '') + '</a>'
         : '<span class="mc-btn off">' + s.pill + '</span>';
     }
     return '<article class="mc mc-' + m.st + (primary && m.st !== 'testing' ? ' hot' : '') + '">' + head + body + btn + '</article>';
@@ -363,6 +396,7 @@
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('mocks') +
       '<div class="cap">' + esc(todayLine()) + '</div>' +
       '<h1 class="hello">Mocks</h1><p class="sub">A new full SAT every day. Pick one to start, continue or review.</p>' +
+      (guest() ? unlockCard() : '') +
       '<section class="mstats">' +
         stat('Done', done.length + '<small>/' + list.length + '</small>', '<div class="mc-bar one"><i class="rw" style="width:' + pct + '%"></i></div>') +
         stat('Best', best.score || '—', '<small>' + (best.score ? 'Mock ' + pad2(best.e.n) : 'No score yet') + '</small>') +

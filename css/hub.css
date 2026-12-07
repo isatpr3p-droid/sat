@@ -85,6 +85,13 @@ h1.hello { font-size: clamp(32px, 5.4vw, 48px); font-weight: 500; letter-spacing
   .metrics .m:nth-child(n+3) { border-top: 0; }
 }
 
+/* Google accounts outside the marathon: what unlocks the daily mocks (js/hub.js unlockCard) */
+.unlock { background: var(--paper); border: 1px solid var(--hair); border-radius: 10px; padding: 22px; display: grid; gap: 12px; justify-items: start; margin-bottom: 28px; }
+.unlock h3 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+.unlock p { color: var(--soft); margin: 0; max-width: 60ch; }
+.btn.line { background: transparent; color: var(--ink) !important; }
+.btn.line:hover { opacity: 1; background: var(--bg); }
+
 /* panels, chart, weak spots */
 .two { display: grid; gap: 28px; margin-bottom: 28px; }
 @media (min-width: 900px) { .two { grid-template-columns: 1.3fr 1fr; gap: 40px; margin-bottom: 40px; } }
