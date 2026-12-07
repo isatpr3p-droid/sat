@@ -1,7 +1,7 @@
 /* isatprep · landing page (welcome.html). Logged-out visitors from any page land here (account.js sends them with
    ?next=<page>). The login buttons use account.js ([data-acct="google"] / [data-acct="login"]). This file finishes a
-   Google sign-in (?code=…), fills in today's date, the latest mock and the live numbers, runs the routing slider and
-   the phone sign-in bar, and fades sections in. Snow, lights, hat, holly and stocking come from js/xmas.js + css/xmas.css. */
+   Google sign-in (?code=…), fills in the latest mock and the live numbers, runs the routing slider, the light/dark
+   switch and the phone sign-in bar, and fades tiles in as they scroll up. The winter snow comes from js/xmas.js. */
 (function () {
   'use strict';
   var A = window.IsatAccount, CFG = window.SAT_CONFIG || {};
@@ -37,7 +37,7 @@
   function isDark() { return root.getAttribute('data-theme') === 'dark'; }
   function paintTheme() {
     tb.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
-    if (meta) meta.setAttribute('content', isDark() ? '#121312' : '#f7f7f5');
+    if (meta) meta.setAttribute('content', isDark() ? '#0b0b0a' : '#fbfbfa');
   }
   tb.addEventListener('click', function () {
     var t = isDark() ? 'light' : 'dark';
@@ -50,25 +50,24 @@
   });
   paintTheme();
 
-  // the stocking hangs on the first sign-in button you can see (Google, or Telegram when Google is off)
-  var first = $$('.hero .cta .btn').filter(function (b) { return !b.hidden; })[0];
-  if (first) first.classList.add('xm-stocking');
-
-  /* ------------------------------------------------------------------ today's date and the latest mock */
-  try { $('#today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { }
+  /* ------------------------------------------------------------------ the latest mock */
   var cat = (window.SAT_CATALOG || []).slice().sort(function (a, b) { return (b.n || 0) - (a.n || 0); });
   if (cat.length) {
-    var last = cat[0], name = last.label && last.label !== 'Daily mock' ? last.label : '';
+    var last = cat[0];
     $('#nMocks').textContent = cat.length;
-    $('#liveMock span:last-child').textContent = 'Mock #' + last.n + ' is open' + (name ? ' · ' + name : '') + ' · ' + (last.questions || 98) + ' questions';
-    $('#repMock').textContent = 'Mock #' + last.n;
+    $('#liveMock span:last-child').textContent = 'Mock #' + last.n + ' is open · ' + (last.questions || 98) + ' questions';
+    $('#fMock').textContent = 'Mock #' + last.n + ' score';
   }
 
   /* ------------------------------------------------------------------ live numbers (rk_teaser: first names + initial only) */
   function noMembers() { $('#nMembers').hidden = true; $('.nums').classList.add('three'); }
+  function noLive() { noMembers(); $('#liveBoard').hidden = true; }
   function paintLive(t) {
     var c = (t && t.counts) || {};
-    if (+c.members > 0) $('#nMembers b').textContent = fmt(c.members); else noMembers();
+    if (+c.members > 0) {
+      $('#nMembers b').textContent = fmt(c.members);
+      $('#heroNote').textContent = 'Free forever · no card · ' + fmt(c.members) + ' students so far';
+    } else noMembers();
     $('#bActive').textContent = fmt(c.active); $('#bMocks').textContent = fmt(c.mocks); $('#bMsgs').textContent = fmt(c.messages);
     var row = function (list, val) {
       return '<ol>' + list.map(function (x) { return '<li><span class="bd-pos p' + x.pos + '">' + x.pos + '</span><span>' + esc(x.name) + '</span><b>' + esc(val(x)) + '</b></li>'; }).join('') + '</ol>';
@@ -78,8 +77,7 @@
       (mk.length ? '<div><span class="cap">' + (ent ? 'Mock #' + ent.n : 'Latest mock') + ' · top 3</span>' + row(mk, function (x) { return x.total; }) + '</div>' : '') +
       (bt.length ? '<div><span class="cap">Battle league · this week</span>' + row(bt, function (x) { return x.pts + ' pts'; }) + '</div>' : '');
   }
-  if (A && A.on()) A.teaser().then(paintLive, function () { noMembers(); $('#liveBoard').hidden = true; });
-  else { noMembers(); $('#liveBoard').hidden = true; }
+  if (A && A.on()) A.teaser().then(paintLive, noLive); else noLive();
 
   /* ------------------------------------------------------------------ adaptive routing slider (same rule and formula as the mock: js/core.js) */
   var SIM = { rw: { n: 27, cut: 18 }, math: { n: 22, cut: 15 } }, simSec = 'rw';
@@ -120,19 +118,20 @@
   }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
-  /* ------------------------------------------------------------------ bars fill once, sections fade in */
-  requestAnimationFrame(function () { requestAnimationFrame(function () { $('.rp-secs').classList.add('go'); }); });
-  if (calm || !('IntersectionObserver' in window)) { $('.sk').classList.add('go'); return; }
+  /* ------------------------------------------------------------------ tiles rise in as they scroll up (tiles in one row a beat apart); bars fill */
+  var sk = $('#skills');
+  if (calm || !('IntersectionObserver' in window)) { sk.classList.add('go'); return; }
   var io = new IntersectionObserver(function (es) {
     es.forEach(function (e) {
       if (!e.isIntersecting) return;
       e.target.classList.add('in'); io.unobserve(e.target);
-      var sk = e.target.querySelector && e.target.querySelector('.sk'); if (sk) sk.classList.add('go');
+      if (e.target.contains(sk)) setTimeout(function () { sk.classList.add('go'); }, 250);
     });
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
-  $$('.sec .head, .sec .card, .sec .plans > .card').forEach(function (el) {
-    var top = el.getBoundingClientRect().top;
-    if (top < innerHeight) { var sk = el.querySelector('.sk'); if (sk) sk.classList.add('go'); return; }   // already on screen: no fade
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.1 });
+  $$('.sec .head, .bento > .t, .plans > .plan, .faq-l, .final').forEach(function (el) {
+    if (el.getBoundingClientRect().top < innerHeight) { if (el.contains(sk)) sk.classList.add('go'); return; }   // already on screen: no fade
+    var sib = el.previousElementSibling, top = el.getBoundingClientRect().top;
+    if (sib && Math.abs(sib.getBoundingClientRect().top - top) < 40 && sib.classList.contains('rv')) el.style.transitionDelay = (parseFloat(sib.style.transitionDelay || 0) + .08) + 's';
     el.classList.add('rv'); io.observe(el);
   });
 })();

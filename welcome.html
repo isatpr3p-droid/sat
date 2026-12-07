@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="theme-color" content="#fbfbfa">
   <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('isatprep:theme')==='dark'?'dark':'light')}catch(e){}</script>
   <title>isatprep · A full Digital SAT every day, free</title>
   <meta name="description" content="Free Digital SAT prep: a full adaptive SAT mock every day, 3,600+ practice questions with an AI tutor, 1v1 battles and a 1,741-word vocabulary trainer.">
@@ -14,70 +14,58 @@
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/account.css?v=a6c51091b8">
-  <link rel="stylesheet" href="css/welcome.css?v=f4725afe2a">
+  <link rel="stylesheet" href="css/welcome.css?v=4ebd505658">
   <link rel="stylesheet" href="css/xmas.css?v=f6bc7bbe41">
   <script src="js/xmas.js?v=723538b0b7"></script>
 </head>
 <body class="wl" data-xm-snow>
   <a class="skip" href="#main">Skip to content</a>
 
-  <!-- ================================================================== header (the winter lights hang under it) -->
-  <header class="bar" data-xm-lights>
+  <!-- ================================================================== header -->
+  <header class="bar">
     <div class="wrap bar-in">
-      <a class="logo" href="#main" aria-label="isatprep home"><i aria-hidden="true"></i>isatprep</a>
+      <a class="brand" href="#main" aria-label="isatprep home"><i aria-hidden="true"></i>isatprep</a>
       <nav class="dnav" aria-label="Sections">
-        <a href="#mock">Daily mock</a><a href="#practice">Practice</a><a href="#battle">Battle</a><a href="#vocab">Vocabulary</a><a href="#faq">FAQ</a>
+        <a href="#mock">Daily mock</a><a href="#practice">Practice</a><a href="#play">Battle &amp; vocab</a><a href="#faq">FAQ</a>
       </nav>
       <div class="bar-r">
         <button class="tsw" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Light / dark">
           <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
           <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z"/></svg>
         </button>
-        <a class="btn sm ghost" href="#join">Log in</a>
+        <a class="pill-btn" href="#join">Log in</a>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <!-- ================================================================ hero -->
+    <!-- ================================================================ hero: one headline, two buttons, the test on a phone -->
     <section class="hero wrap">
-      <div class="hero-copy">
-        <p class="cap" id="today">Free Digital SAT prep</p>
-        <h1>A full SAT.<br>Every day. <span class="acc">Free.</span></h1>
-        <p class="lead">isatprep is a free Digital SAT platform. Take a full adaptive mock every day, drill 3,600+ practice questions with an AI tutor, battle other students 1v1 and learn 1,741 SAT words through games.</p>
-        <div class="cta">
-          <button class="btn google" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-          <button class="btn ink" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
-        </div>
-        <a class="live" href="#mock" id="liveMock"><span class="dot" aria-hidden="true"></span><span>A new full SAT opens every day</span></a>
+      <a class="eyebrow" href="#mock" id="liveMock"><span class="dot" aria-hidden="true"></span><span>A new full SAT opens every day</span></a>
+      <h1>The SAT.<br><span class="g2">Every day.</span></h1>
+      <p class="lead">A full adaptive Digital SAT every day, 3,600+ practice questions, an AI tutor and 1v1 battles. All free.</p>
+      <div class="cta">
+        <button class="btn dark" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+        <button class="btn light" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
       </div>
+      <p class="note" id="heroNote">Free forever · no card · works on your phone</p>
 
-      <div class="rp-stack">
-      <figure class="card report xm-holly" aria-label="Example score report">
-        <div class="rp-row rp-head strip"><span class="cap acc">Example score report</span><span class="cap" id="repMock">Daily SAT mock</span></div>
-        <div class="rp-row rp-total">
-          <b id="repTotal">1490</b><span>out of 1600</span>
+      <div class="stage" aria-label="Example: a question from the daily mock, on a phone">
+        <div class="float f1" aria-hidden="true"><small id="fMock">Mock score</small><strong>1490</strong><span class="up">▲ 60 since your first mock</span></div>
+        <div class="float f2" aria-hidden="true"><small>Math · Module 2</small><strong>Harder</strong><span class="up">You earned the hard module</span></div>
+        <div class="phone" aria-hidden="true">
+          <div class="scr">
+            <div class="notch"></div>
+            <div class="qh"><span>Section 1, Module 2</span><em>18:42</em></div>
+            <div class="qbar"><span class="qn">7</span><span class="mark">Mark for review</span></div>
+            <p class="qp">Although the novelist’s early works were dismissed by critics as <u>______</u>, her later books, with their intricate plots and layered characters, were widely praised for their depth.</p>
+            <p class="qq">Which choice completes the text with the most logical and precise word?</p>
+            <div class="ch"><div class="on"><b>A</b>superficial</div><div><b>B</b>profound</div><div><b>C</b>controversial</div><div><b>D</b>lengthy</div></div>
+            <div class="qf"><span>Question 7 of 27</span><b>Next</b></div>
+          </div>
         </div>
-        <div class="rp-row rp-secs">
-          <div><span>Reading &amp; Writing</span><b>740</b><i style="--w:90%"></i></div>
-          <div><span>Math</span><b>750</b><i style="--w:92%"></i></div>
-        </div>
-        <dl class="kv">
-          <div><dt>R&amp;W Module 2</dt><dd>Harder</dd></div>
-          <div><dt>Math Module 2</dt><dd>Harder</dd></div>
-          <div><dt>Today's rank</dt><dd>Top 5%</dd></div>
-        </dl>
-        <div class="rp-row rp-trend">
-          <div><span class="cap">Last 8 mocks</span><b class="acc">+170</b></div>
-          <svg viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
-            <polyline class="g" points="0,16 300,16"/><polyline class="g" points="0,40 300,40"/>
-            <polyline class="ln" points="4,58 46,50 88,52 130,38 172,32 214,26 256,16 296,8"/>
-            <circle cx="296" cy="8" r="3.5"/>
-          </svg>
-        </div>
-      </figure>
       </div>
     </section>
 
@@ -86,292 +74,260 @@
       <div class="nums">
         <div><b id="nMocks">10</b><span>full SAT mocks so far</span></div>
         <div><b>3,600+</b><span>practice questions</span></div>
-        <div><b>1,741</b><span>SAT words with games</span></div>
+        <div><b>1,741</b><span>SAT words, with games</span></div>
         <div id="nMembers"><b>—</b><span>students on isatprep</span></div>
       </div>
     </section>
 
-    <!-- ================================================================ 01 daily mock -->
+    <!-- ================================================================ 1 · the daily mock -->
     <section class="sec wrap" id="mock">
       <header class="head">
-        <p class="cap acc">01 · The daily mock</p>
-        <h2>It feels like test day. <span class="mute">Every day.</span></h2>
-        <p>A full-length, adaptive Digital SAT opens every day. Two modules per section, and how you do in Module 1 decides whether Module 2 is harder or easier, like the real test.</p>
+        <p class="kick">The daily mock</p>
+        <h2>Test day, <span class="g2">on repeat.</span></h2>
+        <p>A full-length adaptive Digital SAT opens every day. How you do in Module 1 decides whether Module 2 is harder or easier, just like the real test.</p>
       </header>
 
-      <div class="duo">
-        <div class="card sim" id="sim">
-          <div class="sim-top strip">
-            <span class="cap">Try it · routing</span>
+      <div class="bento">
+        <article class="t ink w2">
+          <div class="t-top"><b class="big">98 questions</b><p>Same sections, same timing, same adaptive modules. Your 400–1600 score shows the moment you submit.</p></div>
+          <div class="tl" aria-label="One mock, start to finish">
+            <div class="tl-bar" aria-hidden="true"><i style="--f:32"></i><i style="--f:32"></i><i class="brk" style="--f:10"></i><i class="m" style="--f:35"></i><i class="m" style="--f:35"></i></div>
+            <ul class="tl-l">
+              <li><b>Reading &amp; Writing</b><span>2 modules · 27 questions · 32 min each</span></li>
+              <li><b>Break</b><span>10 minutes</span></li>
+              <li><b>Math</b><span>2 modules · 22 questions · 35 min each</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="t w2 sim" id="sim">
+          <div class="sim-top">
+            <p class="t-lab">Try the routing</p>
             <div class="seg" role="tablist" aria-label="Section">
               <button role="tab" aria-selected="true" data-sec="rw">R&amp;W</button>
               <button role="tab" aria-selected="false" data-sec="math">Math</button>
             </div>
           </div>
-          <label class="sim-q" for="simR">Correct answers in Module 1</label>
-          <div class="sim-v"><b id="simV">21</b><span id="simT">/ 27</span></div>
-          <input type="range" id="simR" min="0" max="27" value="21" step="1">
-          <div class="sim-scale" aria-hidden="true"><span>0</span><span class="cut" id="simCut" style="--at:66.7%">cut-off 18</span><span id="simMax">27</span></div>
-          <dl class="kv">
-            <div><dt>Your Module 2</dt><dd id="simRoute">Harder</dd></div>
-            <div><dt>Section estimate</dt><dd id="simScore">~670</dd></div>
-          </dl>
-          <p class="fine" id="simNote">The estimate uses the mock's own scoring and assumes Module 2 goes the same way. An easier Module 2 caps the section at 630.</p>
-        </div>
+          <div class="sim-card">
+            <label class="sim-q" for="simR">Correct answers in Module 1</label>
+            <div class="sim-v"><b id="simV">21</b><span id="simT">/ 27</span></div>
+            <input type="range" id="simR" min="0" max="27" value="21" step="1">
+            <div class="sim-scale" aria-hidden="true"><span>0</span><span class="cut" id="simCut" style="--at:66.7%">cut-off 18</span><span id="simMax">27</span></div>
+            <div class="sim-out">
+              <div><span>Your Module 2</span><b id="simRoute">Harder</b></div>
+              <div><span>Section estimate</span><b id="simScore">~670</b></div>
+            </div>
+          </div>
+          <p class="fine" id="simNote">Uses the mock’s own scoring and assumes Module 2 goes the same way. An easier Module 2 caps the section at 630.</p>
+        </article>
 
-        <div class="card spec">
-          <div class="spec-h strip"><span class="cap">One mock, start to finish</span></div>
-          <ol class="spec-l">
-            <li><b>Reading &amp; Writing</b><span>2 modules · 27 questions · 32 min each</span></li>
-            <li><b>Break</b><span>10 minutes</span></li>
-            <li><b>Math</b><span>2 modules · 22 questions · 35 min each</span></li>
-            <li><b>Your score</b><span>400–1600, right after you submit</span></li>
-          </ol>
-          <dl class="kv">
-            <div><dt>Questions</dt><dd>98</dd></div>
-            <div><dt>Time</dt><dd>2h 14m</dd></div>
-            <div><dt>Format</dt><dd>Adaptive</dd></div>
-            <div><dt>Repeats between mocks</dt><dd>None</dd></div>
-          </dl>
-        </div>
+        <article class="t trend">
+          <div class="bars" aria-hidden="true"><i style="--h:38%"></i><i style="--h:46%"></i><i style="--h:42%"></i><i style="--h:58%"></i><i style="--h:63%"></i><i style="--h:71%"></i><i style="--h:80%"></i><i style="--h:92%"></i></div>
+          <p><b>Every mock, charted</b>Watch your score climb, mock after mock.</p>
+        </article>
+
+        <article class="t zero">
+          <b class="big">0</b>
+          <p><b>Repeated questions</b>Every mock is new. No question shows up twice.</p>
+        </article>
+
+        <article class="t w2 tools">
+          <p class="t-lab">Test-day tools, built in</p>
+          <ul class="chips">
+            <li>Desmos calculator</li><li>Reference sheet</li><li>Highlighter &amp; notes</li><li>Mark for review</li><li>Question navigator</li><li>Hideable timer</li>
+          </ul>
+          <p class="t-foot"><b>A full review after every mock.</b> Right answer, your answer, the explanation and your time on every question.</p>
+        </article>
       </div>
-
-      <ul class="card tools" aria-label="Test-day tools">
-        <li><b>Desmos calculator</b><span>Built into every Math question.</span></li>
-        <li><b>Reference sheet</b><span>The formulas you get on test day.</span></li>
-        <li><b>Highlighter and notes</b><span>Three colours, right on the passage.</span></li>
-        <li><b>Mark for review</b><span>Plus a navigator to jump between questions.</span></li>
-        <li><b>Real timer</b><span>Hide it whenever it stresses you.</span></li>
-        <li><b>Full review</b><span>Right answer, your answer, explanation and time on every question.</span></li>
-      </ul>
     </section>
 
-    <!-- ================================================================ 02 practice -->
+    <!-- ================================================================ 2 · practice -->
     <section class="sec wrap" id="practice">
-      <div class="split">
-        <header class="head">
-          <p class="cap acc">02 · Practice</p>
-          <h2>3,600+ questions <span class="mute">that find your weak spots.</span></h2>
-          <p>A big, deduplicated bank for Reading &amp; Writing and Math, sorted by domain, skill and difficulty, each with an explanation. Past mock questions join it once their answers open.</p>
-          <ul class="list">
-            <li><b>Weak areas.</b> isatprep reads your mocks and practice and suggests the three skills that need you most.</li>
-            <li><b>AI tutor.</b> Ask it to explain any question step by step, up to 8 questions a day.</li>
-            <li><b>Skill grid.</b> Your accuracy on every SAT skill, and a drill one tap away.</li>
-          </ul>
-        </header>
-        <figure class="card skills" aria-label="Example skill grid">
-          <div class="sk-h strip"><span class="cap">Your skills · example</span><span class="cap">accuracy</span></div>
-          <div class="sk">
+      <header class="head">
+        <p class="kick">Practice</p>
+        <h2>3,600+ questions. <span class="g2">Aimed at you.</span></h2>
+        <p>A big bank for Reading &amp; Writing and Math, sorted by skill and difficulty, with an explanation for every question. isatprep reads your mocks and points you at the skills that need you most.</p>
+      </header>
+
+      <div class="bento two">
+        <article class="t">
+          <p class="t-lab">Your skills · example</p>
+          <div class="panel sk" id="skills">
             <div class="sk-r"><span>Words in Context</span><b>86%</b><i style="--w:86%"></i></div>
             <div class="sk-r"><span>Transitions</span><b>71%</b><i style="--w:71%"></i></div>
             <div class="sk-r weak"><span>Command of Evidence</span><b>48%</b><i style="--w:48%"></i></div>
             <div class="sk-r"><span>Linear equations</span><b>92%</b><i style="--w:92%"></i></div>
             <div class="sk-r weak"><span>Circles</span><b>41%</b><i style="--w:41%"></i></div>
           </div>
-          <div class="tutor">
+          <p class="t-foot"><b>Weak areas, found for you.</b> Your accuracy on every SAT skill, and a drill one tap away.</p>
+        </article>
+
+        <article class="t">
+          <p class="t-lab">AI tutor</p>
+          <div class="chat">
             <div class="bub me">Why is it C and not B?</div>
-            <div class="bub ai"><span class="cap acc">AI tutor</span>B repeats the claim, but the question asks for evidence that <em>weakens</em> it. Only C shows the opposite result, so C is right.</div>
+            <div class="bub ai">B repeats the claim, but the question asks for evidence that <em>weakens</em> it. Only C shows the opposite result, so C is right.</div>
+            <div class="bub me">Got it. Is there a quick way to spot that?</div>
+            <div class="bub ai typing" aria-label="The tutor is typing"><i></i><i></i><i></i></div>
           </div>
-        </figure>
+          <p class="t-foot"><b>Hints, not just answers.</b> Ask it to explain any question step by step, up to 8 a day.</p>
+        </article>
       </div>
     </section>
 
-    <!-- ================================================================ 03 battle -->
-    <section class="sec wrap" id="battle">
-      <div class="split rev">
-        <header class="head">
-          <p class="cap acc">03 · Battle mode</p>
-          <h2>1v1 SAT battles. <span class="mute">Climb to 1600.</span></h2>
-          <p>Same questions for both players, against the clock. Correct and fast wins the round, streaks build combos, and every Quick Match moves your rank.</p>
-          <ul class="list">
-            <li><b>Quick Match</b> against a real student who is online now.</li>
-            <li><b>Challenge a friend</b> with a link, or warm up against a bot.</li>
-            <li><b>Weekly league</b> with XP, levels and badges.</li>
-          </ul>
-        </header>
-        <figure class="card vs" aria-label="Example battle">
-          <div class="vs-h strip"><span class="cap">Quick Match · Math</span><span class="cap">Round 7 / 10</span></div>
-          <div class="vs-pl">
-            <div class="vs-p"><span class="av">🦊</span><b>You</b><span class="cap">Gold II</span></div>
-            <div class="vs-sc"><b>6</b><i>:</i><b>4</b></div>
-            <div class="vs-p"><span class="av">🐼</span><b>Opponent</b><span class="cap">Gold I</span></div>
-          </div>
-          <div class="vs-tug" aria-hidden="true"><i style="--w:60%"></i></div>
-          <dl class="kv">
-            <div><dt>Combo</dt><dd>×3</dd></div>
-            <div><dt>This round</dt><dd class="acc">+30 XP</dd></div>
-          </dl>
-          <div class="ranks" aria-label="Ranks, lowest to highest">
-            <span>Bronze</span><span>Silver</span><span class="on">Gold</span><span>Diamond</span><span>Mythic</span><span>Legendary</span><span>1600</span>
-          </div>
-        </figure>
-      </div>
-    </section>
+    <!-- ================================================================ 3 · battle, vocabulary, community -->
+    <section class="sec wrap" id="play">
+      <header class="head">
+        <p class="kick">Battle · Vocabulary · Community</p>
+        <h2>Prep that feels <span class="g2">like a game.</span></h2>
+        <p>Battle other students 1v1, learn SAT words by playing, and study next to people who want it as much as you.</p>
+      </header>
 
-    <!-- ================================================================ 04 vocabulary -->
-    <section class="sec wrap" id="vocab">
-      <div class="split">
-        <header class="head">
-          <p class="cap acc">04 · Vocabulary</p>
-          <h2>1,741 SAT words. <span class="mute">Learned by playing.</span></h2>
-          <p>Pick a level, browse and save words with meanings and examples (some with Uzbek translations), then make them stick with two games.</p>
-          <ul class="list">
-            <li><b>Word Match.</b> Six words, six meanings, one clock.</li>
-            <li><b>Word Run.</b> A 3D runner: switch lanes and run through the gate with the right word.</li>
-            <li><b>Saved words.</b> Keep the ones you miss and come back to them.</li>
-          </ul>
-        </header>
-        <figure class="card word" aria-label="Example word">
-          <div class="wd">
-            <span class="cap">Level 1 · adjective</span>
+      <div class="bento two">
+        <article class="t" id="battle">
+          <p class="t-lab">1v1 battles</p>
+          <div class="panel vs">
+            <div class="vs-h"><span>Quick Match · Math</span><span>Round 7 of 10</span></div>
+            <div class="vs-pl">
+              <div class="vs-p"><span class="av">🦊</span><b>You</b><small>Gold II</small></div>
+              <div class="vs-sc"><b>6</b><i>:</i><b>4</b></div>
+              <div class="vs-p"><span class="av">🐼</span><b>Opponent</b><small>Gold I</small></div>
+            </div>
+            <div class="vs-tug" aria-hidden="true"><i style="--w:60%"></i></div>
+            <div class="vs-f"><span>Combo ×3</span><b>+30 XP</b></div>
+          </div>
+          <ul class="ranks" aria-label="Ranks, lowest to highest"><li>Bronze</li><li>Silver</li><li class="on">Gold</li><li>Diamond</li><li>Mythic</li><li>Legendary</li><li class="peak">1600</li></ul>
+          <p class="t-foot"><b>Same questions, against the clock.</b> Fast and correct wins the round. Climb a weekly league from Bronze to 1600.</p>
+        </article>
+
+        <article class="t" id="vocab">
+          <p class="t-lab">1,741 SAT words</p>
+          <div class="panel wd">
+            <small>Level 1 · adjective</small>
             <b>meticulous</b>
             <p>Extremely careful about details.</p>
             <p class="ex">“The scientist kept <em>meticulous</em> records of every experiment.”</p>
-            <p class="uz"><span class="cap">UZ</span>Puxta; Mayda-chuydasigacha sinchkov</p>
+            <p class="uz"><span>UZ</span>Puxta; Mayda-chuydasigacha sinchkov</p>
           </div>
-          <div class="gates">
-            <span class="cap">Word Run · run through the right gate</span>
+          <div class="gates" aria-label="Word Run example">
             <p>Lasting a very short time</p>
             <div><span>scarce</span><span class="ok">fleeting</span><span>candid</span></div>
           </div>
-        </figure>
-      </div>
-    </section>
+          <p class="t-foot"><b>Learn them by playing.</b> Word Match against the clock, and Word Run: switch lanes and run through the gate with the right word.</p>
+        </article>
 
-    <!-- ================================================================ 05 community -->
-    <section class="sec wrap" id="community">
-      <div class="split rev">
-        <header class="head">
-          <p class="cap acc">05 · Community</p>
-          <h2>Study next to people <span class="mute">who want it as much as you.</span></h2>
-          <p>Ask for help, share a score, swap tips. Every student has a profile, and you can message anyone on the site.</p>
-          <ul class="list">
-            <li><b>Community board</b> with posts, photos and upvotes.</li>
-            <li><b>Profiles</b> with streaks, posts and, if you choose, mock scores.</li>
-            <li><b>Messages</b> with replies, reactions, photos and shared questions.</li>
-          </ul>
-        </header>
-        <figure class="card board" id="liveBoard" aria-label="Live from isatprep">
-          <div class="bd-h strip"><span class="cap acc"><span class="dot" aria-hidden="true"></span>Live from isatprep</span></div>
-          <div class="bd-n">
-            <div><b id="bActive">—</b><span>active today</span></div>
-            <div><b id="bMocks">—</b><span>mocks finished</span></div>
-            <div><b id="bMsgs">—</b><span>messages today</span></div>
+        <article class="t ink w-all live" id="liveBoard">
+          <div class="live-h">
+            <div>
+              <p class="t-lab"><span class="dot" aria-hidden="true"></span>Live from isatprep</p>
+              <h3>Study with people who want it too.</h3>
+              <p>A community board, profiles with streaks, and messages with anyone on the site.</p>
+            </div>
+            <div class="live-n">
+              <div><b id="bActive">—</b><span>active today</span></div>
+              <div><b id="bMocks">—</b><span>mocks finished</span></div>
+              <div><b id="bMsgs">—</b><span>messages today</span></div>
+            </div>
           </div>
-          <div class="bd-l" id="bLists"></div>
-        </figure>
+          <div class="live-l" id="bLists"></div>
+        </article>
       </div>
     </section>
 
     <!-- ================================================================ join -->
     <section class="sec wrap" id="join">
       <header class="head">
-        <p class="cap acc">Join · free</p>
-        <h2>Two ways in. <span class="mute">Both free.</span></h2>
+        <p class="kick">Join free</p>
+        <h2>Two ways in. <span class="g2">Both free.</span></h2>
         <p>Start with Google in one tap. Join our Telegram marathon when you want the daily mocks too.</p>
       </header>
       <div class="plans">
-        <article class="card plan" data-google>
-          <span class="cap">With Google</span>
+        <article class="plan" data-google>
+          <p class="t-lab">With Google</p>
           <h3>Practice &amp; play</h3>
           <ul>
-            <li class="y">Practice bank with explanations</li>
-            <li class="y">AI tutor</li>
-            <li class="y">Battle mode and ranks</li>
-            <li class="y">Vocabulary and both games</li>
-            <li class="y">Community, profiles and messages</li>
-            <li class="y">Progress saved to your account</li>
+            <li>Practice bank with explanations</li>
+            <li>AI tutor</li>
+            <li>Battle mode and ranks</li>
+            <li>Vocabulary and both games</li>
+            <li>Community, profiles and messages</li>
+            <li>Progress saved to your account</li>
             <li class="n">Daily full SAT mocks</li>
           </ul>
-          <button class="btn google wide" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+          <button class="btn dark wide" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
         </article>
-        <article class="card plan main">
-          <div class="plan-top"><span class="cap acc">Marathon · Telegram</span><span class="tag">Most complete</span></div>
+        <article class="plan main">
+          <div class="plan-top"><p class="t-lab">Marathon · Telegram</p><span class="tag">Most complete</span></div>
           <h3>Everything, plus daily mocks</h3>
           <ul>
-            <li class="y">Everything in the Google plan</li>
-            <li class="y"><b>A full adaptive SAT every day</b></li>
-            <li class="y">Score reports and full reviews</li>
-            <li class="y">Daily and all-time leaderboards</li>
-            <li class="y">Past mock questions in Practice</li>
-            <li class="y">Older results come back automatically</li>
+            <li>Everything in the Google plan</li>
+            <li><b>A full adaptive SAT every day</b></li>
+            <li>Score reports and full reviews</li>
+            <li>Daily and all-time leaderboards</li>
+            <li>Past mock questions in Practice</li>
+            <li>Older results come back automatically</li>
           </ul>
           <ol class="steps">
             <li>Join our free <a id="grpLink" href="#" target="_blank" rel="noopener">marathon group</a> and <a id="chLink" href="https://t.me/isatprep" target="_blank" rel="noopener">channel</a>.</li>
             <li>Log in with Telegram. The bot checks both and logs you in.</li>
           </ol>
-          <button class="btn ink wide" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+          <button class="btn inv wide" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
           <p class="fine" data-google>Started with Google? Log in with Telegram once and the two get linked.</p>
         </article>
       </div>
     </section>
 
-    <!-- ================================================================ first week -->
-    <section class="sec wrap">
-      <header class="head">
-        <p class="cap acc">Your first week</p>
-        <h2>From zero to a real score <span class="mute">in three steps.</span></h2>
-      </header>
-      <ol class="card path">
-        <li><span class="pn">1</span><div><h3>Take a full mock</h3><p>Sit one under real conditions. Your first score is your baseline, and the review shows exactly what to fix.</p></div></li>
-        <li><span class="pn">2</span><div><h3>Drill your weak areas</h3><p>Practice picks your three weakest skills. Ten minutes a day there beats an hour on what you already know.</p></div></li>
-        <li><span class="pn">3</span><div><h3>Come back tomorrow</h3><p>A new mock opens every day. Keep your streak, climb the board and watch your chart go up.</p></div></li>
-      </ol>
-    </section>
-
     <!-- ================================================================ FAQ -->
     <section class="sec wrap" id="faq">
-      <div class="split faq">
-        <header class="head">
-          <p class="cap acc">FAQ</p>
-          <h2>Questions, <span class="mute">answered.</span></h2>
-          <p>Something else? Ask in our <a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a>.</p>
-        </header>
-        <div class="card faq-l">
-          <details><summary>Is isatprep really free?</summary><p>Yes. Mocks, practice, the AI tutor, battles and vocabulary are all free. There is no paid plan and no card to enter.</p></details>
-          <details><summary>How close is the mock to the real SAT?</summary><p>It follows the Digital SAT format: two adaptive modules per section, the same question counts and timing, Desmos and the reference sheet. Every answer key is checked by hand before a mock goes live.</p></details>
-          <details><summary>How is my score worked out?</summary><p>Each section is scored 200–800 from your correct answers and the Module 2 you were routed to, like the real test, for a total of 400–1600. It is an estimate, not an official score.</p></details>
-          <details><summary>When can I see the answers?</summary><p>Each mock says when its answers open. Most open the day after release, so everyone takes it fairly first. Your score shows right away.</p></details>
-          <details><summary>Why do daily mocks need Telegram?</summary><p>The mocks are run as a daily marathon with our Telegram group: new mocks, results and discussion are posted there. Logging in with Telegram lets us check you are in it. Everything else works with Google.</p></details>
-          <details><summary>Does it work on my phone?</summary><p>Yes. Every page is built phone-first. For the full mock a laptop or tablet is closest to test day, but a phone works too.</p></details>
-          <details><summary>I took mocks before accounts existed. Are my results lost?</summary><p>No. Log in with the Telegram account you used and your earlier results come back with a full review. If you changed your username, you can claim the old one on your Me page.</p></details>
-          <details><summary>Is this an official College Board product?</summary><p>No. isatprep is independent practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></details>
-        </div>
+      <header class="head">
+        <p class="kick">FAQ</p>
+        <h2>Questions, <span class="g2">answered.</span></h2>
+      </header>
+      <div class="faq-l">
+        <details><summary>Is isatprep really free?</summary><p>Yes. Mocks, practice, the AI tutor, battles and vocabulary are all free. There is no paid plan and no card to enter.</p></details>
+        <details><summary>How close is the mock to the real SAT?</summary><p>It follows the Digital SAT format: two adaptive modules per section, the same question counts and timing, Desmos and the reference sheet. Every answer key is checked by hand before a mock goes live.</p></details>
+        <details><summary>How is my score worked out?</summary><p>Each section is scored 200–800 from your correct answers and the Module 2 you were routed to, like the real test, for a total of 400–1600. It is an estimate, not an official score.</p></details>
+        <details><summary>When can I see the answers?</summary><p>Each mock says when its answers open. Most open the day after release, so everyone takes it fairly first. Your score shows right away.</p></details>
+        <details><summary>Why do daily mocks need Telegram?</summary><p>The mocks are run as a daily marathon with our Telegram group: new mocks, results and discussion are posted there. Logging in with Telegram lets us check you are in it. Everything else works with Google.</p></details>
+        <details><summary>Does it work on my phone?</summary><p>Yes. Every page is built phone-first. For the full mock a laptop or tablet is closest to test day, but a phone works too.</p></details>
+        <details><summary>I took mocks before accounts existed. Are my results lost?</summary><p>No. Log in with the Telegram account you used and your earlier results come back with a full review. If you changed your username, you can claim the old one on your Me page.</p></details>
+        <details><summary>Is this an official College Board product?</summary><p>No. isatprep is independent practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></details>
       </div>
+      <p class="faq-more">Something else? Ask in our <a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a>.</p>
     </section>
 
     <!-- ================================================================ final -->
     <section class="sec wrap">
-      <div class="card final">
-        <div>
-          <h2>Your next score <span class="mute">starts today.</span></h2>
-          <p>Join free, take today’s mock, and see where you stand.</p>
-        </div>
+      <div class="final">
+        <h2>Your next score <span class="g2">starts today.</span></h2>
+        <p>Join free, take today’s mock, and see where you stand.</p>
         <div class="cta">
-          <button class="btn google" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-          <button class="btn ink" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
+          <button class="btn dark" data-acct="google" data-google><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+          <button class="btn light" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="foot wrap">
-    <a class="flogo" href="#main"><i aria-hidden="true"></i>isatprep</a>
-    <nav aria-label="Links"><a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a><a href="#faq">FAQ</a><a href="#join">Log in</a><a href="privacy.html">Privacy</a></nav>
+    <div class="foot-row">
+      <a class="brand" href="#main"><i aria-hidden="true"></i>isatprep</a>
+      <nav aria-label="Links"><a href="https://t.me/isatprep" target="_blank" rel="noopener">Telegram channel</a><a href="#faq">FAQ</a><a href="#join">Log in</a><a href="privacy.html">Privacy</a></nav>
+    </div>
     <p>Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p>
     <div class="wordmark" aria-hidden="true">isatprep</div>
   </footer>
 
   <!-- phone: a sign-in bar once the hero buttons are off screen -->
   <div class="dock" id="dock" aria-hidden="true">
-    <button class="btn google" data-acct="google" data-google tabindex="-1"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
-    <button class="btn ink dock-tg" data-acct="login" tabindex="-1" aria-label="Log in with Telegram"><span class="tg-ico" aria-hidden="true"></span><span class="dock-tgl">Log in with Telegram</span></button>
+    <button class="btn dark" data-acct="google" data-google tabindex="-1"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>
+    <button class="btn light dock-tg" data-acct="login" tabindex="-1" aria-label="Log in with Telegram"><span class="tg-ico" aria-hidden="true"></span><span class="dock-tgl">Log in with Telegram</span></button>
   </div>
 
   <noscript><p class="nojs">isatprep needs JavaScript to log in. Please open the link in Chrome or Safari.</p></noscript>
   <script src="js/config.js?v=d4b8acef40"></script>
   <script src="js/account.js?v=5cf70ba6a3"></script>
   <script src="js/catalog.js?v=b6790c5ac5"></script>
-  <script src="js/welcome.js?v=0a23ebdb17"></script>
+  <script src="js/welcome.js?v=a862de5bda"></script>
 </body>
 </html>
