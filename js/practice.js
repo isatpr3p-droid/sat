@@ -70,7 +70,7 @@
   })();
   // Night mode: off by default, remembered per device once a student turns it on.
   function theme() { var t = Store.get('isatprep:theme'); return t === 'dark' ? 'dark' : 'light'; }
-  function applyTheme() { var t = theme(); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0f131c' : '#ffffff'); }
+  function applyTheme() { var t = theme(); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0b0b0a' : '#fbfbfa'); }
   function toggleTheme() {
     Store.set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme();
     $$('[data-action="theme"]').forEach(function (b) { var d = theme() === 'dark'; b.innerHTML = (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span>'; b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to night mode'); });

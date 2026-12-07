@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="theme-color" content="#fbfbfa">
   <meta name="robots" content="noindex">
-  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('isatprep:theme')==='dark'?'dark':'light')}catch(e){}</script>
+  <script>try{var d=localStorage.getItem('isatprep:theme')==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');if(d)document.querySelector('meta[name="theme-color"]').content='#0b0b0a'}catch(e){}</script>
+  <link rel="expect" href="#isat-ready" blocking="render">
   <title>isatprep · Home</title>
   <meta name="description" content="Your daily SAT mocks, practice and battles in one place.">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -13,21 +14,22 @@
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" data-isat-font>
-  <link rel="stylesheet" href="css/hub.css?v=57472b9bcd">
-  <link rel="stylesheet" href="css/nav.css?v=ca3cb1726d">
-  <link rel="stylesheet" href="css/ranks.css?v=1efa6c07ac">
+  <link rel="stylesheet" href="css/hub.css?v=93d704873f">
+  <link rel="stylesheet" href="css/nav.css?v=50dfdc1326">
+  <link rel="stylesheet" href="css/ranks.css?v=45a643a2c2">
   <link rel="stylesheet" href="css/account.css?v=4d70f7af15">
   <link rel="stylesheet" href="css/xmas.css?v=46894089c2">
-  <script src="js/xmas.js?v=10a5f46079"></script>
+  <script src="js/xmas.js?v=49ec201905"></script>
 </head>
 <body class="hub" data-page="home">
-  <div id="app"><div class="wrap"><p class="foot" style="padding-top:40vh">Loading…</p></div></div>
+  <div id="app"><div class="wrap"><p class="foot isat-wait" style="padding-top:40vh">Loading…</p></div></div>
   <noscript><div class="wrap"><p>This page needs JavaScript. Please open the link in Chrome or Safari.</p></div></noscript>
   <script src="js/config.js?v=d4b8acef40"></script>
   <script src="js/account.js?v=895a0940e5"></script>
   <script src="js/catalog.js?v=b6790c5ac5"></script>
-  <script src="js/nav.js?v=d6eb4417c7"></script>
-  <script src="js/ranks.js?v=f0d08d28d9"></script>
-  <script src="js/hub.js?v=9edeaa89f3"></script>
+  <script src="js/nav.js?v=a90ae9410d"></script>
+  <script src="js/ranks.js?v=8a5e49d8a3"></script>
+  <script src="js/hub.js?v=6531aba903"></script>
+  <i id="isat-ready" hidden></i>
 </body>
 </html>

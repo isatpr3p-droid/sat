@@ -1,6 +1,6 @@
 /* isatprep · navigation, drawn by js/nav.js. Phones: five tabs at the bottom (Home, Practice, Mocks, Play, Community).
    Wide screens (900px+): the same five as links in the page header, on every page, and no bottom bar.
-   Ranks, Messages, Music and you are round icons at the right of the header at every width. */
+   Ranks, Music and you are round icons at the right of the header at every width; Messages is the chat dock (end of file). */
 .isat-tabbar {
   --tb-ink: #0d0d0c; --tb-soft: #6b6b66; --tb-paper: #fff; --tb-hair: #e4e4df;
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex;
@@ -51,6 +51,10 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .isat-rk { position: relative; margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #7a5a00 !important; border: 1px solid #e3cf8a; background: #fbf3d9; flex: none; }
 .isat-rk svg { width: 18px; height: 18px; }
 .isat-rk.on, .isat-rk:hover { border-color: #b8901f; }
+/* with your best place: a gold pill, "🏆 #12" */
+.isat-rk.has-pos { width: auto !important; padding: 0 12px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px;
+  font: 700 14px/1 "Geist", system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-decoration: none; }
+.isat-rk.has-pos svg { width: 16px; height: 16px; }
 .isat-dm.on { border-color: var(--ink, #141414); }
 [data-theme="dark"] .isat-rk { color: #f0d27a !important; border-color: #5a4a18; background: #2e2810; }
 .isat-rk + .isat-dm, .isat-rk + .me { margin-left: 8px; }
@@ -95,16 +99,23 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
 /* ---- quiet page transitions (browsers with cross-page View Transitions; others just switch pages as before)
-   The old page fades out fast, the new one fades in rising 6px. The header and the bottom tabs stay put. */
+   Like switching tabs in an app: the page body cross-fades in place, quickly; the header, the bottom tabs and the chat
+   dock don't move. Each page holds its first paint until its scripts have drawn it (<link rel="expect" href="#isat-ready">
+   in the head), so the fade goes from one finished page to the next, never through a "Loading…" screen. */
 @view-transition { navigation: auto; }
-::view-transition-old(root) { animation: isatVtOut .14s ease-in both; }
-::view-transition-new(root) { animation: isatVtIn .24s cubic-bezier(.2, .8, .25, 1) both; }
+::view-transition-group(root) { animation-duration: .18s; }
+::view-transition-old(root) { animation: isatVtOut .12s ease-out both; }
+::view-transition-new(root) { animation: isatVtIn .18s ease-out both; }
 @keyframes isatVtOut { to { opacity: 0; } }
-@keyframes isatVtIn { from { opacity: 0; transform: translateY(6px); } }
+@keyframes isatVtIn { from { opacity: 0; } }
 .isat-tabbar { view-transition-name: isat-tabbar; }
 .top, .app.stk .brandbar { view-transition-name: isat-header; }
-::view-transition-group(isat-tabbar), ::view-transition-group(isat-header) { animation-duration: .2s; }
-::view-transition-old(isat-tabbar), ::view-transition-new(isat-tabbar) { animation: none; }
+::view-transition-group(isat-tabbar), ::view-transition-group(isat-header), ::view-transition-group(isat-dock) { animation-duration: .18s; }
+::view-transition-old(isat-tabbar), ::view-transition-new(isat-tabbar), ::view-transition-old(isat-dock), ::view-transition-new(isat-dock) { animation: none; }
+::view-transition-old(isat-header) { animation: isatVtOut .12s ease-out both; }
+::view-transition-new(isat-header) { animation: isatVtIn .12s ease-out both; }
+/* the "Loading…" line on a page's first paint shows only if loading takes a while */
+.isat-wait { opacity: 0; animation: isatVtIn .25s ease .6s forwards; }
 /* a soft press on what you tap */
 .btn, .mini, .dm-row, .isat-tabbar a, .dnav a, .tile, .mode-card, .rk-chips a, .ad-link { transition: transform .08s ease-out, opacity .12s, background-color .15s, border-color .15s, box-shadow .15s, color .15s; }
 .btn:active:not(:disabled), .mini:active:not(:disabled), .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active, .rk-chips a:active { transform: scale(.975); }
@@ -112,3 +123,85 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .btn:active, .mini:active, .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active { transform: none; }
 }
+
+/* ---- the chat dock (js/nav.js): your chats on every page that has the tabs.
+   Phones: a round chat button above the tabs; it opens the chats as a sheet from the bottom.
+   Wide screens: a "Messages" pill at the bottom right with your last chats; it opens a panel in the corner. */
+.isat-dock {
+  --dk-ink: #0d0d0c; --dk-soft: #6b6b66; --dk-paper: #fff; --dk-bg: #fbfbfa; --dk-tile: #f2f2ef; --dk-hair: #e4e4df; --dk-acc: #0f5c3e; --dk-accbg: #e3eee7;
+  --dk-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: none; font-family: var(--dk-font);
+}
+[data-theme="dark"] .isat-dock-panel { box-shadow: 0 0 0 1px var(--dk-hair), 0 -12px 40px -12px rgba(0, 0, 0, .6); }
+[data-theme="dark"] .isat-dock { --dk-ink: #f2f2ef; --dk-soft: #9d9d96; --dk-paper: #1f1f1d; --dk-bg: #0b0b0a; --dk-tile: #2c2c2a; --dk-hair: #2b2b29; --dk-acc: #6cc79a; --dk-accbg: #1b3328; }
+body.has-tabbar > .isat-dock { display: block; }
+html.xm-shell .isat-dock { display: none !important; }       /* the music page behind the frame: the frame has its own */
+body.has-tabbar.has-dock { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
+.isat-dock-pill {
+  position: fixed; z-index: 45; right: 16px; bottom: calc(70px + env(safe-area-inset-bottom));
+  width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--dk-ink); color: var(--dk-paper); box-shadow: 0 12px 26px -10px rgba(15, 15, 10, .55), 0 2px 6px rgba(15, 15, 10, .12);
+  view-transition-name: isat-dock; -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease-out, box-shadow .15s;
+}
+.isat-dock-pill:active { transform: scale(.95); }
+.isat-dock-pill:focus-visible { outline: 2px solid var(--dk-acc); outline-offset: 3px; }
+.isat-dock-pill svg { width: 24px; height: 24px; }
+.isat-dock-t, .isat-dock-avs { display: none; }
+.isat-dock-pill .isat-badge { top: -3px; right: -3px; box-shadow: 0 0 0 2px var(--dk-bg); }
+.isat-dock-pill .isat-badge[hidden] { display: none; }
+.isat-dock.open .isat-dock-pill { opacity: 0; pointer-events: none; }
+.isat-dock-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(10, 10, 8, .42); animation: isatDkFade .2s ease both; }
+.isat-dock-scrim[hidden], .isat-dock-panel[hidden] { display: none; }
+.isat-dock-panel {
+  position: fixed; z-index: 81; left: 0; right: 0;
+  top: calc(var(--dk-t, 0px) + var(--dk-h, 100dvh) * .07); height: calc(var(--dk-h, 100dvh) * .93);
+  display: flex; flex-direction: column; overflow: hidden; background: var(--dk-bg); color: var(--dk-ink);
+  border-radius: 24px 24px 0 0; box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, .35);
+  animation: isatDkUp .3s cubic-bezier(.2, .8, .25, 1) both;
+}
+.isat-dock-head { display: flex; align-items: center; gap: 6px; padding: 14px 12px 8px 20px; flex: none; position: relative; }
+.isat-dock-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--dk-hair); }
+.isat-dock-head b { flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.isat-dock-x { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--dk-tile); color: var(--dk-ink) !important; text-decoration: none; }
+.isat-dock-x:hover { background: var(--dk-hair); }
+.isat-dock-x:focus-visible { outline: 2px solid var(--dk-acc); outline-offset: 2px; }
+.isat-dock-body { flex: 1; min-height: 0; }
+.isat-dock-body iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--dk-bg); color-scheme: normal; }
+html.isat-dock-lock, html.isat-dock-lock body { overflow: hidden; }
+@keyframes isatDkFade { from { opacity: 0; } }
+@keyframes isatDkUp { from { transform: translateY(100%); } }
+@keyframes isatDkPop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+@media (min-width: 900px) {
+  body.has-tabbar.has-dock { padding-bottom: 104px; }
+  .isat-dock-pill {
+    right: 24px; bottom: 24px; width: auto; height: 52px; padding: 0 12px 0 18px; border-radius: 999px; display: flex; align-items: center; gap: 10px;
+    background: var(--dk-paper); color: var(--dk-ink); font: 600 15px var(--dk-font);
+    box-shadow: 0 0 0 1px var(--dk-hair), 0 14px 34px -14px rgba(15, 15, 10, .35);
+  }
+  .isat-dock-pill:hover { box-shadow: 0 0 0 1px var(--dk-soft), 0 14px 34px -14px rgba(15, 15, 10, .35); }
+  .isat-dock-pill:active { transform: scale(.98); }
+  .isat-dock-pill svg { width: 20px; height: 20px; }
+  .isat-dock-t { display: inline; margin-right: 2px; }
+  .isat-dock-avs { display: flex; }
+  .isat-dock-avs:empty { display: none; }
+  .isat-dock-avs i { width: 30px; height: 30px; margin-left: -9px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--dk-font); font-style: normal;
+    background: var(--dk-tile); color: var(--dk-ink); box-shadow: 0 0 0 2px var(--dk-paper); }
+  .isat-dock-avs i:first-child { margin-left: 0; }
+  .isat-dock-avs i:nth-child(2) { background: var(--dk-accbg); color: var(--dk-acc); }
+  .isat-dock-avs i.u { box-shadow: 0 0 0 2px var(--dk-paper), 0 0 0 4px var(--dk-acc); }
+  .isat-dock-pill .isat-badge { position: static; box-shadow: none; }
+  .isat-dock-scrim { display: none !important; }
+  .isat-dock-panel {
+    left: auto; right: 24px; top: auto; bottom: 24px; width: 380px; height: min(640px, calc(100vh - 120px));
+    border-radius: 22px; box-shadow: 0 0 0 1px var(--dk-hair), 0 28px 60px -20px rgba(15, 15, 10, .38);
+    transform-origin: 100% 100%; animation: isatDkPop .2s cubic-bezier(.2, .8, .25, 1) both;
+  }
+  .isat-dock-head { padding: 12px 10px 8px 18px; }
+  .isat-dock-head::before { display: none; }
+  .isat-dock-head b { font-size: 16px; }
+  .isat-dock-x { width: 32px; height: 32px; }
+  html.isat-dock-lock, html.isat-dock-lock body { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { .isat-dock-panel, .isat-dock-scrim { animation: none; } }

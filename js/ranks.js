@@ -2,7 +2,9 @@
    ranks.html: daily mock boards, the marathon board (average of 3+ mocks), and the Battle league (this week / all-time).
    Also used by Home (IsatRanks.homeCard) for the "Leaderboard" and "Talk to other students" cards.
    Data comes from rk_mock / rk_overall (supabase/ranks.sql) and bm_leaderboard (supabase/battle.sql), members only.
-   Views (address hash):  #mock=<test id>  ·  #overall  ·  #week  ·  #all */
+   Views (address hash):  #mock=<test id>  ·  #overall  ·  #week  ·  #all
+   Boards are kept on the device (localStorage, per account) so Ranks and Home's card show at once and refresh behind.
+   "Your places" (latest mock, marathon, this week's league) are saved too; js/nav.js shows the best one in the header. */
 (function () {
   'use strict';
   var CFG = window.SAT_CONFIG || {};
@@ -12,12 +14,41 @@
   function signedIn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
   function mockOf(id) { for (var i = 0; i < MOCKS.length; i++) if (MOCKS[i].id === id) return MOCKS[i]; return null; }
   function mockName(id) { var m = mockOf(id); return m ? 'Mock #' + m.n : 'this mock'; }
+  function uid() { var m = window.IsatAccount && IsatAccount.me(); return (m && (m.tg_id || m.id)) || 'x'; }
   var cache = {};
+  function lsKey(key) { return 'isatprep:rk:' + uid() + ':' + key; }
+  // the last copy of a board: from this page's memory, else from the device (any age), else null
+  function got(key) {
+    if (cache[key]) return cache[key].data;
+    try { var c = JSON.parse(localStorage.getItem(lsKey(key)) || 'null'); return c ? c.data : null; } catch (e) { return null; }
+  }
+  // Only the boards you see first are kept on the device: the latest mock, the marathon and the two Battle boards.
+  var KEEP = { overall: 1, 'b:week': 1, 'b:all': 1 };
   function load(key, fn, args) {
     var c = cache[key];
     if (c && Date.now() - c.at < 60000) return Promise.resolve(c.data);
-    return rpc(fn, args).then(function (d) { cache[key] = { at: Date.now(), data: d }; return d; });
+    return rpc(fn, args).then(function (d) {
+      cache[key] = { at: Date.now(), data: d };
+      if (KEEP[key] || key === 'm:' + (places().mock || {}).id) { try { localStorage.setItem(lsKey(key), JSON.stringify({ at: Date.now(), data: d })); } catch (e) { } }
+      return d;
+    });
   }
+  // Your places, for the tiles on Ranks, the header (js/nav.js) and the Play page.
+  function plKey() { return 'isatprep:rk:places:' + uid(); }
+  function places() { try { return JSON.parse(localStorage.getItem(plKey()) || 'null') || {}; } catch (e) { return {}; } }
+  function savePlace(k, v) {
+    var p = places(); p[k] = v;
+    try { localStorage.setItem(plKey(), JSON.stringify(p)); } catch (e) { }
+    if (window.IsatNav && IsatNav.paintRank) IsatNav.paintRank();
+  }
+  function noteMock(id, d) {
+    if (!d) return;
+    var was = places().mock || {};
+    savePlace('mock', { id: id, n: d.n, pos: d.me ? d.me.pos : 0 });
+    if (was.id !== id) { try { localStorage.setItem(lsKey('m:' + id), JSON.stringify({ at: Date.now(), data: d })); if (was.id) localStorage.removeItem(lsKey('m:' + was.id)); } catch (e) { } }
+  }
+  function noteOverall(d) { if (d) savePlace('overall', { n: d.n, pos: d.me && d.me.pos || 0 }); }
+  function noteWeek(b) { if (b) savePlace('week', { pos: b.me && b.me.pos || 0, pts: b.me && b.me.pts || 0, until: weekEnd() }); }
   function boardMock(id) { return load('m:' + id, 'rk_mock', { p_test: id }); }
   function boardOverall() { return load('overall', 'rk_overall', {}); }
   function boardBattle(scope) { return load('b:' + scope, 'bm_leaderboard', { p_scope: scope }); }
@@ -27,20 +58,24 @@
     function next() {
       if (i >= Math.min(MOCKS.length, 3)) return Promise.resolve(MOCKS[0] ? { id: MOCKS[0].id, data: null } : null);
       var m = MOCKS[i++];
-      return boardMock(m.id).then(function (d) { return d && d.n >= 3 ? { id: m.id, data: d } : next(); }, next);
+      return boardMock(m.id).then(function (d) { if (d && d.n >= 3) { noteMock(m.id, d); return { id: m.id, data: d }; } return next(); }, next);
     }
     return next();
   }
   // Monday 00:00 Tashkent (UTC+5): when the weekly Battle league starts again.
-  function weekLeft() {
+  function weekEnd() {
     var t = new Date(Date.now() + 5 * 3600e3), day = (t.getUTCDay() + 6) % 7;
-    var reset = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - day + 7) - 5 * 3600e3;
-    var s = Math.max(0, reset - Date.now()) / 1000, d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - day + 7) - 5 * 3600e3;
+  }
+  function weekLeft() {
+    var s = Math.max(0, weekEnd() - Date.now()) / 1000, d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
   }
   var MEDAL = ['g', 's', 'b'];
+  // a name that is only invisible characters (soft hyphens, zero-width spaces) counts as no name
+  function shown(n) { return String(n || '').replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]/g, '') ? String(n) : ''; }
   function who(x) {
-    if (!x.name) return '<span class="rk-hidden">Hidden student</span>';
+    if (!shown(x.name)) return x.name ? (x.id ? '<a class="rk-hidden" href="user.html?id=' + encodeURIComponent(x.id) + '">Student</a>' : '<span class="rk-hidden">Student</span>') : '<span class="rk-hidden">Hidden student</span>';
     return x.id ? '<a href="user.html?id=' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a>' : esc(x.name);
   }
   function battleWho(x) { return x.nick ? '<a href="user.html?nick=' + encodeURIComponent(x.nick) + '">' + esc(x.nick) + '</a>' : '—'; }
@@ -69,7 +104,7 @@
       });
     });
     var guest = window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember();
-    latestMock().then(function (lm) {
+    function paintM(lm) {
       var c = document.getElementById('rkM'); if (!c) return;
       if (!lm) { c.innerHTML = '<p class="rk-none">No mocks yet.</p>'; return; }
       var d = lm.data, me = d && d.me, full = 'ranks.html#mock=' + encodeURIComponent(lm.id), tab = document.getElementById('rkTabM');
@@ -78,15 +113,20 @@
         (me ? '<a class="rk-mebar" href="' + full + '"><span>#' + me.pos + '</span><b>You, of ' + d.n + '</b><b>' + me.total + '</b></a>'
           : '<p class="rk-you">' + (d && d.n ? d.n + ' finished. ' : '') + (guest ? 'Members of the marathon take the daily mocks. <a class="tl" href="index.html">Unlock them</a>'
             : 'Finish it to get your place. <a class="tl" href="' + full + '">See the board</a>') + '</p>');
-    }, function () { var c = document.getElementById('rkM'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the board.</p>'; });
-    boardBattle('week').then(function (b) {
+    }
+    function paintB(b) {
       var c = document.getElementById('rkB'); if (!c) return;
       var me = b && b.me, top = (b && b.top || []).map(function (x) { return { pos: x.pos, nick: x.nick, pts: x.pts, me: !!(me && me.pos && me.pos === x.pos) }; });
       c.innerHTML = mini(top, 'b') +
-        (me && me.pos ? '<a class="rk-mebar" href="ranks.html"><span>#' + me.pos + '</span><b>You</b><b>' + me.pts + ' pts</b></a>'
+        (me && me.pos ? '<a class="rk-mebar" href="ranks.html#week"><span>#' + me.pos + '</span><b>You</b><b>' + me.pts + ' pts</b></a>'
           : '<p class="rk-you">Win a Quick Match to get on the board. <a class="tl" href="battle.html">Play</a></p>') +
         '<p class="rk-you">Resets in ' + weekLeft() + '.</p>';
-    }, function () { var c = document.getElementById('rkB'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the league.</p>'; });
+    }
+    var pm = places().mock, sm = pm && got('m:' + pm.id), sb = got('b:week');
+    if (sm) paintM({ id: pm.id, data: sm });
+    if (sb && (places().week || {}).until > Date.now()) paintB(sb);
+    latestMock().then(paintM, function () { if (!sm) { var c = document.getElementById('rkM'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the board.</p>'; } });
+    boardBattle('week').then(function (b) { noteWeek(b); paintB(b); }, function () { if (!sb) { var c = document.getElementById('rkB'); if (c) c.innerHTML = '<p class="rk-none">Couldn’t load the league.</p>'; } });
   }
   // Home's "Talk to other students" card: who's active, the newest Community posts, and the way in.
   function talkCard(el) {
@@ -111,13 +151,16 @@
     }, function () { var ul = document.getElementById('rkPosts'); if (ul) ul.remove(); });
   }
 
-  /* ------------------------------------------------------------------ ranks.html */
+  /* ------------------------------------------------------------------ ranks.html
+     "Your places" on top: three tiles (a mock, the marathon, Battle) with your place on each; they switch the board
+     below. The board is one clean list: your own row first, with how far the next place is, then everyone (you
+     highlighted). Saved boards show at once and the fresh ones replace them. */
   var $app = document.getElementById('app');
-  var view = { tab: 'mock', mock: null };
+  var view = { tab: 'mock', mock: null, latest: null };
   function header() {
     var tabs = (window.IsatNav && IsatNav.tabs) || [], nm = ((window.IsatAccount && IsatAccount.me()) || {}).first_name || '?';
     return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
-      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'ranks' ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
+      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '">' + t.label + '</a>'; }).join('') + '</nav>' +
       '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm.charAt(0).toUpperCase()) + '</a></header>';
   }
   function readHash() {
@@ -128,92 +171,129 @@
     else if (h === '#all') view.tab = 'all';
     else { view.tab = 'mock'; view.mock = null; }
   }
-  function shell(inner) {
-    var t = function (id, label, href) { return '<a href="' + href + '" aria-current="' + (view.tab === id) + '">' + label + '</a>'; };
-    $app.innerHTML = '<div class="wrap">' + header() +
-      '<div class="cap">Leaderboards · updated live</div><h1 class="hello">Ranks</h1>' +
-      '<p class="sub">Every finished mock and every Quick Match counts. Climb the board, then say hi to the people around you.</p>' +
-      '<nav class="rk-tabs" aria-label="Boards">' + t('mock', 'Daily mocks', '#mock=' + (view.mock || (MOCKS[0] && MOCKS[0].id) || '')) + t('overall', 'Marathon', '#overall') +
-        t('week', 'Battle · this week', '#week') + t('all', 'Battle · all-time', '#all') + '</nav>' +
-      inner + '<p class="foot">Want to stay private? Switch on <a class="tl" href="profile.html">Hide me from leaderboards</a> on the Me page: you keep your place, your name is hidden.</p></div>';
+  function guest() { return !!(window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember()); }
+  function curMock() { return view.mock || view.latest || (places().mock || {}).id || (MOCKS[0] && MOCKS[0].id); }
+  function nameOf(x) { return x.nick !== undefined ? battleWho(x) : who(x); }
+  function avaLetter(x) { var n = shown(x.nick !== undefined ? x.nick : x.name); return esc((n.trim().charAt(0) || '?').toUpperCase()); }
+  // "30 points to pass #13": the next place up, from the board's rows (sorted best first)
+  function nextUp(rows, mine, myPos, val, step, unit) {
+    if (myPos === 1) return 'You’re first. Hold on to it.';
+    var ahead = null;
+    (rows || []).forEach(function (x) { if (val(x) > mine) ahead = x; });
+    if (!ahead) return '';
+    var n = Math.ceil(val(ahead) - mine) + step;
+    if (rows.length < myPos - 1 && ahead === rows[rows.length - 1]) return '<b>' + n + '</b> ' + unit + ' to reach the top ' + rows.length;
+    return '<b>' + n + '</b> ' + unit + ' to pass #' + ahead.pos;
   }
-  // Top 3 on pillars (gold in the middle). In the winter season (html.xmas) the pillars get snow caps; snow is the only seasonal touch.
-  var HAT = function (c) { return '<svg class="rk-hat" viewBox="0 0 40 30" aria-hidden="true"><path d="M5 24C8 12 17 3 29 5c3 1 5 5 7 10l-5-1c-3-3-7-3-10 1l-5 9z" fill="' + c + '"/><path d="M9 21c4-7 10-11 17-12" stroke="#fff" stroke-opacity=".28" stroke-width="1.4" fill="none"/><path d="M4 21c9-2 19-2 28 0v6c-9-2-19-2-28 0z" fill="#fff"/><path d="M4 21c9-2 19-2 28 0" stroke="#e4e4e4" stroke-width=".8" fill="none"/><circle cx="36" cy="16" r="3.6" fill="#fff"/></svg>'; };
-  var HATS = ['#d33a2c', '#3a74d8', '#2f8f5b'];
-  var CAP = '<svg class="rk-cap" viewBox="0 0 120 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9c8-6 16-6 22-2s14 4 20 0 16-5 24 0 14 4 20 0 16-4 22 0 10 3 12 2v5H0z" fill="#fff"/><path d="M8 14l2 6 2-6M26 14l1.6 5 1.6-5M44 14l2 7 2-7M63 14l1.6 4.6 1.6-4.6M80 14l2 6.4 2-6.4M99 14l1.6 5 1.6-5M112 14l1.4 4 1.4-4" fill="#fff"/><path d="M0 9c8-6 16-6 22-2s14 4 20 0 16-5 24 0 14 4 20 0 16-4 22 0 10 3 12 2" stroke="#dfe8f2" stroke-width=".8" fill="none"/></svg>';
-  var PLACE = ['1st', '2nd', '3rd'];
-  function avaLetter(x) { var n = x.nick !== undefined ? x.nick : x.name; return esc(((n || '?').trim().charAt(0) || '?').toUpperCase()); }
-  function podium(rows, val) {
-    var p = rows.slice(0, 3); if (!p.length) return '';
-    return '<div class="rk-podium">' + p.map(function (x, i) {
-      var k = Math.min(2, x.pos - 1);
-      return '<div class="rk-pod ' + MEDAL[k] + (x.me ? ' is-me' : '') + '"><div class="rk-who"><span class="rk-ava">' + avaLetter(x) + HAT(HATS[k]) + '</span>' +
-        '<b class="rk-pn">' + (x.nick !== undefined ? battleWho(x) : who(x)) + '</b><span class="rk-pv">' + val(x) + '</span></div>' +
-        '<div class="rk-pillar">' + CAP + '<span class="rk-place">' + PLACE[k] + '</span></div></div>';
-    }).join('') + '</div>';
+  function tiles() {
+    var mid = curMock(), md = mid ? got('m:' + mid) : null, ov = got('overall'), pw = places().week, bw = pw && pw.until > Date.now() ? got('b:week') : null;
+    function tile(id, href, on, kick, big, small) {
+      return '<a class="rk-tile' + (on ? ' on' : '') + '" role="tab" aria-selected="' + on + '" href="' + href + '" id="rkT-' + id + '">' +
+        '<span class="rk-tk">' + kick + '</span><b class="rk-tb">' + big + '</b><span class="rk-ts">' + small + '</span></a>';
+    }
+    var load = ['…', 'Loading'];
+    var m = !md ? load : md.me ? ['#' + md.me.pos, 'of ' + md.n] : guest() ? ['—', 'Members only'] : ['—', 'Not taken yet'];
+    var o = !ov ? load : ov.me && ov.me.pos ? ['#' + ov.me.pos, 'of ' + ov.n] : ['—', ov.me && ov.me.mocks ? (3 - ov.me.mocks) + ' more ' + (3 - ov.me.mocks === 1 ? 'mock' : 'mocks') + ' to join' : '3 mocks to join'];
+    var w = !bw ? load : bw.me && bw.me.pos ? ['#' + bw.me.pos, bw.me.pts + ' pts this week'] : ['—', 'Win a match'];
+    return '<div class="rk-tiles" role="tablist" aria-label="Your places">' +
+      tile('mock', '#mock=' + encodeURIComponent(mid || ''), view.tab === 'mock', esc(mid ? mockName(mid) : 'Mocks'), m[0], m[1]) +
+      tile('overall', '#overall', view.tab === 'overall', 'Marathon', o[0], o[1]) +
+      tile('battle', view.tab === 'all' ? '#all' : '#week', view.tab === 'week' || view.tab === 'all', 'Battle', w[0], w[1]) + '</div>';
   }
-  function table(rows, val, sub, meRow) {
-    var body = rows.slice(3).map(function (x) {
-      return '<div class="rk-row' + (x.me ? ' is-me' : '') + '">' + pos(x.pos) + '<span class="rk-n">' + (x.nick !== undefined ? battleWho(x) : who(x)) + (sub ? '<small>' + sub(x) + '</small>' : '') + '</span><b>' + val(x) + '</b></div>';
-    }).join('');
-    return (body ? '<div class="rk-table">' + body + '</div>' : '') + (meRow || '');
+  function rowsHtml(rows, val, sub, empty) {
+    if (!rows || !rows.length) return '<p class="rk-none">' + empty + '</p>';
+    return '<ol class="rk-rows">' + rows.map(function (x) {
+      return '<li' + (x.me ? ' class="is-me" id="rkMe"' : '') + '>' + pos(x.pos) + '<i class="rk-av" aria-hidden="true">' + avaLetter(x) + '</i>' +
+        '<span class="rk-n">' + nameOf(x) + (sub ? '<small>' + sub(x) + '</small>' : '') + '</span><b>' + val(x) + '</b></li>';
+    }).join('') + '</ol>';
   }
-  function youBar(text) { return '<div class="rk-youbar">' + text + '</div>'; }
+  function youCard(p, small, value, inList) {
+    var tag = inList ? 'button type="button" data-jump' : 'div';
+    return '<' + tag + ' class="rk-me"><span class="rk-mepos">#' + p + '</span><span class="rk-n"><b>You</b>' + (small ? '<small>' + small + '</small>' : '') + '</span>' +
+      '<b class="rk-mev">' + value + '</b></' + (inList ? 'button' : 'div') + '>';
+  }
+  var SKEL = '<ol class="rk-rows rk-skel" aria-hidden="true">' + new Array(7).join('<li><i></i><i></i><i></i></li>') + '</ol>';
+  function board() {
+    var head, body;
+    if (view.tab === 'mock') {
+      var id = curMock(), d = id ? got('m:' + id) : null;
+      head = '<div class="rk-bh"><label class="rk-pickw"><span class="sr-only">Mock</span><select class="rk-pick" id="rkPick">' + MOCKS.map(function (m) {
+          return '<option value="' + esc(m.id) + '"' + (m.id === id ? ' selected' : '') + '>Mock #' + m.n + (m.tag ? ' · ' + esc(m.tag) : '') + '</option>';
+        }).join('') + '</select></label>' + (d ? '<small>' + d.n + (d.n === 1 ? ' student' : ' students') + ' finished</small>' : '') + '</div>';
+      if (!d) body = SKEL;
+      else {
+        var me = d.me, inList = d.top.some(function (x) { return x.me; }), tv = function (x) { return x.total; };
+        body = (me ? youCard(me.pos, nextUp(d.top, me.total, me.pos, tv, 10, 'points') || 'R&amp;W ' + me.rw + ' · Math ' + me.math, me.total, inList)
+            : '<p class="rk-cta">' + (guest() ? 'The daily mocks are for marathon members. <a class="tl" href="index.html">Unlock them</a>'
+              : '<a class="tl" href="index.html?t=' + encodeURIComponent(id) + '">Take ' + esc(mockName(id)) + '</a> to get your place on this board.') + '</p>') +
+          rowsHtml(d.top, tv, function (x) { return 'R&amp;W ' + x.rw + ' · Math ' + x.math; }, 'Nobody has finished this mock yet.');
+      }
+    } else if (view.tab === 'overall') {
+      var o = got('overall');
+      head = '<div class="rk-bh"><h2>Marathon</h2><small>Average of 3 or more mocks</small></div>';
+      if (!o) body = SKEL;
+      else {
+        var om = o.me || {}, oin = o.top.some(function (x) { return x.me; }), av = function (x) { return +x.avg; };
+        body = (om.pos ? youCard(om.pos, nextUp(o.top, +om.avg, om.pos, av, 1, 'points') || om.mocks + ' mocks · best ' + om.best, om.avg + '<small> avg</small>', oin)
+            : '<p class="rk-cta">' + (om.mocks ? 'You’ve finished ' + om.mocks + (om.mocks === 1 ? ' mock' : ' mocks') + '. ' + (3 - om.mocks) + ' more and you’re on this board.' : 'Finish 3 mocks to join this board.') + '</p>') +
+          rowsHtml(o.top, function (x) { return x.avg + '<small> avg</small>'; }, function (x) { return x.mocks + ' mocks · best ' + x.best; }, 'Nobody has 3 finished mocks yet.');
+      }
+    } else {
+      var sc = view.tab, bd = got('b:' + sc);
+      if (sc === 'week' && !((places().week || {}).until > Date.now())) bd = cache['b:week'] ? bd : null;    // last week's saved board is over
+      head = '<div class="rk-bh"><div class="rk-seg" role="tablist" aria-label="Battle board"><a role="tab" href="#week" aria-selected="' + (sc === 'week') + '">This week</a>' +
+        '<a role="tab" href="#all" aria-selected="' + (sc === 'all') + '">All-time</a></div><small>' + (sc === 'week' ? 'Resets in ' + weekLeft() : 'By rating') + '</small></div>';
+      if (!bd) body = SKEL;
+      else {
+        var bme = bd.me, rows = (bd.top || []).map(function (x) { return { pos: x.pos, nick: x.nick, pts: x.pts, rating: x.rating, me: !!(bme && bme.pos && bme.pos === x.pos) }; });
+        var bv = sc === 'week' ? function (x) { return x.pts; } : function (x) { return x.rating; }, bin = rows.some(function (x) { return x.me; });
+        body = (bme && bme.pos ? youCard(bme.pos, nextUp(rows, bme.pts, bme.pos, bv, 1, sc === 'week' ? 'pts' : 'points') || (sc === 'week' ? 'Quick Match win = 3 pts' : ''), bme.pts + (sc === 'week' ? '<small> pts</small>' : ''), bin)
+            : '<p class="rk-cta">Win a Quick Match to get on this board. <a class="tl" href="battle.html">Play now</a></p>') +
+          rowsHtml(rows, sc === 'week' ? function (x) { return x.pts + '<small> pts</small>'; } : function (x) { return x.rating; }, null,
+            sc === 'week' ? 'No Quick Match wins yet this week. Be the first.' : 'No ranked players yet.') +
+          (sc === 'week' ? '<p class="rk-note">A Quick Match win is 3 pts, a draw 1.</p>' : '');
+      }
+    }
+    return '<section class="bn-card ring rk-board" role="tabpanel">' + head + body + '</section>';
+  }
+  function paint() {
+    var t = document.getElementById('rkTiles'), b = document.getElementById('rkBoard');
+    if (!t || !b) {
+      $app.innerHTML = '<div class="wrap">' + header() + '<h1 class="hello">Ranks.<span>Where you stand.</span></h1>' +
+        '<div id="rkTiles"></div><div id="rkBoard"></div>' +
+        '<p class="foot">Want to stay private? Turn on <a class="tl" href="profile.html">Hide me from leaderboards</a> on the Me page. You keep your place; your name is hidden.</p></div>';
+      t = document.getElementById('rkTiles'); b = document.getElementById('rkBoard');
+    }
+    var th = tiles(), bh = board();
+    if (t.getAttribute('data-h') !== th) { t.innerHTML = th; t.setAttribute('data-h', th); }
+    if (b.getAttribute('data-h') !== bh) { b.innerHTML = bh; b.setAttribute('data-h', bh); }
+  }
+  function failed() {
+    var b = document.getElementById('rkBoard');
+    if (b && b.querySelector('.rk-skel')) b.querySelector('.rk-skel').outerHTML = '<p class="rk-none">Couldn’t load the board. Check your connection and try again.</p>';
+  }
   function screen() {
     readHash();
-    if (view.tab === 'mock') {
-      var id = view.mock || (MOCKS[0] && MOCKS[0].id);
-      if (!id) return shell('<p class="empty">No mocks yet.</p>');
-      var chips = '<div class="rk-chips" role="group" aria-label="Mock">' + MOCKS.map(function (m) {
-        return '<a href="#mock=' + encodeURIComponent(m.id) + '" aria-current="' + (m.id === id) + '">#' + m.n + (m.tag ? ' <small>' + esc(m.tag) + '</small>' : '') + '</a>';
-      }).join('') + '</div>';
-      shell(chips + '<div id="rkBoard"><p class="empty">Loading the board…</p></div>');
-      boardMock(id).then(function (d) {
-        var el = document.getElementById('rkBoard'); if (!el) return;
-        var me = d.me, mine = d.top.some(function (x) { return x.me; });
-        var val = function (x) { return x.total; }, sub = function (x) { return 'R&amp;W ' + x.rw + ' · Math ' + x.math; };
-        el.innerHTML = youBar(me ? 'You’re <b>#' + me.pos + '</b> of ' + d.n + ' on ' + esc(mockName(id)) + ' with <b>' + me.total + '</b>.' :
-            d.n + (d.n === 1 ? ' student' : ' students') + ' finished ' + esc(mockName(id)) + '. ' +
-            (window.IsatAccount && IsatAccount.isMember && !IsatAccount.isMember()
-              ? 'The daily mocks are for marathon members. <a class="tl" href="index.html">Unlock them</a>'      // Google sign-ups can't open a mock yet
-              : '<a class="tl" href="index.html?t=' + encodeURIComponent(id) + '">Take it</a> to get your place.')) +
-          (d.top.length ? podium(d.top, val) + table(d.top, val, sub, me && !mine ? '<div class="rk-row is-me sep">' + pos(me.pos) + '<span class="rk-n">You<small>R&amp;W ' + me.rw + ' · Math ' + me.math + '</small></span><b>' + me.total + '</b></div>' : '')
-            : '<p class="empty">Nobody has finished this mock yet.</p>');
-      }, failed);
-    } else if (view.tab === 'overall') {
-      shell('<div id="rkBoard"><p class="empty">Loading the board…</p></div>');
-      boardOverall().then(function (d) {
-        var el = document.getElementById('rkBoard'); if (!el) return;
-        var me = d.me || {}, mine = d.top.some(function (x) { return x.me; });
-        var val = function (x) { return x.avg + '<small> avg</small>'; }, sub = function (x) { return x.mocks + ' mocks · best ' + x.best; };
-        el.innerHTML = youBar(me.pos ? 'You’re <b>#' + me.pos + '</b> of ' + d.n + ' with an average of <b>' + me.avg + '</b> over ' + me.mocks + ' mocks.'
-            : 'The marathon board ranks everyone by their average score over 3 or more mocks. ' + (me.mocks ? 'You’ve finished ' + me.mocks + '; ' + (3 - me.mocks) + ' more to join.' : 'Finish 3 mocks to join.')) +
-          (d.top.length ? podium(d.top, val) + table(d.top, val, sub, me.pos && !mine ? '<div class="rk-row is-me sep">' + pos(me.pos) + '<span class="rk-n">You<small>' + me.mocks + ' mocks · best ' + me.best + '</small></span><b>' + me.avg + '<small> avg</small></b></div>' : '')
-            : '<p class="empty">Nobody has 3 finished mocks yet.</p>');
-      }, failed);
-    } else {
-      var sc = view.tab;
-      shell('<div id="rkBoard"><p class="empty">Loading the league…</p></div>');
-      boardBattle(sc).then(function (b) {
-        var el = document.getElementById('rkBoard'); if (!el) return;
-        var rows = (b.top || []).map(function (x) { return { pos: x.pos, nick: x.nick, pts: x.pts, rating: x.rating, me: !!(b.me && b.me.pos && b.me.pos === x.pos) }; });
-        var val = sc === 'week' ? function (x) { return x.pts + '<small> pts</small>'; } : function (x) { return x.rating; };
-        var me = b.me;
-        el.innerHTML = youBar((me && me.pos ? 'You’re <b>#' + me.pos + '</b>' + (sc === 'week' ? ' this week with ' + me.pts + ' pts.' : ' with a rating of ' + me.pts + '.') : 'Win a Quick Match to get on this board.') +
-            (sc === 'week' ? ' The league resets in <b>' + weekLeft() + '</b>.' : '') + ' <a class="tl" href="battle.html">Play now</a>') +
-          (rows.length ? podium(rows, val) + table(rows, val, null, '') : '<p class="empty">' + (sc === 'week' ? 'No Quick Match wins yet this week. Be the first!' : 'No ranked players yet.') + '</p>') +
-          (sc === 'week' ? '<p class="rk-note">Quick Match win = 3 pts, draw = 1.</p>' : '');
-      }, failed);
-    }
+    paint();
+    var mp = view.mock ? boardMock(view.mock).then(function (d) { if (view.mock === (places().mock || {}).id) noteMock(view.mock, d); }) : null;
+    var lp = latestMock().then(function (lm) { if (lm) view.latest = lm.id; paint(); });
+    if (mp) mp.then(paint, failed); else lp.then(null, failed);
+    boardOverall().then(function (d) { noteOverall(d); paint(); }, view.tab === 'overall' ? failed : function () { });
+    boardBattle('week').then(function (b) { noteWeek(b); paint(); }, view.tab === 'week' ? failed : function () { });
+    if (view.tab === 'all') boardBattle('all').then(paint, failed);
   }
-  function failed() { var el = document.getElementById('rkBoard'); if (el) el.innerHTML = '<p class="empty">Couldn’t load the board. Check your connection and try again.</p>'; }
 
-  window.IsatRanks = { homeCard: homeCard, talkCard: talkCard, mock: boardMock };
+  window.IsatRanks = { homeCard: homeCard, talkCard: talkCard, mock: boardMock, places: places };
 
   if (document.body.getAttribute('data-page') !== 'ranks' || !$app) return;
   if (!window.IsatAccount || !IsatAccount.on()) { $app.innerHTML = '<div class="wrap">' + header() + '<p class="empty">Leaderboards need the Telegram login.</p></div>'; return; }
   IsatGate(function () {
-    window.addEventListener('hashchange', function () { screen(); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', screen);
+    $app.addEventListener('change', function (e) { if (e.target && e.target.id === 'rkPick') location.hash = '#mock=' + e.target.value; });
+    $app.addEventListener('click', function (e) {
+      var j = e.target.closest && e.target.closest('[data-jump]'), me = document.getElementById('rkMe'); if (!j || !me) return;
+      me.scrollIntoView({ block: 'center', behavior: 'smooth' }); me.classList.remove('flash'); void me.offsetWidth; me.classList.add('flash');
+    });
     screen();
   });
 })();

@@ -18,6 +18,11 @@
 (function () {
   'use strict';
   var CFG = window.SAT_CONFIG || {}, $app = document.getElementById('app');
+  // In the chat dock (messages.html?dock=1 in a frame on the other pages, js/nav.js): just the chats, and switching
+  // chats doesn't add history entries (the browser's Back button belongs to the page around it).
+  var DOCK = window.parent !== window && /[?&]dock=1(?:&|$)/.test(location.search);
+  var INBOX_URL = DOCK ? 'messages.html?dock=1' : 'messages.html';
+  if (DOCK) document.documentElement.classList.add('in-dock');
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var EMOJI = ['👍', '❤️', '😂', '😮', '🔥', '🙏'];
   var ERR = {
@@ -626,7 +631,8 @@
   }
   // open (or close) a chat in place: history entry, full-screen slide on phones, nothing reloads
   function go(key, replace) {
-    var url = key ? 'messages.html?' + (key.t ? 't=' + key.t : 'to=' + key.to) : 'messages.html';
+    var url = key ? 'messages.html?' + (key.t ? 't=' + key.t : 'to=' + key.to) + (DOCK ? '&dock=1' : '') : INBOX_URL;
+    if (DOCK) replace = true;
     try { history[replace ? 'replaceState' : 'pushState']({ dm: key ? 1 : 0 }, '', url); } catch (e) { }
     if (key && !replace) view.pushed = true;
     showKey(key);
@@ -837,7 +843,7 @@
       var what = b.getAttribute('data-cm'), t = c.thread;
       if (what === 'hide') {
         ask('Delete this chat?', '<p class="sub">It disappears from your list, with its messages. ' + esc(firstOf(other)) + ' still has their copy. If they write again, the chat comes back.</p>', 'Delete chat', true).then(function (r) {
-          if (r) rpc('dm_pref', { p_thread: t.id, p_pin: null, p_mute: null, p_hide: true }).then(function () { location.href = 'messages.html'; }, function (e) { toast(errText(e)); });
+          if (r) rpc('dm_pref', { p_thread: t.id, p_pin: null, p_mute: null, p_hide: true }).then(function () { location.href = INBOX_URL; }, function (e) { toast(errText(e)); });
         });
         return;
       }
@@ -850,7 +856,7 @@
     }
     if (b.hasAttribute('data-accept') || b.hasAttribute('data-decline')) {
       var yes = b.hasAttribute('data-accept');
-      rpc('dm_answer', { p_thread: c.thread.id, p_accept: yes }).then(function () { if (yes) openChat({ t: c.thread.id }); else location.href = 'messages.html'; }, function (e) { toast(errText(e)); });
+      rpc('dm_answer', { p_thread: c.thread.id, p_accept: yes }).then(function () { if (yes) openChat({ t: c.thread.id }); else location.href = INBOX_URL; }, function (e) { toast(errText(e)); });
       return;
     }
     if (b.hasAttribute('data-block')) {

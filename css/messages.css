@@ -288,3 +288,9 @@
 /* the chat-shaped previews in Chat settings never take the phone chat's full-bleed margins or height */
 .dm-set .dm-chat { margin: 0 !important; }
 .dm-set .dm-prev .dm-chat { height: auto !important; border-radius: 0 !important; }
+
+/* In the chat dock on the other pages (messages.html?dock=1 in a frame, js/nav.js): only the chat list and the chats */
+html.in-dock .top, html.in-dock .cap, html.in-dock h1.hello, html.in-dock .sub, html.in-dock .foot, html.in-dock .isat-tabbar { display: none !important; }
+html.in-dock body { padding: 0 !important; min-height: 0; }
+html.in-dock .wrap { padding: 0 12px; }
+html.in-dock .dm-inbox { border: 0; border-radius: 0; background: transparent; }

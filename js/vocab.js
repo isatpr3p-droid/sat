@@ -205,7 +205,8 @@
     var B = json('isatprep:battle:profile'), n = B && B.battles || 0, chips = '';
     if (n) {
       var xp = B.xp || 0, lv = 1, need = 100; while (xp >= need) { xp -= need; lv++; need = 100 + 50 * (lv - 1); }
-      chips = '<div class="bn-chips"><span>Level ' + lv + '</span><span>' + (B.w || 0) + ((B.w || 0) === 1 ? ' win' : ' wins') + '</span><span>' + n + (n === 1 ? ' battle' : ' battles') + '</span></div>';
+      var wk = window.IsatNav && IsatNav.places && IsatNav.places().week;      // your place in this week's league (js/ranks.js saves it)
+      chips = '<div class="bn-chips">' + (wk && wk.pos ? '<span><a href="ranks.html#week">#' + wk.pos + ' this week</a></span>' : '') + '<span>Level ' + lv + '</span><span>' + (B.w || 0) + ((B.w || 0) === 1 ? ' win' : ' wins') + '</span><span>' + n + (n === 1 ? ' battle' : ' battles') + '</span></div>';
     }
     return '<section class="bn-card pl-battle"><div class="bn-kick"><span class="bn-live"></span>Battle</div>' +
       '<h2>' + (n ? 'Ready for another round?' : 'Beat a student at SAT questions.') + '</h2>' +

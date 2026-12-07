@@ -4,27 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#fbfbfa">
   <meta name="robots" content="noindex">
   <meta name="bank-version" content="8b39e8bb0f">
-  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('isatprep:theme')==='dark'?'dark':'light')}catch(e){}</script>
+  <script>try{var d=localStorage.getItem('isatprep:theme')==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');if(d)document.querySelector('meta[name="theme-color"]').content='#0b0b0a'}catch(e){}</script>
+  <link rel="expect" href="#isat-ready" blocking="render">
   <title>isatprep · SAT Practice</title>
   <meta name="description" content="SAT question bank from isatprep: 355 questions, untimed or rush mode, instant explanations.">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" data-isat-font>
   <link rel="stylesheet" href="vendor/katex/katex.min.css?v=3f94e1b737">
   <link rel="stylesheet" href="css/app.css?v=c6a20b1416">
-  <link rel="stylesheet" href="css/nav.css?v=ca3cb1726d">
+  <link rel="stylesheet" href="css/nav.css?v=50dfdc1326">
   <link rel="stylesheet" href="css/practice.css?v=1178478d24">
-  <link rel="stylesheet" href="css/ledger.css?v=5005229706">
+  <link rel="stylesheet" href="css/ledger.css?v=feb60177e0">
   <link rel="stylesheet" href="css/account.css?v=4d70f7af15">
   <link rel="stylesheet" href="css/xmas.css?v=46894089c2">
-  <script src="js/xmas.js?v=10a5f46079"></script>
+  <script src="js/xmas.js?v=49ec201905"></script>
 </head>
 <body>
   <div id="app" class="app" aria-live="polite">
-    <div class="boot">
+    <div class="boot isat-wait">
       <div class="boot-mark" aria-hidden="true"></div>
       <p>Loading practice…</p>
     </div>
@@ -40,7 +43,8 @@
   <script src="js/core.js?v=8b4ffa7a73"></script>
   <script src="js/packs.js?v=bb87e0a238"></script>
   <script src="js/catalog.js?v=b6790c5ac5"></script>
-  <script src="js/practice.js?v=94014596e9"></script>
-  <script src="js/nav.js?v=d6eb4417c7"></script>
+  <script src="js/practice.js?v=80b6e24bc5"></script>
+  <script src="js/nav.js?v=a90ae9410d"></script>
+  <i id="isat-ready" hidden></i>
 </body>
 </html>

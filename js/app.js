@@ -512,7 +512,7 @@
 
   /* =================================================================== light / night mode (light by default; shared with Practice) */
   function theme() { var t = Store.get('isatprep:theme'); return t === 'dark' ? 'dark' : 'light'; }
-  function applyTheme() { var t = theme(); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0f131c' : '#ffffff'); }
+  function applyTheme() { var t = theme(); document.documentElement.setAttribute('data-theme', t); var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0b0b0a' : '#fbfbfa'); }
   function themeLabel(d) { return (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span>'; }
   function toggleTheme() {
     Store.set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme();

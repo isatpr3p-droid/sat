@@ -18,6 +18,9 @@
   var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
+  // This page is the chat dock's frame (messages.html?dock=1 inside another page): no tabs, no icons, no dock of its own.
+  var IN_DOCK = window.parent !== window && /[?&]dock=1(?:&|$)/.test(location.search);
+  if (IN_DOCK) document.documentElement.classList.add('in-dock');
 
   function el() {
     var n = document.createElement('nav');
@@ -37,7 +40,8 @@
     document.body.classList.toggle('has-tabbar', !!on);
   }
 
-  if (isHub) show(true);
+  if (IN_DOCK) { /* the page around the dock has the tabs */ }
+  else if (isHub) show(true);
   else {
     // Show only while the page's own brand header is on screen (start / results / hub screens).
     var app = document.getElementById('app');
@@ -54,9 +58,13 @@
     f.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap';
     document.head.appendChild(f);
   }
+  // Keep the site's versioned css/js on the device so page switches don't wait on the network (sw.js at the site root).
+  if ('serviceWorker' in navigator && window.isSecureContext && !/^_qa_/.test(location.pathname.split('/').pop())) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+  }
 
-  // Messages: a chat icon with the unread count in the page header (.top), and a dot on the Me tab.
-  // Only with Telegram accounts on (js/account.js); the count comes from dm_unread() in supabase/messages.sql.
+  // Messages: the chat dock (below) with the unread count. Only with accounts on (js/account.js); the count comes from
+  // dm_unread() in supabase/messages.sql.
   var unread = 0;
   var DM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>';
   function accountsOn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
@@ -73,18 +81,93 @@
     if (!before && host.classList.contains('brandbar')) before = host.querySelector(':scope > .rb-actions') || host.querySelector(':scope > .theme-pill:not(.snd-pill)');
     host.insertBefore(el, before);
   }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ---- the chat dock: your chats on every page, like a messenger docked to the corner of the window.
+     Wide screens: a "Messages" pill at the bottom right (your last chats' initials and the unread count) that opens a
+     panel with the chats. Phones: a round chat button above the tabs that opens them as a sheet. The chats themselves are
+     the Messages page in a frame (messages.html?dock=1), loaded the first time it opens. Shown wherever the tabs are
+     (not during a test, a practice set or a battle), never on the Messages page itself. On wide screens a dock left open
+     stays open, on the same chat, when you go to another page (sessionStorage). Styles: css/nav.css. */
+  var DOCK_KEY = 'isatprep:dock', dock = null, dockFrame = null, dockAsked = false;
+  var EXPAND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+  var CLOSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function wide() { return !!(window.matchMedia && matchMedia('(min-width: 900px)').matches); }
+  function dmCacheKey() { var m = window.IsatAccount && IsatAccount.me(); return 'isatprep:dm-cache:' + ((m && m.tg_id) || 'x'); }
+  function dmInbox() { try { var c = JSON.parse(localStorage.getItem(dmCacheKey()) || 'null'); return c && c.v === 1 && c.inbox; } catch (e) { return null; } }
   function paintDm() {
-    if (!accountsOn()) return;
-    var top = headerEl();
-    if (top && !top.querySelector('.isat-dm')) {
-      var a = document.createElement('a'); a.className = 'isat-dm' + (page === 'messages.html' ? ' on' : ''); a.href = 'messages.html';
-      placeIcon(top, a);
+    if (!dock) return;
+    var pill = dock.querySelector('.isat-dock-pill'), list = dmInbox() || [];
+    pill.setAttribute('aria-label', unread ? 'Messages, ' + unread + ' unread' : 'Messages');
+    dock.querySelector('.isat-dock-avs').innerHTML = list.slice(0, 3).map(function (t) {
+      var o = t.other || {}, n = String(o.name || o.username || '?').trim();
+      return '<i' + (t.unread && !t.last_mine ? ' class="u"' : '') + '>' + esc((n.charAt(0) || '?').toUpperCase()) + '</i>';
+    }).join('');
+    var b = dock.querySelector('.isat-dock-pill .isat-badge');
+    b.hidden = !unread; b.textContent = unread > 9 ? '9+' : String(unread);
+    // first visit, Messages never opened on this device: fetch the chat list once for the initials
+    if (!list.length && !dmInbox() && !dockAsked && wide()) {
+      dockAsked = true;
+      IsatAccount.rpc('dm_inbox').then(function (l) {
+        if (!dmInbox()) { try { localStorage.setItem(dmCacheKey(), JSON.stringify({ v: 1, inbox: l || [], chats: {} })); } catch (e) { } }
+        paintDm();
+      }, function () { });
     }
-    var link = top && top.querySelector('.isat-dm');
-    if (link) {
-      link.setAttribute('aria-label', unread ? 'Messages, ' + unread + ' unread' : 'Messages');
-      link.innerHTML = DM_ICON + (unread ? '<span class="isat-badge">' + (unread > 9 ? '9+' : unread) + '</span>' : '');
+  }
+  function dockSaved() { try { return sessionStorage.getItem(DOCK_KEY) || ''; } catch (e) { return ''; } }
+  function dockSave(v) { try { if (v) sessionStorage.setItem(DOCK_KEY, v); else sessionStorage.removeItem(DOCK_KEY); } catch (e) { } }
+  function frameUrl() {
+    try { var h = dockFrame.contentWindow.location.href; if (/\/messages\.html\?(?:.*&)?dock=1(?:&|$)/.test(h)) return h.slice(h.lastIndexOf('/') + 1); } catch (e) { }
+    return 'messages.html?dock=1';
+  }
+  // phones: the sheet sits in what's visible above the keyboard
+  function fitSheet() {
+    if (!dock) return;
+    var pn = dock.querySelector('.isat-dock-panel'), v = window.visualViewport;
+    if (!v || wide() || pn.hidden) { pn.style.removeProperty('--dk-t'); pn.style.removeProperty('--dk-h'); return; }
+    pn.style.setProperty('--dk-t', v.offsetTop + 'px'); pn.style.setProperty('--dk-h', v.height + 'px');
+  }
+  function openDock(on, src) {
+    if (!dock) return;
+    var pn = dock.querySelector('.isat-dock-panel'), pill = dock.querySelector('.isat-dock-pill');
+    if (on && !dockFrame) {
+      dockFrame = document.createElement('iframe'); dockFrame.title = 'Messages';
+      dockFrame.src = src && /^messages\.html\?(?:.*&)?dock=1(?:&|$)/.test(src) ? src : 'messages.html?dock=1';
+      dock.querySelector('.isat-dock-body').appendChild(dockFrame);
     }
+    pn.hidden = !on; dock.classList.toggle('open', on); pill.setAttribute('aria-expanded', on ? 'true' : 'false');
+    dock.querySelector('.isat-dock-scrim').hidden = !on;
+    document.documentElement.classList.toggle('isat-dock-lock', on && !wide());
+    dockSave(on && wide() ? '1' : '');
+    fitSheet();
+    if (on) { var x = pn.querySelector('[data-close]'); if (x) x.focus({ preventScroll: true }); }
+    else { refreshBadge(); if (document.activeElement && dock.contains(document.activeElement) || document.activeElement === dockFrame) pill.focus({ preventScroll: true }); }
+  }
+  function buildDock() {
+    if (dock || IN_DOCK || page === 'messages.html' || !accountsOn() || quietHost() || !document.body) return;
+    dock = document.createElement('div'); dock.className = 'isat-dock';
+    dock.innerHTML = '<button type="button" class="isat-dock-pill" aria-expanded="false" aria-controls="isatDockPanel">' + DM_ICON +
+        '<span class="isat-dock-t">Messages</span><span class="isat-dock-avs" aria-hidden="true"></span><span class="isat-badge" hidden></span></button>' +
+      '<div class="isat-dock-scrim" hidden></div>' +
+      '<section class="isat-dock-panel" id="isatDockPanel" role="dialog" aria-label="Messages" hidden>' +
+        '<header class="isat-dock-head"><b>Messages</b><a class="isat-dock-x" href="messages.html" aria-label="Open Messages full page">' + EXPAND + '</a>' +
+        '<button type="button" class="isat-dock-x" data-close aria-label="Close">' + CLOSE + '</button></header>' +
+        '<div class="isat-dock-body"></div></section>';
+    document.body.appendChild(dock);
+    document.body.classList.add('has-dock');
+    dock.querySelector('.isat-dock-pill').addEventListener('click', function () { openDock(true); });
+    dock.querySelector('[data-close]').addEventListener('click', function () { openDock(false); });
+    dock.querySelector('.isat-dock-scrim').addEventListener('click', function () { openDock(false); });
+    // "Open full page" goes to the chat you're in
+    dock.querySelector('a.isat-dock-x').addEventListener('click', function () { if (dockFrame) this.href = frameUrl().replace(/[?&]dock=1/, '').replace('messages.html&', 'messages.html?'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dock.classList.contains('open')) openDock(false); });
+    addEventListener('resize', function () { if (dock.classList.contains('open')) { document.documentElement.classList.toggle('isat-dock-lock', !wide()); fitSheet(); } });
+    if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet); visualViewport.addEventListener('scroll', fitSheet); }
+    // keep it open on the next page (wide screens), on the same chat
+    addEventListener('pagehide', function () { if (dock.classList.contains('open') && wide()) dockSave(frameUrl()); });
+    paintDm();
+    var saved = dockSaved();
+    if (saved && wide()) openDock(true, saved);
   }
   // New-message alerts: a soft two-note chime (Web Audio, no file) and, when the tab is in the background and the student
   // allowed it, a browser notification. Used by js/messages.js too. The page that only hosts the music frame stays quiet.
@@ -107,7 +190,7 @@
     } catch (e) { }
   }
   function alertMsg(title, body, url, soft) {
-    if (quietHost()) return;
+    if (quietHost() || IN_DOCK) return;      // in the dock, the page around it does the alerting
     chime(soft);
     if (!document.hidden || !window.Notification || Notification.permission !== 'granted') return;
     try {
@@ -120,6 +203,7 @@
     document.title = unread ? '(' + (unread > 99 ? '99+' : unread) + ') ' + t : t;
   }
   function refreshBadge() {
+    if (IN_DOCK) { try { if (parent.IsatNav && parent.IsatNav.refreshBadge) parent.IsatNav.refreshBadge(); } catch (e) { } return; }
     if (!accountsOn()) return;
     IsatAccount.rpc('dm_unread').then(function (n) {
       var before = unread; unread = +n || 0; paintDm(); paintTitle();
@@ -131,24 +215,42 @@
   var started = false;
   // "online" for the people you chat with: a small ping every 90 s while a page is open (dm_heartbeat, supabase/messages_v3.sql)
   function beat() { if (accountsOn() && !document.hidden) IsatAccount.rpc('dm_heartbeat').then(null, function () { }); }
-  if (window.IsatGate && window.IsatAccount && IsatAccount.on()) {
+  if (!IN_DOCK && window.IsatGate && window.IsatAccount && IsatAccount.on()) {
     IsatGate(function () {
-      refreshBadge(); beat();
+      buildDock(); refreshBadge(); beat();
       setInterval(function () { if (!document.hidden || (window.Notification && Notification.permission === 'granted')) refreshBadge(); }, 30000);
       setInterval(beat, 90000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshBadge(); beat(); } });
-      var appEl = document.getElementById('app');
-      if (appEl && window.MutationObserver) new MutationObserver(function () { var h = headerEl(); if ((h && !h.querySelector('.isat-dm')) || (unread && appEl.querySelector('.dnav') && !appEl.querySelector('.dnav .isat-count'))) paintDm(); }).observe(appEl, { childList: true, subtree: true });
     });
   }
 
-  // Ranks: a trophy button in the page header on phones (the header tab row shows "Ranks" on wide screens)
+  // Ranks: the gold trophy in every header. Once you have a place on a board it becomes a pill with your best place
+  // ("#12"): the latest mock, the marathon or this week's Battle league, as js/ranks.js last saw them on Home or Ranks.
   var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + RANKS_ICON + '</svg>';
-  function paintRk() {
+  function places() {
+    var m = window.IsatAccount && IsatAccount.on() && IsatAccount.me(), p = null;
+    if (!m) return {};
+    try { p = JSON.parse(localStorage.getItem('isatprep:rk:places:' + (m.tg_id || m.id || 'x')) || 'null'); } catch (e) { }
+    p = p || {};
+    if (p.week && !(p.week.until > Date.now())) delete p.week;      // last week's league is over
+    return p;
+  }
+  function bestPlace() {
+    var p = places(), best = null;
+    [['mock', 'on the latest mock'], ['overall', 'in the marathon'], ['week', 'in this week’s Battle league']].forEach(function (k) {
+      var v = p[k[0]]; if (v && v.pos > 0 && (!best || v.pos < best.pos)) best = { pos: v.pos, where: k[1] };
+    });
+    return best;
+  }
+  function paintRk(force) {
     var top = headerEl();
-    if (!top || top.querySelector('.isat-rk')) return;
-    var a = document.createElement('a'); a.className = 'isat-rk' + (ACTIVE === 'ranks' ? ' on' : ''); a.href = 'ranks.html'; a.setAttribute('aria-label', 'Ranks'); a.innerHTML = TROPHY;
-    placeIcon(top, a);
+    if (!top) return;
+    var a = top.querySelector('.isat-rk');
+    if (a && !force) return;
+    if (!a) { a = document.createElement('a'); a.className = 'isat-rk' + (page === 'ranks.html' ? ' on' : ''); a.href = 'ranks.html'; placeIcon(top, a); }
+    var b = bestPlace(), label = b ? 'Ranks: you’re #' + b.pos + ' ' + b.where : 'Ranks', html = TROPHY + (b ? '<span>#' + b.pos + '</span>' : '');
+    if (a.getAttribute('aria-label') !== label) a.setAttribute('aria-label', label);
+    if (a.innerHTML !== html) { a.innerHTML = html; a.classList.toggle('has-pos', !!b); }
   }
   // You: the round initial that opens Me. Home, Mocks, Me and the other hub pages draw it themselves (.me); the Practice
   // and Battle brand bars get it here, so every header ends the same way. The mock's own screens keep their Night button.
@@ -175,9 +277,20 @@
     var wm = top.querySelector(':scope > .wordmark');
     top.insertBefore(n, wm ? wm.nextSibling : top.firstChild);
   }
+  if (IN_DOCK) addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
+    if (u.origin !== location.origin) return;
+    e.preventDefault();
+    if (/\/messages\.html$/i.test(u.pathname)) { u.searchParams.set('dock', '1'); location.href = u.href; return; }    // stays in the dock
+    try { var d = parent.document, x = d.createElement('a'); x.href = u.href; x.style.display = 'none'; d.body.appendChild(x); x.click(); x.remove(); }
+    catch (er) { window.open(u.href, '_parent'); }
+  });
   var appR = document.getElementById('app');
-  if (appR && window.MutationObserver) new MutationObserver(function () { paintNav(); paintRk(); paintMe(); }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  paintNav(); paintRk(); paintMe();
+  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); }
 
-  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon };
+  window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon,
+    places: places, paintRank: function () { if (!IN_DOCK) paintRk(true); } };
 })();

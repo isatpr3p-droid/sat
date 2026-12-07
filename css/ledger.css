@@ -31,7 +31,7 @@ body:has(> .app.stk) { background: var(--l-bg); }
 .app.stk .foot { color: var(--l-soft); }
 
 /* ------------------------------------------------------------------ header */
-.app.stk .brandbar { max-width: none; padding-left: max(16px, calc((100% - 1180px) / 2 + 16px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 16px)); margin-bottom: 8px; }
+.app.stk .brandbar { max-width: none; padding-top: 12px; padding-bottom: 12px; padding-left: max(16px, calc((100% - 1180px) / 2 + 16px)); padding-right: max(16px, calc((100% - 1180px) / 2 + 16px)); margin-bottom: 8px; }
 .app.stk .wordmark { color: var(--l-ink); font-weight: 700; font-size: 18px; letter-spacing: -.02em; gap: 9px; }
 .app.stk .wm-mark { display: inline-block; width: 22px; height: 22px; border-radius: 7px; background: var(--l-acc); flex: none; }
 .app.stk .wm-mark svg { display: none; }

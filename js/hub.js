@@ -46,7 +46,7 @@
   function theme() { return get('isatprep:theme') === 'dark' ? 'dark' : 'light'; }
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', theme());
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', theme() === 'dark' ? '#121312' : '#f7f7f5');
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', theme() === 'dark' ? '#0b0b0a' : '#fbfbfa');
   }
 
   /* ------------------------------------------------------------ data */
@@ -324,8 +324,9 @@
     if (!ACC() || get('isatprep:tour') || document.querySelector('.rk-tour')) return;
     var steps = [
       ['#rkHome .rk-card', 'Climb the leaderboard', 'Every mock you finish puts you on the board. See who’s on top and where you stand.'],
-      [function () { var a = document.querySelector('.dnav a[href="ranks.html"]'); return a && a.offsetParent ? a : document.querySelector('.isat-rk'); }, 'Ranks, one tap away', 'Daily mock boards, the marathon board and the Battle league live here.'],
-      ['#rkTalk .rk-talk', 'Talk to other students', 'Ask about a question, share your score, or message anyone from the leaderboard.']
+      [function () { var a = document.querySelector('.dnav a[href="ranks.html"]'); return a && a.offsetParent ? a : document.querySelector('.isat-rk'); }, 'Ranks, one tap away', 'Daily mock boards, the marathon and the Battle league. Your best place shows here once you’re on a board.'],
+      ['#rkTalk .rk-talk', 'Talk to other students', 'Ask about a question, share your score, or message anyone from the leaderboard.'],
+      ['.isat-dock-pill', 'Your chats, on every page', 'Open them from here without leaving what you’re doing.']
     ];
     var i = 0, box = document.createElement('div'), ring = document.createElement('div');
     box.className = 'rk-tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-live', 'polite'); ring.className = 'rk-tour-ring';

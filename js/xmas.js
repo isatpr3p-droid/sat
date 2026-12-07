@@ -7,6 +7,8 @@
    Students can turn it all off on the Me page (key isatprep:xmas = "off"). Reduced-motion users get no snow. */
 (function () {
   'use strict';
+  // The chat dock's frame (messages.html?dock=1 inside another page, js/nav.js) has no snow and no music of its own.
+  if (window.parent !== window && /[?&]dock=1(?:&|$)/.test(location.search)) return;
   var END = new Date(2027, 0, 11);                       // gone by itself after 10 January
   var KEY = 'isatprep:xmas';
   function off() { try { return localStorage.getItem(KEY) === 'off'; } catch (e) { return false; } }
