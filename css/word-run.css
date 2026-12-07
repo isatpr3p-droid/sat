@@ -12,8 +12,12 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 
 /* HUD */
 .wr-hud { position: absolute; inset: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 0; transition: opacity .3s; }
-.wr.is-idle .wr-hud, .wr.is-over .wr-hud { opacity: 0; }
+.wr-hud > *, .wr-top > * { transition: opacity .3s; }
+/* start and game-over screens: the top bar keeps only the way back (×) and the music button */
+.wr.is-idle .wr-hud > :not(.wr-top), .wr.is-over .wr-hud > :not(.wr-top),
+.wr.is-idle .wr-top > :not(:first-child):not(.isat-mu), .wr.is-over .wr-top > :not(:first-child):not(.isat-mu) { opacity: 0; pointer-events: none; }
 .wr-top { display: flex; align-items: center; gap: 10px; max-width: 760px; margin: 0 auto; }
+@media (max-width: 360px) { .wr-top { gap: 6px; } }   /* room for the music button on small phones */
 .wr-ic { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(20, 20, 20, .1); background: rgba(255, 253, 248, .86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   display: grid; place-items: center; cursor: pointer; color: #141414; padding: 0; flex: none; box-shadow: 0 4px 14px -8px rgba(60, 40, 10, .5); }
 .wr-hearts { display: flex; gap: 3px; color: #d8453a; }

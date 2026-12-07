@@ -24,7 +24,8 @@
      opens the next one in a full-window frame. This page keeps the music and the music button; every later page change
      happens inside the frame. The address bar, the title and the back button follow the frame. Mock tests and other pages
      (admin, result check) always open as normal pages: they break out of the frame. */
-  var PAGES = ['home.html', 'mocks.html', 'profile.html', 'community.html', 'messages.html', 'user.html', 'practice.html', 'battle.html', 'ranks.html'];
+  var PAGES = ['home.html', 'mocks.html', 'profile.html', 'community.html', 'messages.html', 'user.html', 'practice.html', 'battle.html', 'ranks.html',
+    'vocab.html', 'word-run.html', 'word-match.html'];
   function pageOf(u) { return (u.pathname.split('/').pop() || 'index.html').toLowerCase(); }
   var SH = null;                                         // the host page, when this page runs inside its frame
   try { if (window.parent !== window && parent.IsatXmas && parent.IsatXmas.host) SH = parent.IsatXmas; } catch (e) { SH = null; }
@@ -37,6 +38,7 @@
   /* ---------------------------------------------------------------- where the snow may fall */
   function snowAllowed() {
     if (!IsatXmas.on() || reduce || IsatXmas.shell) return false;
+    if (document.body && document.body.classList.contains('wrb')) return false;   // Word Run draws its own moving scene
     if (document.body && (document.body.classList.contains('hub') || document.body.hasAttribute('data-xm-snow'))) return true;   // data-xm-snow: the landing page (snow, no music)
     var app = document.getElementById('app');
     if (!app) return false;
@@ -325,7 +327,9 @@
      (next to Ranks and Messages; js/nav.js keeps the order), not floating over the page. Every page, the host or the one
      in its frame, draws its own header button; a tap opens the host's panel right under it. A page with no header
      (the word games) gets the old floating button. */
-  function headerOf(doc) { return doc.querySelector('#app .top') || doc.querySelector('#app.stk .brandbar'); }
+  // where the music button goes: the page header, or the top bar of the word games (Word Match: before its sound button,
+  // Word Run: at the end, after Pause)
+  function headerOf(doc) { return doc.querySelector('#app .top') || doc.querySelector('#app.stk .brandbar') || doc.querySelector('.wm-top .wm-acts') || doc.querySelector('.wr-top'); }
   function paintDock() {
     var b = document.querySelector('.isat-mu'); if (!b) return;
     var st; try { st = (SH || IsatXmas).musicState(); } catch (e) { st = { on: musicWanted(), playing: false }; }
@@ -344,7 +348,8 @@
     if (!b) {
       b = document.createElement('button'); b.type = 'button'; b.className = 'isat-mu'; b.setAttribute('aria-haspopup', 'dialog');
       b.addEventListener('click', function () { try { (SH || IsatXmas).musicPanel(b); } catch (e) { } });
-      if (window.IsatNav && IsatNav.place) IsatNav.place(h, b); else h.appendChild(b);
+      var gref = h.querySelector(':scope > #wmSnd');
+      if (gref) h.insertBefore(b, gref); else if (window.IsatNav && IsatNav.place) IsatNav.place(h, b); else h.appendChild(b);
     }
     paintDock();
     if (!scrollHooked) { scrollHooked = true; addEventListener('scroll', function () { try { (SH || IsatXmas).musicClose(); } catch (e) { } }, { passive: true }); }

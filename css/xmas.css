@@ -96,3 +96,14 @@ html.xm-shell body { padding: 0 !important; }
 html.xm-shell body > :not(.xm-frame):not(.xm-music) { display: none !important; }
 .xm-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 50; background: #fbfbfa; }
 [data-theme="dark"] .xm-frame { background: #0b0b0a; }
+
+/* The music button in the word games' top bars (Word Match .wm-acts, Word Run .wr-top). Those pages don't load
+   css/nav.css, so it is styled here to match each game's own round buttons. */
+.wm-acts .isat-mu, .wr-top .isat-mu { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; box-sizing: border-box; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+.wm-acts .isat-mu { color: var(--ink); border: 1px solid var(--hair); background: var(--paper); }
+.wr-top .isat-mu { color: #141414; border: 1px solid rgba(20, 20, 20, .1); background: rgba(255, 253, 248, .86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 4px 14px -8px rgba(60, 40, 10, .5); pointer-events: auto; }
+.wm-acts .isat-mu svg, .wr-top .isat-mu svg { width: 17px; height: 17px; }
+.wm-acts .isat-mu .xm-eq, .wr-top .isat-mu .xm-eq { height: 14px; }
+.wm-acts .isat-mu.on, .wr-top .isat-mu.on { color: #0f5c3e; border-color: #0f5c3e; }
+[data-theme="dark"] .wm-acts .isat-mu.on { color: #6cc79a; border-color: #6cc79a; }
+.wm-acts .isat-mu:focus-visible, .wr-top .isat-mu:focus-visible { outline: 2px solid #0f5c3e; outline-offset: 2px; }
