@@ -1,2 +1,11 @@
+# Search engines may show the welcome page and the privacy page. Everything else needs an account.
 User-agent: *
+Allow: /welcome.html
+Allow: /privacy.html
+Allow: /css/
+Allow: /js/
+Allow: /img/
+Allow: /favicon.ico
 Disallow: /
+
+Sitemap: https://isatprep.xyz/sitemap.xml
