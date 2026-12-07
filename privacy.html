@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7f5">
+  <meta name="description" content="What isatprep stores about you, why, and how to have it deleted.">
+  <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('isatprep:theme')==='dark'?'dark':'light')}catch(e){}</script>
+  <title>Privacy · isatprep</title>
+  <!-- Linked from Google's sign-in screen (Google Cloud → Google Auth Platform → Branding) and from the landing page footer. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&family=Instrument+Serif:ital@0;1&display=swap">
+  <style>
+    :root { --bg: #f7f7f5; --paper: #fff; --ink: #141414; --soft: #62625d; --mute: #8e8e87; --hair: #e1e1db; --acc: #0f5c3e;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    [data-theme="dark"] { --bg: #121312; --paper: #1a1b1a; --ink: #ededea; --soft: #a3a39c; --mute: #74756f; --hair: #2b2c2a; --acc: #6cc79a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.65 "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--mute); }
+    a:hover { text-decoration-color: currentColor; }
+    header, main, footer { max-width: 680px; margin: 0 auto; padding: 0 20px; }
+    header { height: 64px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 18px; letter-spacing: -.025em; text-decoration: none; }
+    .logo i { width: 10px; height: 10px; background: var(--acc); display: block; }
+    header nav a { font-size: 14.5px; color: var(--soft); text-decoration: none; }
+    header nav a:hover { color: var(--ink); }
+    main { padding-top: clamp(40px, 8vw, 72px); padding-bottom: 72px; }
+    .cap { font: 500 12px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--acc); display: inline-flex; align-items: center; gap: 12px; }
+    .cap::before { content: ""; width: 20px; height: 1px; background: currentColor; }
+    h1 { margin: 16px 0 0; font-family: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 400;
+      font-size: clamp(44px, 11vw, 64px); line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
+    h1 span { color: var(--mute); font-style: italic; }
+    .lead { margin: 20px 0 0; font-size: 17px; color: var(--soft); }
+    section { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--hair); }
+    h2 { margin: 0 0 12px; font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 12px; padding-left: 20px; }
+    li { margin: 6px 0; }
+    li::marker { color: var(--mute); }
+    b { font-weight: 600; }
+    .soft { color: var(--soft); }
+    footer { padding-bottom: 40px; font-size: 13px; color: var(--soft); }
+    footer p { padding-top: 20px; border-top: 1px solid var(--hair); }
+    :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="welcome.html"><i aria-hidden="true"></i>isatprep</a>
+    <nav><a href="welcome.html">Home</a></nav>
+  </header>
+  <main>
+    <span class="cap">Privacy</span>
+    <h1>Your data, <span>in plain words.</span></h1>
+    <p class="lead">isatprep is a free SAT practice site. We keep only what the site needs to work, we never sell it, and there are no ads or trackers.</p>
+
+    <section>
+      <h2>What we store</h2>
+      <ul>
+        <li><b>If you sign in with Google:</b> your name and email address. We ask Google for nothing else. We can’t see your Gmail, Drive, contacts or anything in your Google account.</li>
+        <li><b>If you log in with Telegram:</b> your Telegram ID, username and name, and whether you’re in our marathon group and channel.</li>
+        <li><b>What you do on the site:</b> your mock answers and scores, practice progress, battle results, posts and images you share in the community, messages you send, and your profile settings.</li>
+      </ul>
+      <p class="soft">Your browser also keeps a few things on your own device, like your light or dark theme and a mock you haven’t finished.</p>
+    </section>
+
+    <section>
+      <h2>Why we store it</h2>
+      <p>To sign you in, save your progress, show your scores, run leaderboards and battles, show your posts and messages, and send you Telegram alerts you’ve chosen to get. That’s all. We don’t use it for advertising and we don’t share it with anyone to sell you things.</p>
+    </section>
+
+    <section>
+      <h2>Who can see it</h2>
+      <ul>
+        <li>Other members can see your name or username, your profile, your community posts and your place on leaderboards.</li>
+        <li>Direct messages are shown only to you and the person you write to.</li>
+        <li>Your email address is never shown to other members.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Where it’s kept</h2>
+      <p>Accounts and progress are stored with Supabase, our database and sign-in provider. The site itself is served by GitHub Pages, fonts come from Google Fonts, and Telegram delivers bot messages. These services handle data only to provide their service to us.</p>
+    </section>
+
+    <section>
+      <h2>Deleting your data</h2>
+      <p>Message us on Telegram at <a href="https://t.me/isatprep" target="_blank" rel="noopener">@isatprep</a> and we’ll delete your account and everything tied to it. You can also remove isatprep from your Google account at any time in your Google Account’s security settings.</p>
+    </section>
+
+    <section>
+      <h2>Changes</h2>
+      <p>If this page changes, the date below changes with it.</p>
+    </section>
+  </main>
+  <footer><p>Last updated 7 December 2026 · Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></footer>
+  <script>if (document.documentElement.getAttribute('data-theme') === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121312');</script>
+</body>
+</html>
