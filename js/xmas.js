@@ -401,16 +401,35 @@
     } catch (e) { }
   }
   IsatXmas.frameSync = frameSync;
+  // The next page loads in the frame unseen, over this one; once it has drawn itself (its #isat-ready marker, after its
+  // scripts, or the end of parsing) it fades in, and only then does this page hide. So the switch never shows an empty
+  // screen, whatever the phone's speed.
   function toShell(href) {
-    IsatXmas.shell = true;
-    var f = document.createElement('iframe'); f.className = 'xm-frame'; f.title = document.title || 'isatprep';
-    f.setAttribute('allow', 'fullscreen; autoplay; clipboard-write');
+    if (IsatXmas.frame) return;
+    var f = document.createElement('iframe'); f.className = 'xm-frame xm-wait'; f.title = document.title || 'isatprep';
+    f.setAttribute('allow', 'fullscreen; autoplay; clipboard-write'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
     document.body.appendChild(f); IsatXmas.frame = f;
-    root.classList.add('xm-shell');
-    try { history.pushState({ xm: 1 }, '', href); } catch (e) { }
     f.addEventListener('load', frameSync);
     f.src = href;
-    apply();
+    var t0 = Date.now(), shown = false;
+    function drawn() {
+      try {
+        var d = f.contentDocument; if (!d || d.URL === 'about:blank' || !d.body) return false;
+        return !!d.getElementById('isat-ready') || d.readyState !== 'loading';
+      } catch (e) { return true; }
+    }
+    function reveal() {
+      if (shown) return; shown = true;
+      IsatXmas.shell = true;
+      try { history.pushState({ xm: 1 }, '', href); } catch (e) { }
+      f.classList.remove('xm-wait'); f.removeAttribute('aria-hidden'); f.removeAttribute('tabindex');
+      setTimeout(function () { root.classList.add('xm-shell'); apply(); frameSync(); }, 220);
+    }
+    (function wait() {
+      if (shown) return;
+      if (drawn() || Date.now() - t0 > 4000) requestAnimationFrame(function () { requestAnimationFrame(reveal); });
+      else requestAnimationFrame(wait);
+    })();
   }
   // back/forward past the first page change: show that page in the frame
   addEventListener('popstate', function () {

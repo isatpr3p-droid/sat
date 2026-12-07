@@ -32,6 +32,23 @@
     return n;
   }
   var bar = el();
+  // A tapped section lights up at once, before the next page has loaded (it can take a moment on a slow phone).
+  function lightUp(e) {
+    var a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var row = a.parentNode; if (!row || a.classList.contains('on')) return;
+    Array.prototype.forEach.call(row.querySelectorAll('a.on'), function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
+    a.classList.add('on');
+  }
+  bar.addEventListener('click', lightUp);
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.dnav')) lightUp(e); });
+  // back to this page from the browser's memory (Back button): the tabs show this page again
+  addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    var cur = TABS.filter(function (t) { return t.id === ACTIVE; })[0], href = cur ? cur.href : '';
+    Array.prototype.forEach.call(document.querySelectorAll('.isat-tabbar a, .dnav a'), function (x) {
+      var on = x.getAttribute('href') === href; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+    });
+  });
 
   function show(on) {
     var has = !!bar.parentNode;

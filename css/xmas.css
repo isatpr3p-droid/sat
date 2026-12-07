@@ -94,7 +94,8 @@ html.xmas[data-theme="dark"] .boot { color: #a3a39c; }
 html.xm-shell, html.xm-shell body { height: 100%; overflow: hidden; }
 html.xm-shell body { padding: 0 !important; }
 html.xm-shell body > :not(.xm-frame):not(.xm-music) { display: none !important; }
-.xm-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 50; background: #fbfbfa; }
+.xm-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; z-index: 50; background: #fbfbfa; transition: opacity .2s ease-out; }
+.xm-frame.xm-wait { opacity: 0; pointer-events: none; }           /* loading unseen; fades in once drawn (js/xmas.js toShell) */
 [data-theme="dark"] .xm-frame { background: #0b0b0a; }
 
 /* The music button in the word games' top bars (Word Match .wm-acts, Word Run .wr-top). Those pages don't load
