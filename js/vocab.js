@@ -77,7 +77,7 @@
   function header() {
     var nm = name(), tabs = (window.IsatNav && IsatNav.tabs) || [];
     return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
-      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'vocab' ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
+      '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'play' ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
       '<a class="me" href="profile.html" aria-label="Your profile">' + esc((nm || '?').charAt(0).toUpperCase()) + '</a></header>';
   }
   function dots(l) { return '<span class="vl-dots l' + l + '" aria-hidden="true"><i></i><i></i><i></i></span>'; }
@@ -134,8 +134,8 @@
         '<text x="75" y="24" text-anchor="middle" font-family="Geist, system-ui, sans-serif" font-size="14" fill="' + (cls === 'ok' ? '#fff' : '#3d3d38') + '">' + c[1] + '</text></g>';
     });
     s += '<path d="M270 53 C 300 53, 300 105, 330 105" fill="none" stroke="#141414" stroke-width="2.5" stroke-dasharray="5 5"/><circle cx="270" cy="53" r="4.5" fill="#141414"/>' +
-      '<g transform="translate(500 12)"><rect width="78" height="30" rx="15" fill="#141414"/><text x="39" y="20" text-anchor="middle" font-family="Geist Mono, ui-monospace, monospace" font-weight="500" font-size="14" fill="#fff">0:42</text></g>' +
-      '<g transform="translate(504 214)"><rect width="74" height="30" rx="15" fill="#fff" stroke="#d6d2c4"/><text x="37" y="20" text-anchor="middle" font-family="Geist Mono, ui-monospace, monospace" font-weight="600" font-size="13" fill="#0f5c3e">×3 combo</text></g>' +
+      '<g transform="translate(500 12)"><rect width="78" height="30" rx="15" fill="#141414"/><text x="39" y="20" text-anchor="middle" font-family="Geist, system-ui, sans-serif" font-weight="500" font-size="14" fill="#fff">0:42</text></g>' +
+      '<g transform="translate(504 214)"><rect width="74" height="30" rx="15" fill="#fff" stroke="#d6d2c4"/><text x="37" y="20" text-anchor="middle" font-family="Geist, system-ui, sans-serif" font-weight="600" font-size="13" fill="#0f5c3e">×3 combo</text></g>' +
       '</svg>';
     return s;
   }
@@ -180,8 +180,8 @@
         rules: ['6 pairs a board', 'Board cleared +4 s', 'Mistake −3 s'] }
     ];
     document.getElementById('app').innerHTML = '<div class="wrap">' + header() +
-      '<div class="cap">SAT vocabulary · ' + fmt(total) + ' words</div>' +
-      '<h1 class="hello">Vocabulary</h1><p class="sub">Pick a level, then play. A word counts as learned once you get it right on ' + LEARN_DAYS + ' different days.</p>' +
+      '<h1 class="hello">Play.<span>Battles and word games.</span></h1>' + battleCard() +
+      '<h2 class="pl-h">Vocabulary<small>' + fmt(total) + ' SAT words. One counts as learned once you get it right on ' + LEARN_DAYS + ' different days.</small></h2>' +
       '<section class="mstats">' +
         stat('Learned', fmt(lrn) + '<small>/' + fmt(total) + '</small>', '<div class="mc-bar one"><i class="rw" style="width:' + (lrn / total * 100).toFixed(1) + '%"></i></div>') +
         stat('Streak', sk + '<small> day' + (sk === 1 ? '' : 's') + '</small>', '<small>' + (sk ? 'Play today to keep it' : 'Play a game to start one') + '</small>') +
@@ -190,7 +190,7 @@
       '</section>' +
       '<h2 class="vh"><span class="mono">1</span>Choose a level</h2>' +
       '<div class="vlv" role="radiogroup" aria-label="Level">' + LEVELS.map(levelCard).join('') + '</div>' +
-      '<h2 class="vh"><span class="mono">2</span>Play <small>' + L.name + ' words</small></h2>' +
+      '<h2 class="vh"><span class="mono">2</span>Pick a game <small>' + L.name + ' words</small></h2>' +
       '<div class="vgames">' + games.map(gameCard).join('') + '</div>' +
       '<div class="vlinks">' +
         '<a class="vlink" href="#list"><span class="vlink-i">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l.9.9L6.5 5.3M4 12l.9.9 1.6-1.6M4 18l.9.9 1.6-1.6"/></svg>' +
@@ -198,6 +198,19 @@
         '<a class="vlink" href="#saved"><span class="vlink-i">' + STAR + '</span><span><b>Saved words</b><small>' + (saved ? saved + ' saved' : 'Tap ☆ on any word to save it here') + '</small></span>' + ARROW + '</a>' +
       '</div>' +
       '<p class="foot">Your progress is saved on this device.</p></div>';
+  }
+
+  // The Play page's Battle card: your level and wins from this device's Battle profile, and the way in.
+  function battleCard() {
+    var B = json('isatprep:battle:profile'), n = B && B.battles || 0, chips = '';
+    if (n) {
+      var xp = B.xp || 0, lv = 1, need = 100; while (xp >= need) { xp -= need; lv++; need = 100 + 50 * (lv - 1); }
+      chips = '<div class="bn-chips"><span>Level ' + lv + '</span><span>' + (B.w || 0) + ((B.w || 0) === 1 ? ' win' : ' wins') + '</span><span>' + n + (n === 1 ? ' battle' : ' battles') + '</span></div>';
+    }
+    return '<section class="bn-card pl-battle"><div class="bn-kick"><span class="bn-live"></span>Battle</div>' +
+      '<h2>' + (n ? 'Ready for another round?' : 'Beat a student at SAT questions.') + '</h2>' +
+      '<p>Quick Match pairs you with someone at your level, and wins push your rank up. Or send a friend a link.</p>' + chips +
+      '<a class="bn-btn" href="battle.html">' + (n ? 'Play a battle' : 'Start a battle') + ' <span aria-hidden="true">→</span></a></section>';
   }
 
   /* ------------------------------------------------------------ word list + saved words */
@@ -241,7 +254,7 @@
     var chip = function (l, label, n) { return '<button class="chip" data-flvl="' + l + '" aria-pressed="' + (LIST.lvl === l) + '">' + label + ' <i>' + fmt(n) + '</i></button>'; };
     var base = saved ? W.filter(function (w) { return P.saved[w.i]; }) : W;
     app.innerHTML = '<div class="wrap">' + header() +
-      '<a class="vback" href="#">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Vocabulary</a>' +
+      '<a class="vback" href="#">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Play</a>' +
       '<h1 class="hello">' + (saved ? 'Saved words' : 'Word list') + '</h1>' +
       '<p class="sub">' + (saved ? 'Words you starred. Tap a word to see its meaning and examples.' : 'All ' + fmt(W.length) + ' words. Tap a word to see its meaning, examples and opposite.') + '</p>' +
       '<div class="vsearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>' +
@@ -277,7 +290,7 @@
     var v = h === 'list' ? 'list' : h === 'saved' ? 'saved' : 'main';
     if (v !== VIEW) { LIST.q = ''; LIST.lvl = 0; LIST.open = -1; }
     VIEW = v; P = load();
-    document.title = 'isatprep · ' + (v === 'list' ? 'Word list' : v === 'saved' ? 'Saved words' : 'Vocabulary');
+    document.title = 'isatprep · ' + (v === 'list' ? 'Word list' : v === 'saved' ? 'Saved words' : 'Play');
     if (v === 'main') renderMain(); else renderList(v === 'saved');
     window.scrollTo(0, 0);
   }

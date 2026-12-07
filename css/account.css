@@ -1,29 +1,32 @@
-/* isatprep · "Log in with Telegram" screen (js/account.js). Ledger look, same tokens as hub.css / ledger.css. */
+/* isatprep · "Log in with Telegram" screen (js/account.js). Studio Light, same tokens as hub.css / ledger.css. */
 .acct-screen {
-  --a-bg: #f7f7f5; --a-paper: #fff; --a-ink: #141414; --a-soft: #62625d; --a-hair: #dcdcd6; --a-fog: #eeeee9; --a-acc: #0f5c3e; --a-accbg: #e6efe9;
+  --a-bg: #fbfbfa; --a-paper: #fff; --a-ink: #0d0d0c; --a-soft: #6b6b66; --a-hair: #e4e4df; --a-fog: #ecece7; --a-acc: #0f5c3e; --a-accbg: #e3eee7;
   position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--a-bg); color: var(--a-ink);
   font: 15px/1.5 "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
 }
-html[data-theme="dark"] .acct-screen { --a-bg: #121312; --a-paper: #1a1b1a; --a-ink: #ededea; --a-soft: #a3a39c; --a-hair: #30312f; --a-fog: #242523; --a-acc: #6cc79a; --a-accbg: #1c3328; }
+html[data-theme="dark"] .acct-screen { --a-bg: #0b0b0a; --a-paper: #1f1f1d; --a-ink: #f2f2ef; --a-soft: #9d9d96; --a-hair: #2b2b29; --a-fog: #2c2c2a; --a-acc: #6cc79a; --a-accbg: #1b3328; }
 body.acct-locked { overflow: hidden; }
 body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
 .acct-screen * { box-sizing: border-box; }
 .acct-wrap { max-width: 560px; margin: 0 auto; padding: 0 16px 32px; min-height: 100%; display: flex; flex-direction: column; }
-.acct-top { padding: 16px 0; border-bottom: 1px solid var(--a-hair); margin-bottom: clamp(24px, 8vh, 64px); }
-.acct-logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 18px; letter-spacing: -.02em; }
-.acct-logo i { width: 10px; height: 10px; background: var(--a-acc); display: block; }
-.acct-card { background: var(--a-paper); border: 1px solid var(--a-hair); border-radius: 10px; padding: clamp(22px, 5vw, 32px); }
-.acct-screen .cap { font: 500 12px/1.4 "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--a-soft); }
+.acct-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; margin-bottom: clamp(16px, 6vh, 48px); }
+.acct-logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 18px; letter-spacing: -.02em; color: inherit; text-decoration: none; }
+.acct-logo i { width: 22px; height: 22px; border-radius: 7px; background: var(--a-acc); display: block; }
+.acct-x { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--a-paper); box-shadow: 0 0 0 1px var(--a-hair); color: var(--a-ink); }
+.acct-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.acct-x:hover { box-shadow: 0 0 0 1px var(--a-ink); }
+.acct-card { background: var(--a-paper); border: 0; box-shadow: 0 1px 2px rgba(15, 15, 10, .04), 0 14px 32px -20px rgba(15, 15, 10, .2); border-radius: 28px; padding: clamp(22px, 5vw, 32px); }
+.acct-screen .cap { font: 500 13px/1.4 "Geist", system-ui, sans-serif; color: var(--a-soft); }
 .acct-kick { color: var(--a-acc) !important; }
-.acct-card h1 { font-size: clamp(26px, 6vw, 34px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 10px; }
+.acct-card h1 { font-size: clamp(26px, 6vw, 34px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 10px; }
 .acct-card p { color: var(--a-soft); margin: 0 0 16px; }
 .acct-card p b { color: var(--a-ink); font-weight: 600; }
 .acct-steps { list-style: none; counter-reset: s; margin: 22px 0 18px; padding: 0; border-top: 1px solid var(--a-hair); }
 .acct-steps li { counter-increment: s; position: relative; padding: 16px 0 16px 40px; border-bottom: 1px solid var(--a-hair); }
-.acct-steps li::before { content: counter(s); position: absolute; left: 0; top: 15px; width: 26px; height: 26px; border: 1px solid var(--a-ink); border-radius: 50%; display: grid; place-items: center; font: 500 13px "Geist Mono", monospace; }
+.acct-steps li::before { content: counter(s); position: absolute; left: 0; top: 15px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--a-ink); color: var(--a-bg); display: grid; place-items: center; font: 600 13px "Geist", system-ui, sans-serif; }
 .acct-steps b { display: block; font-weight: 600; }
 .acct-steps span { display: block; color: var(--a-soft); font-size: 14px; margin-bottom: 12px; }
-.acct-screen .acct-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--a-ink); color: var(--a-bg); border: 1px solid var(--a-ink); border-radius: 6px; padding: 12px 20px; font-weight: 600; font-size: 15px; font-family: inherit; text-decoration: none; cursor: pointer; }
+.acct-screen .acct-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--a-ink); color: var(--a-bg); border: 1px solid var(--a-ink); border-radius: 14px; padding: 13px 20px; font-weight: 600; font-size: 15px; font-family: inherit; text-decoration: none; cursor: pointer; }
 .acct-screen .acct-btn:hover { opacity: .88; }
 .acct-screen .acct-btn svg { width: 18px; height: 18px; }
 .acct-screen .acct-btn.ghost { background: var(--a-paper); color: var(--a-ink); border-color: var(--a-hair); }
@@ -31,7 +34,7 @@ body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
 .acct-screen .acct-btn:focus-visible { outline: 2px solid var(--a-acc); outline-offset: 2px; }
 .acct-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
 .acct-pin { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--a-hair); border-bottom: 1px solid var(--a-hair); padding: 14px 0; margin: 18px 0; }
-.acct-pin b { font: 500 30px "Geist Mono", ui-monospace, monospace; letter-spacing: .18em; }
+.acct-pin b { font: 500 30px "Geist", system-ui, sans-serif; letter-spacing: .18em; }
 .acct-wait { display: flex; align-items: center; gap: 10px; }
 .acct-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-acc); animation: acctPulse 1.2s ease-in-out infinite; }
 @keyframes acctPulse { 50% { opacity: .25; } }
@@ -41,7 +44,7 @@ body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .acct-dot { animation: none; } }
 
 /* "Live from the marathon" under the login card (js/account.js liveTeaser, data from rk_teaser) */
-.acct-live { margin-top: 16px; background: var(--a-paper); border: 1px solid var(--a-hair); border-radius: 10px; padding: 18px clamp(18px, 4vw, 26px); }
+.acct-live { margin-top: 16px; background: var(--a-paper); border: 1px solid var(--a-hair); border-radius: 22px; padding: 18px clamp(18px, 4vw, 26px); }
 .acct-live:empty { display: none; }
 .acct-live .acct-kick { display: flex; align-items: center; gap: 8px; }
 .al-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a-acc); animation: alPulse 1.8s ease-out infinite; }
@@ -49,16 +52,16 @@ body.acct-locked > #app, body.acct-locked > .isat-tabbar { visibility: hidden; }
 .al-nums { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px 0; border-top: 1px solid var(--a-hair); border-bottom: 1px solid var(--a-hair); }
 .al-n { padding: 12px 8px 12px 0; display: grid; gap: 2px; }
 .al-n + .al-n { border-left: 1px solid var(--a-hair); padding-left: 12px; }
-.al-n b { font: 600 22px "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: -.02em; }
+.al-n b { font: 600 22px "Geist", system-ui, sans-serif; letter-spacing: -.02em; }
 .al-n span { color: var(--a-soft); font-size: 12px; }
 .al-boards { display: grid; gap: 16px; }
 @media (min-width: 520px) { .al-boards { grid-template-columns: 1fr 1fr; } }
 .al-top { list-style: none; margin: 6px 0 0; padding: 0; }
 .al-top li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--a-hair); font-size: 14px; }
 .al-top li:first-child { border-top: 0; }
-.al-top b { font: 600 14px "Geist Mono", ui-monospace, Menlo, monospace; }
+.al-top b { font: 600 14px "Geist", system-ui, sans-serif; }
 .al-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.al-p { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "Geist Mono", monospace; color: #fff; }
+.al-p { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 12px "Geist", system-ui, sans-serif; color: #fff; }
 .al-p.p1 { background: #c9a23f; } .al-p.p2 { background: #9aa1a8; } .al-p.p3 { background: #b0703c; }
 .al-chat { color: var(--a-soft); font-size: 13px; margin: 14px 0 0; }
 .al-chat b { color: var(--a-ink); }

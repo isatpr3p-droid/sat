@@ -75,7 +75,7 @@ html[data-theme="dark"] .boot-mark { border-color: #30312f; border-top-color: #e
 .wordmark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 21px; letter-spacing: -.02em; }
 .wm-mark svg { width: 34px; height: 34px; }
 .foot { text-align: center; color: var(--muted); font-size: 12.5px; padding: 28px 0 8px; }
-.eyebrow { display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; font-weight: 750; background: rgba(255, 255, 255, .16); padding: 6px 12px; border-radius: 999px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, .16); padding: 6px 12px; border-radius: 999px; }
 .eyebrow svg { width: 14px; height: 14px; }
 
 /* ------------------------------------------------------------------ welcome */
@@ -84,7 +84,7 @@ html[data-theme="dark"] .boot-mark { border-color: #30312f; border-top-color: #e
 .chips span { display: inline-flex; align-items: center; gap: 7px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; padding: 7px 13px; font-size: 14px; font-weight: 600; }
 .chips svg { width: 16px; height: 16px; }
 .rules-card { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-radius: 18px; padding: 18px 18px 6px; }
-.rules-card h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .09em; opacity: .9; }
+.rules-card h2 { margin: 0 0 10px; font-size: 13px; opacity: .9; }
 .rule-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
 .rule-list li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0 12px; }
 .rl-ico { width: 34px; height: 34px; flex: none; border-radius: 10px; background: rgba(255, 255, 255, .18); display: grid; place-items: center; }
@@ -387,7 +387,7 @@ table.data td i { font-family: var(--serif); }
 .ring-bg { fill: none; stroke: #eceef5; stroke-width: 12; }
 .ring-fg { fill: none; stroke: var(--brand); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
 .ring-txt { position: absolute; inset: 0; display: grid; place-content: center; }
-.ring-txt small { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; color: var(--muted); font-weight: 700; }
+.ring-txt small { font-size: 13px; color: var(--muted); font-weight: 600; }
 .ring-txt b { font-size: 46px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .next-up { display: flex; gap: 14px; text-align: left; background: #f6f7fb; border-radius: 16px; padding: 16px; margin: 20px 0 22px; align-items: flex-start; }
 .next-up > div:first-child { width: 42px; height: 42px; flex: none; border-radius: 12px; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; }
@@ -414,7 +414,7 @@ table.data td i { font-family: var(--serif); }
 .sr-bg { fill: none; stroke: rgba(255, 255, 255, .18); stroke-width: 14; }
 .sr-fg { fill: none; stroke: #fff; stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 1.1s cubic-bezier(.2, .7, .2, 1); }
 .sr-txt { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.sr-txt small { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; opacity: .85; font-weight: 700; }
+.sr-txt small { font-size: 13px; opacity: .85; font-weight: 600; }
 .sr-txt b { font-size: 60px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .sr-txt span { opacity: .85; font-size: 13.5px; }
 .sec-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0; }
@@ -441,7 +441,7 @@ table.data td i { font-family: var(--serif); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .panel-head h2 { margin: 0; }
 .domains { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 32px; }
-.domains h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 12.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.domains h3 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .dom-top { display: flex; justify-content: space-between; font-size: 14.5px; margin-bottom: 6px; gap: 10px; }
 .dom-bar { height: 8px; background: #eef0f5; border-radius: 99px; overflow: hidden; }
 .dom-bar i { display: block; height: 100%; border-radius: 99px; }

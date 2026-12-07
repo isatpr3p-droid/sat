@@ -8,7 +8,7 @@ body.wmb { --ok: #1f9d63; --okbg: #e3f4ea; --okline: #9fd8b9; --no: #c2412d; --n
 body.wmb::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .55;
   background-image: radial-gradient(var(--hair) 1px, transparent 1.2px); background-size: 22px 22px; }
 .wm { max-width: 760px; margin: 0 auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); min-height: 100dvh; display: flex; flex-direction: column; }
-.wm .cap { font: 500 11.5px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.wm .cap { font: 500 13px/1.4 var(--font); color: var(--soft); }
 .wm .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .vl-dots { display: inline-flex; gap: 3px; }
 .vl-dots i { width: 7px; height: 7px; border-radius: 2px; border: 1.5px solid currentColor; display: block; }
@@ -108,7 +108,7 @@ kbd { font: 500 11px/1 var(--mono); border: 1px solid var(--hair); border-bottom
 .wm-fx { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .wm-float { position: absolute; transform: translate(-50%, -50%); font: 600 18px var(--mono); animation: wmUp .9s ease-out forwards; white-space: nowrap; }
 .wm-float.pts { color: var(--ok); font-size: 19px; }
-.wm-float.quick { color: var(--gold); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.wm-float.quick { color: var(--gold); font-size: 13px; }
 .wm-float.tplus { color: var(--ok); font-size: 13px; }
 .wm-float.tminus { color: var(--no); font-size: 15px; }
 .wm-float.combo { color: var(--gold); font-size: 15px; font-family: var(--font); font-weight: 700; }

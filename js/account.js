@@ -219,7 +219,8 @@
   function gateHTML(state, info) {
     var group = CFG.telegramGroup ? '<a class="acct-btn ghost" href="' + esc(CFG.telegramGroup) + '" target="_blank" rel="noopener">Join the group</a>' : '';
     var channel = CFG.telegram ? '<a class="acct-btn ghost" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Subscribe to the channel</a>' : '';
-    var head = '<header class="acct-top"><span class="acct-logo"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</span></header>';
+    var head = '<header class="acct-top"><a class="acct-logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
+      '<a class="acct-x" href="home.html" aria-label="Back to Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></header>';
     var body;
     if (state === 'waiting') {
       body = '<div class="cap acct-kick">Step 2 of 2</div><h1>Finish in Telegram</h1>' +

@@ -447,7 +447,7 @@
       '<div class="panel"><h3>Finished mocks</h3>' + table + '</div></div>' +
       '<div class="panel"><h3>Settings</h3><div class="setbox">' +
         '<div class="setrow"><span><b>Night mode</b><small>Same setting as the mocks, Practice and Battle.</small></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
-        (window.IsatXmas && IsatXmas.season ? '<div class="setrow"><span><b>Christmas decorations</b><small>Snow, lights, stockings and music until 10 January.</small></span><button class="switch" role="switch" id="xmasSw" aria-checked="' + IsatXmas.on() + '" aria-label="Christmas decorations"></button></div>' : '') +
+        (window.IsatXmas && IsatXmas.season ? '<div class="setrow"><span><b>Winter look</b><small>Snow and music until 10 January.</small></span><button class="switch" role="switch" id="xmasSw" aria-checked="' + IsatXmas.on() + '" aria-label="Christmas decorations"></button></div>' : '') +
         (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
         (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
       '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
