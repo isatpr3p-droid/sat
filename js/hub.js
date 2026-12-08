@@ -140,6 +140,13 @@
       '<div class="bn-chips"><span>3,600+ questions</span><span>AI tutor</span><span>Free</span></div>' +
       '<a class="bn-btn" href="practice.html">' + (n ? 'Continue practicing' : 'Start practicing') + ' <span aria-hidden="true">→</span></a></section>';
   }
+  // The way into isatprep AI: looks like the chat's own message box, the whole card opens ai.html.
+  function aiCard() {
+    return '<a class="bn-card bn-ai full" href="ai.html"><div class="bn-ai-top"><span class="bn-ai-mark" aria-hidden="true">i</span><span class="bn-kick">New · isatprep AI</span></div>' +
+      '<h3>Ask anything. Get a mock made for you.</h3>' +
+      '<p>Explain a question you missed, plan your weeks, or build a full adaptive mock from questions you haven’t seen.</p>' +
+      '<span class="bn-ai-box"><span>Message isatprep AI</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></span></a>';
+  }
   function unlockCard() {
     return '<section class="unlock bn-card ring bn-unlock full"><div><h3>Daily full mocks</h3>' +
       '<p>A full adaptive SAT every day, with a score and a leaderboard. Free for members of our Telegram marathon: join the group and the channel, then log in with Telegram once.</p></div>' +
@@ -310,8 +317,8 @@
       mockTable(list.slice().reverse().slice(0, 5)) + '</section>';
 
     var cards = gst
-      ? today + tiles + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
-      : today + tiles + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
+      ? today + tiles + aiCard() + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
+      : today + tiles + aiCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
       '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.<span>' + sub + '</span></h1>' +
       '<div class="bento">' + cards + '</div>' +
