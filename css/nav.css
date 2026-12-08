@@ -4,7 +4,7 @@
 .isat-tabbar {
   --tb-ink: #0d0d0c; --tb-soft: #6b6b66; --tb-paper: #fff; --tb-hair: #e4e4df;
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex;
-  background: var(--tb-paper); border-top: 1px solid var(--tb-hair);
+  background: var(--tb-paper); border-top: 1px solid var(--tb-hair); color: var(--tb-soft);   /* the hub pages' links inherit their colour */
   padding: 0 4px env(safe-area-inset-bottom); font-family: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .isat-tabbar a {
@@ -15,6 +15,7 @@
 .isat-tabbar a svg { width: 20px; height: 20px; }
 .isat-tabbar a:hover { color: var(--tb-ink); }
 .isat-tabbar a.on { color: var(--tb-ink); border-top-color: var(--tb-ink); font-weight: 600; }
+.isat-tabbar:has(> .isat-hl) > a.on { border-top-color: transparent; }
 .isat-tabbar a:focus-visible { outline: 2px solid #0f5c3e; outline-offset: -2px; }
 [data-theme="dark"] .isat-tabbar { --tb-ink: #f2f2ef; --tb-soft: #9d9d96; --tb-paper: #161615; --tb-hair: #2b2b29; }
 body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
@@ -23,12 +24,21 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   body.has-tabbar { padding-bottom: 40px; }
 }
 /* the five sections as header links (900px+): .top on the hub pages, the brand bar on the mock, Practice and Battle screens */
-.dnav { display: none; gap: 4px; align-items: center; }
-.dnav a { color: var(--soft, #6b6b66); padding: 8px 14px; border-radius: 999px; font-weight: 500; font-size: 15px; text-decoration: none !important; white-space: nowrap; }
-.brandbar .dnav a { color: var(--l-soft, #6b6b66); }
-.dnav a:hover { color: var(--ink, #0d0d0c); background: var(--tile, #f2f2ef); }
-.dnav a.on { color: var(--ink, #0d0d0c); background: var(--fog, #ecece7); font-weight: 600; }
-.brandbar .dnav a:hover, .brandbar .dnav a.on { color: var(--l-ink, #0d0d0c); background: var(--l-tile, #f2f2ef); }
+.dnav { display: none; gap: 4px; align-items: center; position: relative; color: var(--nav-soft); }
+.dnav a { position: relative; z-index: 1; color: var(--nav-soft); padding: 8px 14px; border-radius: 999px; font-weight: 500; font-size: 15px; line-height: 22px; text-decoration: none !important; white-space: nowrap; }
+.brandbar .dnav a { color: var(--nav-soft); }
+.dnav a:hover { color: var(--nav-ink); background: var(--tile, #f2f2ef); }
+.dnav a.on { color: var(--nav-ink); background: var(--fog, #ecece7); font-weight: 600; }
+.brandbar .dnav a:hover, .brandbar .dnav a.on { color: var(--nav-ink); background: var(--l-tile, #f2f2ef); }
+/* The section highlight (js/nav.js paintHl): one grey pill under the header links, one line over the bottom tabs. It slides
+   to the tapped section, so the links themselves no longer paint the current one. Same colour on every page. */
+:root { --nav-hl: #ecece7; --nav-soft: #6b6b66; --nav-ink: #0d0d0c; }
+[data-theme="dark"] { --nav-hl: #2c2c2a; --nav-soft: #9d9d96; --nav-ink: #f2f2ef; }
+.isat-hl { position: absolute; left: 0; top: 0; pointer-events: none; view-transition-name: isat-hl;
+  transition: transform .3s cubic-bezier(.25, .8, .25, 1), width .3s cubic-bezier(.25, .8, .25, 1), opacity .15s; }
+.dnav > .isat-hl { border-radius: 999px; background: var(--nav-hl); }
+.isat-tabbar > .isat-hl { top: -1px; height: 2px; background: var(--tb-ink); }
+.dnav:has(> .isat-hl) > a.on, .dnav:has(> .isat-hl) > a.on:hover, .brandbar .dnav:has(> .isat-hl) > a.on { background: transparent; }
 @media (min-width: 900px) {
   .dnav { display: flex; }
   .top > .logo, .brandbar > .wordmark { margin-right: 0 !important; }
@@ -74,8 +84,8 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .isat-mu svg { width: 17px; height: 17px; }
 .isat-mu .xm-eq { height: 14px; }
 .isat-mu:hover { border-color: var(--ink, #141414); }
-.isat-mu.on { color: #0f5c3e; border-color: #0f5c3e; }
-[data-theme="dark"] .isat-mu.on { color: #6cc79a; border-color: #6cc79a; }
+.isat-mu.on, .brandbar .isat-mu.on { color: #0f5c3e; border-color: #0f5c3e; }
+[data-theme="dark"] .isat-mu.on, [data-theme="dark"] .brandbar .isat-mu.on { color: #6cc79a; border-color: #6cc79a; }
 .isat-mu:focus-visible, .isat-me:focus-visible { outline: 2px solid #0f5c3e; outline-offset: 2px; }
 .isat-me { background: var(--l-fog, #eeeee9); border: 1px solid var(--l-hair, #dcdcd6); color: var(--l-ink, #141414) !important; font: 600 14px/1 "Geist", system-ui, -apple-system, sans-serif; text-decoration: none !important; }
 .brandbar .isat-mu { color: var(--l-ink, #141414); border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
@@ -110,16 +120,31 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 @keyframes isatVtIn { from { opacity: 0; } }
 .isat-tabbar { view-transition-name: isat-tabbar; }
 .top, .app.stk .brandbar { view-transition-name: isat-header; }
-::view-transition-group(isat-tabbar), ::view-transition-group(isat-header), ::view-transition-group(isat-dock) { animation-duration: .18s; }
+::view-transition-group(isat-tabbar), ::view-transition-group(isat-dock) { animation-duration: .18s; }
 ::view-transition-old(isat-tabbar), ::view-transition-new(isat-tabbar), ::view-transition-old(isat-dock), ::view-transition-new(isat-dock) { animation: none; }
-::view-transition-old(isat-header) { animation: isatVtOut .12s ease-out both; }
-::view-transition-new(isat-header) { animation: isatVtIn .12s ease-out both; }
+/* the old picture is hidden: two identical bars stacked with the browser's blend come out lighter and see-through */
+::view-transition-old(isat-tabbar), ::view-transition-old(isat-dock) { opacity: 0; }
+/* The header looks the same on every section page, but its box isn't the same size on all of them: so it swaps in place
+   (no stretching from one box to the other, no fade). It fades only when the next page has none, or the last one had none. */
+::view-transition-group(isat-header) { animation: none; }
+::view-transition-old(isat-header) { animation: none; opacity: 0; }
+::view-transition-new(isat-header) { animation: none; }
+::view-transition-old(isat-header):only-child { animation: isatVtOut .12s ease-out both; }
+::view-transition-new(isat-header):only-child { animation: isatVtIn .12s ease-out both; }
+/* The section highlight keeps sliding across the switch, drawn over the header and tabs (blended, so the words stay readable). */
+::view-transition-group(isat-hl) { animation-duration: .3s; animation-timing-function: cubic-bezier(.25, .8, .25, 1); mix-blend-mode: multiply; }
+html[data-theme="dark"]::view-transition-group(isat-hl) { mix-blend-mode: screen; }
+::view-transition-old(isat-hl) { animation: none; opacity: 0; }
+::view-transition-new(isat-hl) { animation: none; height: 100%; }
+::view-transition-old(isat-hl):only-child { animation: isatVtOut .12s ease-out both; }
+::view-transition-new(isat-hl):only-child { animation: isatVtIn .12s ease-out both; }
 /* the "Loading…" line on a page's first paint shows only if loading takes a while */
 .isat-wait { opacity: 0; animation: isatVtIn .25s ease .6s forwards; }
 /* a soft press on what you tap */
 .btn, .mini, .dm-row, .isat-tabbar a, .dnav a, .tile, .mode-card, .rk-chips a, .ad-link { transition: transform .08s ease-out, opacity .12s, background-color .15s, border-color .15s, box-shadow .15s, color .15s; }
 .btn:active:not(:disabled), .mini:active:not(:disabled), .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active, .rk-chips a:active { transform: scale(.975); }
 @media (prefers-reduced-motion: reduce) {
+  .isat-hl { transition: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .btn:active, .mini:active, .dm-row:active, .isat-tabbar a:active, .tile:active, .mode-card:active { transform: none; }
 }

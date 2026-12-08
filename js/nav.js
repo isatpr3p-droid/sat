@@ -38,7 +38,37 @@
     var row = a.parentNode; if (!row || a.classList.contains('on')) return;
     Array.prototype.forEach.call(row.querySelectorAll('a.on'), function (x) { x.classList.remove('on'); x.removeAttribute('aria-current'); });
     a.classList.add('on');
+    paintHl(true);
   }
+  // The section highlight: one shape per nav (the grey pill in the header links, the line on the bottom tabs) that sits
+  // under the current section and slides to the tapped one (css/nav.css .isat-hl). The next page draws it in the same
+  // place, and the page switch (view transition "isat-hl") carries on any slide that hadn't finished.
+  function paintHl(slide) {
+    if (IN_DOCK) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.isat-tabbar, .dnav'), function (nav) {
+      var hl = nav.querySelector(':scope > .isat-hl');
+      if (!hl) { hl = document.createElement('i'); hl.className = 'isat-hl'; hl.setAttribute('aria-hidden', 'true'); nav.insertBefore(hl, nav.firstChild); }
+      var a = nav.querySelector(':scope > a.on');
+      if (!a || !a.offsetWidth) {   // no section of these is open here (or this nav is hidden at this width)
+        if (hl.hlKey !== 'off') { hl.hlKey = 'off'; hl.style.opacity = '0'; hl.style.viewTransitionName = 'none'; }
+        return;
+      }
+      var tab = nav.classList.contains('isat-tabbar'), key = [a.offsetLeft, a.offsetWidth, a.offsetTop, a.offsetHeight].join();
+      if (hl.hlKey === key) return;   // already there, or on its way there: leave a slide running
+      var go = slide && hl.hlKey && hl.hlKey !== 'off';
+      hl.hlKey = key;
+      hl.style.transition = go ? '' : 'none';
+      hl.style.width = a.offsetWidth + 'px';
+      if (!tab) { hl.style.height = a.offsetHeight + 'px'; hl.style.top = a.offsetTop + 'px'; }
+      hl.style.transform = 'translateX(' + a.offsetLeft + 'px)';
+      hl.style.opacity = ''; hl.style.viewTransitionName = '';
+      if (!go) void hl.offsetWidth;   // placed without a slide; the next move slides
+    });
+  }
+  var hlT = 0;
+  function repaintHl() { cancelAnimationFrame(hlT); hlT = requestAnimationFrame(function () { paintHl(false); }); }
+  addEventListener('resize', repaintHl);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(repaintHl);
   bar.addEventListener('click', lightUp);
   document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.dnav')) lightUp(e); });
   // back to this page from the browser's memory (Back button): the tabs show this page again
@@ -48,6 +78,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.isat-tabbar a, .dnav a'), function (x) {
       var on = x.getAttribute('href') === href; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
     });
+    paintHl(false);
   });
 
   function show(on) {
@@ -55,6 +86,7 @@
     if (on && !has) document.body.appendChild(bar);
     if (!on && has) bar.parentNode.removeChild(bar);
     document.body.classList.toggle('has-tabbar', !!on);
+    if (on && !has) paintHl(false);
   }
 
   if (IN_DOCK) { /* the page around the dock has the tabs */ }
@@ -305,8 +337,8 @@
     catch (er) { window.open(u.href, '_parent'); }
   });
   var appR = document.getElementById('app');
-  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); }
+  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); paintHl(false); }
 
   window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon,
     places: places, paintRank: function () { if (!IN_DOCK) paintRk(true); } };
