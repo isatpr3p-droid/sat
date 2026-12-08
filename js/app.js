@@ -128,7 +128,8 @@
   var busy = false;      // guards stage transitions
   var lastShownClock = '';
 
-  function stateKey() { return 'isatprep:attempt:' + T.id; }
+  // personal mocks (built in ai.html) keep their attempts apart, so they never reach the daily-mock lists or leaderboards
+  function stateKey() { return (T.personal ? 'isatprep:myattempt:' : 'isatprep:attempt:') + T.id; }
   function save() { if (PREVIEW || !S) return; S.savedAt = now(); Store.set(stateKey(), JSON.stringify(S)); }
   function loadState() {
     if (PREVIEW) return null;
@@ -232,6 +233,11 @@
   function loadTest(id, cb) {
     window.SAT_TESTS = window.SAT_TESTS || {};
     if (window.SAT_TESTS[id]) return cb(null, window.SAT_TESTS[id]);
+    if (/^my-[a-z0-9-]+$/.test(id)) {                         // a personal mock built on this device by isatprep AI (ai.html)
+      var mine = null; try { mine = JSON.parse(Store.get('isatprep:mytest:' + id) || 'null'); } catch (e) { }
+      if (!mine || mine.id !== id || !mine.personal) return cb(new Error('missing'));
+      window.SAT_TESTS[id] = mine; return cb(null, mine);
+    }
     if (window.IsatAccount && IsatAccount.protected()) {     // locked file: unlocked with this member's key
       IsatAccount.loadContent('tests/' + id, Math.floor(now() / 600000)).then(function (t) {
         if (!t || t.id !== id) return cb(new Error('missing'));
@@ -564,11 +570,12 @@
       [I.clock, 'A module can’t be paused', 'Once a module starts, its timer keeps running. Between modules you can <b>Save and exit</b> and come back later on the same device.'],
       [I.send, 'Share your result', 'Post your score in the channel when you finish.']
     ];
+    if (T.personal) rules[0] = [I.shield, 'This mock is just for you', 'Your result stays on this device. It doesn’t go to the results list or the leaderboard.'];
     $app.innerHTML = brandBar(PREVIEW ? '<span class="pill warn">Preview mode — nothing is saved</span>' : '') +
       '<main class="welcome">' +
       '<section class="hero">' +
         '<div class="hero-copy">' +
-          '<div class="eyebrow">' + I.spark + ' Daily SAT Mock</div>' +
+          '<div class="eyebrow">' + I.spark + (T.personal ? ' Your personal mock · made by isatprep AI' : ' Daily SAT Mock') + '</div>' +
           '<h1>' + esc(T.title) + '</h1>' +
           '<div class="chips"><span>' + I.book + ' 98 questions</span><span>' + I.clock + ' 2h 14m + 10 min break</span><span>' + I.route + ' Adaptive, like the real SAT</span></div>' + closes +
           '<div class="rules-card"><h2>Before you start</h2><ol class="rule-list">' + rules.map(function (r, i) {
@@ -1198,7 +1205,7 @@
   // The attempt reaches the account a moment after the results show, so ask again a few times until our row is there.
   function accountOn() { return !!(window.IsatAccount && IsatAccount.on() && IsatAccount.me()); }
   function paintRank(r, tries) {
-    var el = $('#shRank'); if (!el || !accountOn()) return;
+    var el = $('#shRank'); if (!el || !accountOn() || T.personal) return;
     IsatAccount.rpc('rk_mock', { p_test: T.id }).then(function (d) {
       el = $('#shRank'); if (!el) return;
       if (!d || !d.me) { if (tries < 4) setTimeout(function () { paintRank(r, tries + 1); }, 2500 * (tries + 1)); return; }
@@ -1331,6 +1338,7 @@
   function trySubmit() {
     if (PREVIEW || !S || S.status !== 'done' || !S.submission) return;
     var sub = S.submission;
+    if (T.personal) { if (sub.status !== 'skipped') { sub.status = 'skipped'; save(); paintUpload(); } return; }   // personal mocks stay on this device
     if (!CFG.resultsUrl) { if (sub.status !== 'sent') { sub.status = 'skipped'; save(); paintUpload(); } return; }
     if (sub.status === 'sent' || submitting) return;
     submitting = true; sub.status = 'sending'; sub.tries = (sub.tries || 0) + 1; save(); paintUpload();
