@@ -65,6 +65,7 @@
     menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>',
@@ -98,7 +99,7 @@
   }
   function cur() { for (var i = 0; i < A.chats.length; i++) if (A.chats[i].id === A.cur) return A.chats[i]; return null; }
   function mocksToday() { return (A.days && A.days[today()]) || 0; }
-  var busy = false, left = null, pic = null;
+  var busy = false, left = null, pic = null, pending = null, warmed = 0;
 
   /* ------------------------------------------------------------------ the screen */
   function frame() {
@@ -125,8 +126,8 @@
       '<div class="ideas">' + IDEAS.map(function (s, i) { return '<button type="button" data-s="' + i + '">' + esc(s.t) + '</button>'; }).join('') + '</div></section>';
   }
   function secs(ms) { var s = Math.max(1, Math.round(ms / 1000)); return s + ' second' + (s === 1 ? '' : 's'); }
-  function stepsHtml(list, last) {
-    return list.map(function (s, i) { return '<li class="' + (last && i === list.length - 1 ? 'run' : 'ok') + '"><i aria-hidden="true">' + I.check + '</i><span>' + esc(s) + '</span></li>'; }).join('');
+  function stepsHtml(list) {
+    return list.map(function (s) { return '<li class="ok"><i aria-hidden="true">' + I.check + '</i><span>' + esc(s) + '</span></li>'; }).join('');
   }
   function msgHtml(m, i, all) {
     if (m.r === 'u') return '<div class="m-u' + (m.img || m.imgGone ? ' pic' : '') + '">' + (m.img ? '<img src="' + esc(m.img) + '" alt="Your photo">' : m.imgGone ? '<span class="gone">' + I.photo + ' Photo</span>' : '') +
@@ -137,7 +138,7 @@
     if (m.r === 'x') return ctxHtml(m);
     var acts = (m.acts || []).map(function (a) { return '<a class="pill' + (a.dark ? ' dark' : '') + '" href="' + esc(a.href) + '">' + esc(a.label) + '</a>'; }).join('');
     var last = !all || i === all.length - 1;
-    var head = m.th ? '<details class="th"><summary><span class="mark sm" aria-hidden="true">i</span><span class="th-now">Thought for ' + secs(m.th.ms) + '</span>' +
+    var head = m.th && m.th.s && m.th.s.length ? '<details class="th"><summary><span class="mark sm" aria-hidden="true">i</span><span class="th-now">Thought for ' + secs(m.th.ms) + '</span>' +
       '<span class="chev">' + I.chev + '</span></summary><ol class="th-st">' + stepsHtml(m.th.s || []) + '</ol></details>' : '<div class="mark sm" aria-hidden="true">i</div>';
     var tools = m.th ? '<div class="tl"><button type="button" class="tb" data-cp="' + esc(m.id || '') + '" aria-label="Copy">' + I.copy + '</button>' +
         (last && m.rt ? '<button type="button" class="tb" data-rt aria-label="Try again">' + I.retry + '</button>' : '') + '</div>'
@@ -173,7 +174,17 @@
     else if (er.bottom > sr.bottom) y += Math.min(er.bottom - sr.bottom + 16, er.top - sr.top - 12);
     if (s.scrollTo) s.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' }); else s.scrollTop = y;
   }
-  function setSend() { var b = $('#aiSend'), i = $('#aiIn'); if (b) b.disabled = busy || !i || (!i.value.trim() && !pic); }
+  // while the AI is working the send button is a Stop button
+  function setSend() {
+    var b = $('#aiSend'), i = $('#aiIn'), stop = !!pending; if (!b) return;
+    if (b.classList.contains('stop') !== stop) { b.classList.toggle('stop', stop); b.innerHTML = stop ? I.stop : I.send; b.setAttribute('aria-label', stop ? 'Stop' : 'Send'); }
+    b.disabled = !stop && (busy || !i || (!i.value.trim() && !pic));
+  }
+  // wakes the server up while the student is still typing, so the first answer doesn't wait for it to start
+  function warm() {
+    if (!CFG.resultsUrl || !window.fetch || now() - warmed < 240000) return; warmed = now();
+    try { fetch(CFG.resultsUrl + (CFG.resultsUrl.indexOf('?') < 0 ? '?' : '&') + 'warm=1', { mode: 'no-cors', cache: 'no-store' }).catch(function () { }); } catch (e) { }
+  }
   function grow() { var i = $('#aiIn'); if (!i) return; i.style.height = 'auto'; i.style.height = Math.min(160, i.scrollHeight) + 'px'; }
 
   /* ------------------------------------------------------------------ talking */
@@ -211,63 +222,62 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('shut'); ol.style.maxHeight = '0px'; }); });
     setTimeout(function () { d.open = false; d.classList.remove('shut'); ol.style.maxHeight = ''; }, 340);
   }
-  // the thinking block: a breathing mark, a changing word, and steps that tick off. done() keeps it on screen at least
-  // ~1 s, adds any steps not shown yet, and gives back what was shown and how long it took.
+  // the thinking block: a breathing mark and a changing word while the answer is on its way. Steps are only things that
+  // really happened: what this page read for the AI (with its numbers) and, when the answer arrives, what the AI says it did.
+  // done(extra) adds those and gives back the steps and how long the wait was.
   function wave(w) {
     return '<span class="wv" aria-hidden="true">' + w.split('').map(function (ch, i) { return '<span style="animation-delay:' + (i * 0.05).toFixed(2) + 's">' + (ch === ' ' ? '&nbsp;' : esc(ch)) + '</span>'; }).join('') + '</span><span class="sr">' + esc(w) + '</span>';
   }
   function thinker(steps) {
-    var t0 = now(), shown = [], v = Math.floor(Math.random() * VERBS.length), k = 0, tm = null, iv = null, off = false;
+    steps = (steps || []).slice();
+    var t0 = now(), shown = [], v = Math.floor(Math.random() * VERBS.length), k = 0, tm = null, iv = null;
     var el = node('<div class="m-a live"><div class="th"><div class="th-row"><span class="mark sm br" aria-hidden="true">i</span><span class="th-now" role="status">' + wave(VERBS[v] + '…') + '</span></div><ol class="th-st"></ol></div></div>');
     var col = $('#aiCol'), ol = el.querySelector('.th-st'), word = el.querySelector('.th-now');
     col.appendChild(el); follow(el);
-    function add() { var p = ol.lastElementChild; if (p) p.className = 'ok'; ol.insertAdjacentHTML('beforeend', stepsHtml([steps[k++]], true)); shown.push(steps[k - 1]); follow(el); }
-    function next() { if (k < steps.length - 0 && !off) { add(); if (k < steps.length) tm = setTimeout(next, reduced ? 250 : 1150); } }
-    next();
+    function add() { ol.insertAdjacentHTML('beforeend', stepsHtml([steps[k]])); shown.push(steps[k++]); follow(el); }
+    (function next() { if (k < steps.length) { add(); tm = setTimeout(next, reduced ? 0 : 450); } })();
     if (!reduced) iv = setInterval(function () { v = (v + 1) % VERBS.length; word.innerHTML = wave(VERBS[v] + '…'); }, 1900);
-    function stop() { off = true; clearTimeout(tm); clearInterval(iv); }
+    function stop() { clearTimeout(tm); clearInterval(iv); }
     return {
       el: el,
       remove: function () { stop(); el.remove(); },
-      done: function () {
+      done: function (extra) {
+        var ms = now() - t0; stop();
+        steps = steps.concat((extra || []).filter(function (x) { return typeof x === 'string' && x.trim(); }).slice(0, 4));
         return new Promise(function (res) {
-          setTimeout(function () {
-            stop();
-            (function fin() {
-              if (k < steps.length) { add(); setTimeout(fin, reduced ? 0 : 170); return; }
-              var p = ol.lastElementChild; if (p) p.className = 'ok';
-              res({ s: shown.slice(), ms: now() - t0 });
-            })();
-          }, Math.max(0, (reduced ? 200 : 1000) - (now() - t0)));
+          (function fin() {
+            if (k < steps.length) { add(); setTimeout(fin, reduced ? 0 : 280); return; }
+            setTimeout(function () { res({ s: shown.slice(), ms: ms }); }, shown.length && !reduced ? 250 : 0);
+          })();
         });
       }
     };
   }
-  // what the steps say, from what the student sent
-  function thinkSteps(c, text, opt) {
-    var t = String(text || '').toLowerCase(), q = c.q, n = t.split(/\s+/).filter(Boolean).length;
-    if (opt && opt.image) return ['Reading your photo', 'Solving it step by step', 'Checking the answer'];
+  // greetings, thanks and other small talk: answered quickly, no steps
+  function smallTalk(text) {
+    var t = String(text || '').toLowerCase().trim(), n = t.split(/\s+/).filter(Boolean).length;
+    return /^(hi+|hello|hey+|yo|salom|assalomu|privet|привет|здравствуй|how are (you|u)|how r u|how'?s it going|what'?s up|sup|thanks?|thank you|thx|rahmat|спасибо|ok(ay)?|cool|nice|great|good (morning|night|evening|afternoon)|bye|lol|haha)\b/.test(t) && n <= 8 || n <= 3 && !/[?\d]/.test(t);
+  }
+  // what this page actually read for the AI, with its real numbers, when the message is about it
+  function dataSteps(c, text, opt) {
+    var t = String(text || '').toLowerCase(), q = c.q, out = [];
+    if (opt && opt.image || smallTalk(text)) return out;
     var prev = c.msgs[c.msgs.length - 2];
     if (q && prev && prev.r === 'x') {                                                     // just handed a question ("Ask AI why")
-      var k = String(q.correct || ''), ch = String(q.chosen || '');
-      return [q.passage ? 'Re-reading the passage' : 'Reading the question', k.length <= 3 ? 'Checking why ' + k + ' is right' : 'Checking the right answer',
-        ch && !q.ok ? 'Seeing where ' + (ch.length <= 3 ? ch : 'your answer') + ' goes wrong' : 'Finding the key idea', 'Writing the explanation'];
+      out.push('Opened ' + (q.where || 'the question'));
+      var ch = String(q.chosen || '').replace(' (correct)', '');
+      if (q.correct) out.push(ch ? 'You picked ' + ch + ', the key is ' + q.correct : 'Left blank, the key is ' + q.correct);
+      return out;
     }
-    if (wantsMock(text)) return ['Reading your message', 'Getting your mock ready'];
-    if (wantsQuiz(text)) return ['Reading your message', 'Finding questions you haven’t seen'];
-    if (wantsPlan(text)) return ['Reading your message', 'Looking at your weak skills', 'Planning your weeks'];
-    if (/^(hi+|hello|hey+|yo|salom|assalomu|privet|привет|здравствуй|how are (you|u)|how r u|what'?s up|sup|thanks?|thank you|thx|rahmat|спасибо|ok(ay)?|cool|nice|good (morning|night|evening|afternoon)|bye)\b/.test(t) || n <= 3 && !/[?\d]/.test(t))
-      return ['Reading your message', 'Thinking of a reply'];
-    if (/\b(score|scores|mocks?|progress|weak|strong|improv\w*|results?|how am i|how did i|doing|ready)\b/.test(t)) {
-      var s = ['Reading your question'];
-      if (finished().length) s.push('Looking at your recent mocks');
-      if (Object.keys(practiceLog()).length) s.push('Checking your Practice answers');
-      if (s.length === 1) s.push('Thinking it through');
-      s.push('Writing the answer'); return s;
+    if (/\b(score|scores|mocks?|progress|weak\w*|strong\w*|improv\w*|results?|how am i|how did i|doing|ready|plan|focus|study)\b/.test(t)) {
+      var h = finished(), at = practiceLog(), n = 0, ok = 0;
+      if (h.length) out.push('Read your last ' + (h.length > 1 ? Math.min(3, h.length) + ' mocks: ' : 'mock: ') + h.slice(-3).reverse().map(function (x) { return x.total; }).join(', '));
+      Object.keys(at).forEach(function (k) { var r = at[k]; if (r && r.s) { n++; if (r.s === 'ok') ok++; } });
+      if (n) out.push('Read your Practice: ' + n + ' answered, ' + Math.round(100 * ok / n) + '% right first time');
+      var D = A.plan && planDay(A.plan, today());
+      if (D && /\b(plan|today|study|focus)\b/.test(t)) out.push('Checked your plan: day ' + (D.i + 1) + ' of ' + A.plan.weeks * 7);
     }
-    if (/\d|[=+^√π]|\b(solve|equation|function|graph|slope|triangle|circle|angle|percent|ratio|probability|algebra|math|linear|quadratic|x|y)\b/.test(t)) return ['Reading your question', 'Working out the math', 'Checking the answer'];
-    if (/\b(comma|semicolon|colon|dash|punctuation|grammar|transition|boundar\w*|verbs?|pronouns?|tenses?|sentences?|passages?|read\w*|vocab\w*|words?|writ\w*|evidence|rhetoric\w*|inference\w*)\b/.test(t)) return ['Reading your question', 'Checking the rule', 'Finding a clear example'];
-    return ['Reading your question', 'Thinking it through', 'Writing the answer'];
+    return out;
   }
   // a fresh reply appears word by word (KaTeX and pictures count as one word), with the chat following along
   function stream(el, done) {
@@ -289,10 +299,10 @@
       });
     })(el);
     el.classList.add('streaming'); if (msg) msg.classList.add('typing');
-    var gap = Math.max(14, Math.min(42, 1700 / Math.max(1, units.length))), i = 0;
+    var gap = Math.max(12, Math.min(30, 1400 / Math.max(1, units.length))), i = 0;
     (function tick() {
       if (!el.isConnected) { if (done) done(); return; }
-      var step = gap < 20 ? 2 : 1;
+      var step = document.hidden ? units.length : gap < 20 ? 2 : 1;                         // in the background: show the rest at once
       for (var j = 0; j < step && i < units.length; j++) units[i++].classList.add('on');
       if (i % 4 === 0 || i >= units.length) follow(units[i - 1], msg);
       if (i < units.length) setTimeout(tick, gap);
@@ -322,18 +332,40 @@
       .catch(function () { return { ok: false, error: 'network' }; })
       .then(function (r) { clearTimeout(to); return r || { ok: false }; });
   }
+  // Gemini sometimes sits in a queue for 5-15 s on a message it can answer in 1 s (a normal round trip is about 3 s). If the first try is slow, send the
+  // same message once more (same id, so the server counts it once) and show whichever answer comes back first.
+  function race(body, wait) {
+    if (!wait) return call(body);
+    body.rid = now().toString(36) + Math.random().toString(36).slice(2, 8);
+    return new Promise(function (done) {
+      var open = 1, over = false, t = setTimeout(function () { t = null; if (!over) { open++; call(body).then(got); } }, wait);
+      function got(r) {
+        if (over) return; open--;
+        var soft = !r.ok && (r.error === 'failed' || r.error === 'network');               // the other try may still answer
+        if (r.ok || !soft || !open) { over = true; if (t) clearTimeout(t); done(r); }
+      }
+      call(body).then(got);
+    });
+  }
   function ask(c, text, opt) {
-    busy = true; setSend();
-    var th = thinker(thinkSteps(c, text, opt)), canRetry = !(opt && opt.image);
+    var th = thinker(dataSteps(c, text, opt)), canRetry = !(opt && opt.image), off = false;
+    busy = true;
+    pending = function () {                                                              // Stop: forget this answer
+      off = true; pending = null; th.remove(); busy = false;
+      push(c, { r: 'a', err: true, rt: canRetry, t: 'Stopped. Send it again or ask something else.' }); setSend();
+    };
+    setSend();
     var hist = c.msgs.slice(0, -1).filter(function (m) { return (m.r === 'u' || m.r === 'a') && !m.err; }).slice(-8)
       .map(function (m) { return { role: m.r === 'u' ? 'user' : 'model', text: m.t }; });
     var body = { action: 'coach', user: userId(), deviceId: deviceId(), message: text, history: hist, profile: profileText() };
     if (c.q) body.question = c.q;                                                       // this chat is about one question
     if (opt && opt.image) body.image = { mime: opt.image.mime, data: opt.image.data };
-    call(body).then(function (r) {
+    race(body, opt && opt.image ? 0 : smallTalk(text) ? 5000 : 10000).then(function (r) {
+      if (off) return;
+      pending = null; setSend();
       if (r.ok && r.reply) {
         if (r.left != null) left = r.left;
-        th.done().then(function (t) {
+        th.done(r.steps).then(function (t) {
           var el = push(c, { r: 'a', id: uid(6), t: r.reply, th: t, rt: canRetry }, { replace: th.el, fresh: true }); quota();
           stream(el.querySelector('.txt'), function () {
             busy = false; setSend();
@@ -717,7 +749,9 @@
       });
       return got.sort(function (a, b) { return DL.indexOf(a.d) - DL.indexOf(b.d); }).map(function (q) { return sec + ':' + q.n; });
     }
-    return t.mix ? take('rw', 3).concat(take('math', 2)) : take(t.sec, QUIZ_N);
+    var got = t.mix ? take('rw', 3).concat(take('math', 2)) : take(t.sec, QUIZ_N);
+    got.fresh = t.mix ? pool('rw', true).length + pool('math', true).length : pool(t.sec, true).length;
+    return got;
   }
   function quizIntro(t, n) {
     if (t.mix) return 'Here’s a ' + n + '-question warm-up from both sections. Once you’ve answered some Practice questions, I’ll aim quizzes at your weak spots.';
@@ -728,9 +762,14 @@
   function startQuiz(c, opt) {
     opt = opt || {};
     busy = true; setSend();
-    var w = thinker(['Finding questions you haven’t seen', 'Picking ' + QUIZ_N + ' for you']);
-    banks().then(function () { return w.done(); }).then(function () {
-      var t = quizTarget(opt), items = pickQuiz(t);
+    var w = thinker([]), t, items;
+    banks().then(function () {
+      t = quizTarget(opt); items = pickQuiz(t);
+      var name = t.mix ? '' : t.sk || t.dom;
+      return w.done(['Opened the question bank: ' + (BANK.rw.length + BANK.math.length).toLocaleString('en-US') + ' questions',
+        t.why === 'weak' ? 'Your weakest Practice skill: ' + name : t.why === 'mock' ? 'Cost you the most in recent mocks: ' + name : name ? 'Looked for ' + name : 'No weak spots yet, so a mix',
+        'Found ' + items.fresh.toLocaleString('en-US') + ' you haven’t seen', items.length ? 'Picked ' + items.length + ', easier ones first' : '']);
+    }).then(function () {
       w.remove(); busy = false; setSend();
       if (!items.length) { push(c, { r: 'a', t: 'You’ve answered every ' + (t.sk || t.dom || '') + ' question I have. Try another skill, or ask me for a full mock.' }); return; }
       if (!opt.quiet) push(c, { r: 'a', t: quizIntro(t, items.length) });
@@ -879,8 +918,14 @@
   function makePlan(c, weeks, quiet) {
     weeks = Math.max(1, Math.min(8, +weeks || 4));
     busy = true; setSend();
+    var w = thinker([]), rw, mt;
     banks().then(function () {
-      var rw = rankSkills('rw'), mt = rankSkills('math'); if (!rw.length || !mt.length) throw new Error('bank');
+      rw = rankSkills('rw'); mt = rankSkills('math'); if (!rw.length || !mt.length) throw new Error('bank');
+      var said = function (list, name) { return list[0].acc < 0.62 ? 'Ranked your ' + name + ' skills: weakest is ' + list[0].sk : 'No ' + name + ' results yet, so an even spread'; };
+      return w.done([said(rw, 'Reading and Writing'), said(mt, 'Math'),
+        'Laid out ' + weeks + ' week' + (weeks > 1 ? 's' : '') + ', two skills each']);
+    }).then(function () {
+      w.remove();
       var P = { v: 1, id: uid(6), weeks: weeks, start: today(), at: now(), done: {}, w: [] };
       for (var w = 0; w < weeks; w++) P.w.push({ rw: [rw[(2 * w) % rw.length].sk, rw[(2 * w + 1) % rw.length].sk], math: [mt[(2 * w) % mt.length].sk, mt[(2 * w + 1) % mt.length].sk] });
       A.plan = P; save();
@@ -888,7 +933,7 @@
       if (!quiet) push(c, { r: 'a', t: 'Here’s your ' + weeks + '-week plan, built from your results. Each weekday has two short quizzes on your weakest skills' +
         (member() ? ', and day 6 of every week is a full mock.' : '.') + ' Tasks tick off by themselves when you finish them, and Home shows what’s next.' });
       push(c, { r: 'p', pid: P.id });
-    }).catch(function () { busy = false; setSend(); push(c, { r: 'a', err: true, t: 'I couldn’t make the plan right now. Check your connection and try again.' }); });
+    }).catch(function () { w.remove(); busy = false; setSend(); push(c, { r: 'a', err: true, t: 'I couldn’t make the plan right now. Check your connection and try again.' }); });
   }
   // the tasks of one date: weekdays two quizzes (Reading and Writing + Math), day 6 a full mock, day 7 rest
   function planDay(P, d) {
@@ -985,17 +1030,19 @@
     });
     $('#aiForm').addEventListener('submit', function (e) {
       e.preventDefault(); var i = $('#aiIn'), v = i.value;
+      if (pending) return;
       if ((!v.trim() && !pic) || busy) return;
       var p = pic; pic = null; paintAtt();
       i.value = ''; grow(); setSend(); send(v, null, p ? { image: p } : null);
     });
+    $('#aiSend').addEventListener('click', function (e) { if (pending) { e.preventDefault(); pending(); } });
     $('#aiFile').addEventListener('change', function () { readPhoto(this.files && this.files[0]); this.value = ''; });
     $app.addEventListener('keydown', function (e) {   // Enter checks a typed (grid-in) quiz answer
       if (e.key !== 'Enter' || !e.target.classList || !e.target.classList.contains('qz-in')) return;
       e.preventDefault(); var b = e.target.parentNode.querySelector('[data-qcheck]'); if (b) b.click();
     });
     var input = $('#aiIn');
-    input.addEventListener('input', function () { grow(); setSend(); });
+    input.addEventListener('input', function () { grow(); setSend(); warm(); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); $('#aiForm').requestSubmit ? $('#aiForm').requestSubmit() : $('#aiSend').click(); }
     });
@@ -1007,6 +1054,6 @@
     }
   }
 
-  function start() { frame(); bind(); paint(); entry(); }
+  function start() { frame(); bind(); paint(); entry(); warm(); }
   if (window.IsatGate) IsatGate(start); else start();
 })();

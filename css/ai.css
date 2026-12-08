@@ -189,6 +189,7 @@ body.aip { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 v
 .ai-comp { flex: none; padding: 8px 12px calc(env(safe-area-inset-bottom) + 14px); }
 .box { position: relative; max-width: 720px; margin: 0 auto; background: var(--paper); border: 1px solid var(--hair); border-radius: 26px; box-shadow: var(--sh-panel); padding: 12px 8px 8px 18px; display: flex; flex-direction: column; gap: 4px; }
 .box:focus-within { border-color: var(--bar); }
+.aip .box textarea:focus-visible { outline: 0; }
 .box textarea { border: 0; outline: 0; background: transparent; resize: none; font: inherit; font-size: 16px; line-height: 1.45; color: var(--ink); padding: 3px 0; max-height: 160px; min-height: 26px; }
 .box textarea::placeholder { color: var(--soft); }
 .box .row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
@@ -201,9 +202,11 @@ body.aip { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 v
 .att-img button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--paper); background: var(--ink); color: var(--bg); display: grid; place-items: center; padding: 0; }
 .att-tx { font-size: 13px; color: var(--soft); }
 .quota { font-size: 13px; color: var(--soft); margin-right: auto; min-width: 0; }
-.ai-send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: var(--ink); color: var(--bg); display: grid; place-items: center; transition: opacity .15s; }
-.ai-send svg { stroke-width: 2.2; width: 20px; height: 20px; }
-.ai-send:disabled { opacity: .3; cursor: default; }
+.aip .ai-send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: var(--ink); color: var(--bg); display: grid; place-items: center; transition: opacity .15s; }
+.ai-send svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; width: 20px; height: 20px; }
+.aip .ai-send:disabled { background: var(--fog); color: var(--g2); cursor: default; }
+.ai-send.stop svg rect { fill: currentColor; stroke: none; }
+.ai-send:not(:disabled):active { transform: scale(.94); }
 .ai-note { max-width: 720px; margin: 6px auto 0; text-align: center; font-size: 12.5px; color: var(--soft); }
 
 /* chats drawer */
