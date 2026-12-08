@@ -1408,7 +1408,7 @@
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
       case 'dm-share': openSend(); break;
-      case 'dm-pick': pickSend(+t.getAttribute('data-id'), t.getAttribute('data-name')); break;
+      case 'dm-pick': pickSend(+t.getAttribute('data-id'), t.getAttribute('data-name'), +t.getAttribute('data-group') || 0); break;
       case 'dm-back': openSend(); break;
       case 'dm-send': doSend(t); break;
       case 'copy-share': copyText(shareText); break;
@@ -1487,6 +1487,8 @@
     return { sec: P.sec, id: q.id, n: q.n, d: q.d, sk: q.sk, text: txt.length > 280 ? txt.slice(0, 279) + '…' : txt };
   }
   function personRow(p) {
+    if (p.group) return '<button class="send-row" data-action="dm-pick" data-id="0" data-group="' + p.group + '" data-name="' + esc(p.title) + '"><span class="send-av grp" aria-hidden="true">' + esc(p.title.charAt(0).toUpperCase()) + '</span>' +
+      '<span><b>' + esc(p.title) + '</b><small>Group · ' + p.n + (p.n === 1 ? ' member' : ' members') + '</small></span></button>';
     var nm = p.name || (p.username ? '@' + p.username : 'Member');
     return '<button class="send-row" data-action="dm-pick" data-id="' + p.id + '" data-name="' + esc(nm) + '"><span class="send-av">' + esc(nm.charAt(0).toUpperCase()) + '</span>' +
       '<span><b>' + esc(nm) + '</b><small>' + (p.username ? '@' + esc(p.username) : '') + '</small></span></button>';
@@ -1497,10 +1499,12 @@
   }
   function findPeople(q) {
     var my = ++sendSeq, mine = (IsatAccount.me() || {}).tg_id;
-    var chats = q ? Promise.resolve([]) : IsatAccount.rpc('dm_inbox').then(function (l) { return (l || []).filter(function (t) { return !t.blocked_by_me && t.status !== 'declined'; }).map(function (t) { return t.other; }); }, function () { return []; });
+    var chats = q ? Promise.resolve([]) : IsatAccount.rpc('dm_inbox').then(function (l) {
+      return (l || []).filter(function (t) { return !t.blocked_by_me && t.status !== 'declined' && !t.self; }).map(function (t) { return t.group ? { group: t.id, title: t.title || 'Group', n: +t.n || 0 } : t.other; });
+    }, function () { return []; });
     Promise.all([chats, IsatAccount.rpc('pf_search', { p_q: q || '' }).then(null, function () { return []; })]).then(function (r) {
       if (my !== sendSeq) return;
-      var seen = {}; sendList = r[0].concat(r[1] || []).filter(function (p) { if (!p || p.id === mine || seen[p.id]) return false; seen[p.id] = 1; return true; }).slice(0, 12);
+      var seen = {}; sendList = r[0].concat(r[1] || []).filter(function (p) { if (!p) return false; var k = p.group ? 'g' + p.group : p.id; if (p.id === mine || seen[k]) return false; seen[k] = 1; return true; }).slice(0, 14);
       paintSendList();
     });
   }
@@ -1514,8 +1518,8 @@
     if (inp) { inp.addEventListener('input', function () { clearTimeout(sendT); sendT = setTimeout(function () { findPeople(inp.value.trim()); }, 250); }); setTimeout(function () { inp.focus(); }, 50); }
     findPeople('');
   }
-  function pickSend(id, name) {
-    sendTo = { id: id, name: name };
+  function pickSend(id, name, group) {
+    sendTo = { id: id, name: name, group: group || 0 };
     var body = $('.modal-body'); if (!body) return;
     body.innerHTML = '<p class="send-sub">To <b>' + esc(name) + '</b></p>' +
       '<label class="sr" for="sendNote">Add a note</label><textarea id="sendNote" class="send-note" rows="3" maxlength="2000" placeholder="Add a note (optional), e.g. how did you get C?"></textarea>' +
@@ -1526,7 +1530,10 @@
     if (!sendTo) return;
     var note = ($('#sendNote') || {}).value || '', to = sendTo;
     btn.disabled = true;
-    IsatAccount.rpc('dm_post', { p_to: to.id, p_body: note.trim(), p_reply: null, p_image: null, p_card: cardOf() }).then(function (r) {
+    var call = to.group ? IsatAccount.rpc('gr_send', { p_thread: to.group, p_body: note.trim(), p_reply: null, p_image: null, p_card: cardOf(), p_voice: null, p_voice_dur: null, p_file: null, p_sticker: null, p_fwd: null })
+      : IsatAccount.rpc('dm_post', { p_to: to.id, p_body: note.trim(), p_reply: null, p_image: null, p_card: cardOf() });
+    call.then(function (r) {
+      if (to.group) { closeLayer(); toast('Sent to ' + to.name + '.', 'ok'); return; }
       IsatAccount.client().then(function (sb) { return sb.auth.getSession(); }).then(function (x) {
         var s = x && x.data && x.data.session, C = window.SAT_CONFIG || {};
         if (s) fetch(C.supabaseUrl + '/functions/v1/isatprep', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.supabaseKey, Authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ action: 'dm_notify', thread: r.thread }) }).catch(function () { });

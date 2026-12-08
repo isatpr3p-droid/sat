@@ -26,6 +26,8 @@
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var EMOJI = ['👍', '❤️', '😂', '😮', '🔥', '🙏'];
   var ERR = {
+    gc_too_many: 'This group already has 3 challenges going. Wait until one ends.', gc_closed: 'That challenge has ended.',
+    fs_need_chat: 'Chat with them first. Then you can start a friend streak.', bad_format: 'Pick a subject.',
     blocked: 'You can’t message this member.', dm_off: 'This member isn’t taking new messages.', declined: 'They didn’t accept your request.',
     wait_accept: 'Wait until they accept your request.', banned: 'A moderator paused your account, so you can’t send messages.',
     slow_down: 'You’re sending very fast. Wait a moment.', too_long: 'That message is too long (2000 characters max).',
@@ -289,6 +291,8 @@
     if (m.voice || m.voiceLocal) return '🎤 Voice message';
     if (f) return '📎 ' + f + (b ? ': ' + b : '');
     if (m.image || m.local !== undefined) return '📷 ' + (b || 'Photo');
+    if (m.card && m.card.kind === 'gc') return '🏆 Challenge: ' + (FMT[m.card.fmt] || 'SAT') + ', ' + m.card.n + ' questions';
+    if (m.card && m.card.kind === 'fs') return '🔥 Friend streak' + (m.card.status === 'on' ? ' started' : m.card.status === 'asked' ? ' invite' : m.card.status === 'ended' ? ' ended' : '');
     if (m.card) return '📝 ' + (b || 'Question');
     return b;
   }
@@ -642,6 +646,7 @@
     if (s.k === 'remove') return by + ' removed ' + (+s.id === you ? 'you' : s.name || 'someone');
     if (s.k === 'leave') return by + ' left the group' + (s.owner ? '. ' + (+s.owner === you ? 'You are' : (s.owner_name || 'Someone') + ' is') + ' the group’s owner now' : '');
     if (s.k === 'title') return by + ' renamed the group to “' + (s.title || '') + '”';
+    if (s.k === 'gc_end') return (+s.winner === you ? 'You' : s.name || 'Someone') + ' won the challenge 🏆' + (s.of ? ' · ' + s.ok + '/' + s.of : '');
     return by + ' changed the group';
   }
   // your own group events read "You …" in the chat list
@@ -728,8 +733,11 @@
           '<a class="dm-mid" href="' + profileUrl(p) + '"><b>' + esc(nameOf(p)) + (me0 ? ' <em>(you)</em>' : '') + '</b><small>' + (p.role === 'owner' ? '<span class="dm-own">owner</span> · ' : '') +
           (me0 ? 'online' : isOnline(p.id) ? '<span class="dm-online">online</span>' : esc(seenLabel(p.id) || (p.username ? '@' + p.username : ''))) + '</small></a>' +
           (mine && !me0 ? '<button class="cm-link danger" type="button" data-grm="' + p.id + '">Remove</button>' : '') + '</div>';
-      }).join('') + '</div><div class="cm-dlg-row"><button class="mini danger" data-gleave>Leave group</button><button class="mini" data-no>Close</button></div></div>');
+      }).join('') + '</div>' +
+      (v6() ? '<div class="dm-gwk"><h3>🏆 This week’s challenges</h3><div id="dmGWeek"><p class="dm-gweek-empty">Loading…</p></div></div>' : '') +
+      '<div class="cm-dlg-row"><button class="mini danger" data-gleave>Leave group</button><button class="mini" data-no>Close</button></div></div>');
     loadSeen(chatIds(c));
+    if (v6()) rpc('gc_week', { p_thread: t.id }).then(function (w) { var box = d.querySelector('#dmGWeek'); if (box) box.innerHTML = gcWeekHTML(w); }, function () { var box = d.querySelector('#dmGWeek'); if (box) box.parentNode.remove(); });
     d.addEventListener('click', function (e) {
       if (e.target === d || e.target.closest('[data-no]')) { d.remove(); return; }
       if (e.target.closest('[data-gadd]')) { d.remove(); addMembers(); return; }
@@ -751,6 +759,82 @@
       }
     });
     var f = d.querySelector('[data-no]'); if (f && !narrow()) f.focus();
+  }
+
+  function newChallenge() {
+    var c = view.cur; if (!isGroup(c) || !c.thread) return;
+    var pick = { fmt: 'mixed', n: 10 };
+    var opt = function (attr, v, label, sub, on) { return '<button type="button" class="gc-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" ' + attr + '="' + v + '"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; };
+    var d = dlgEl('dm-gcnew', 'Challenge the group', '<div class="cm-dlg-card"><h2>Challenge the group</h2><p class="sub">Everyone gets the same questions and 24 hours to play. Fewer mistakes wins; time breaks a tie.</p>' +
+      '<p class="gc-lbl">Subject</p><div class="gc-opts" role="radiogroup" aria-label="Subject">' + opt('data-gcf', 'mixed', 'Mixed', 'half and half', true) + opt('data-gcf', 'rw', 'Reading and Writing', '', false) + opt('data-gcf', 'math', 'Math', '', false) + '</div>' +
+      '<p class="gc-lbl">Questions</p><div class="gc-opts two" role="radiogroup" aria-label="Questions">' + opt('data-gcn', '5', '5 questions', 'about 5 minutes', false) + opt('data-gcn', '10', '10 questions', 'about 10 minutes', true) + '</div>' +
+      '<div class="cm-dlg-row"><button class="btn" type="button" data-gcgo>Send challenge</button><button class="mini" type="button" data-no>Cancel</button></div></div>');
+    d.addEventListener('click', function (e) {
+      if (e.target === d || e.target.closest('[data-no]')) { d.remove(); return; }
+      var o = e.target.closest('[data-gcf],[data-gcn]');
+      if (o) {
+        var attr = o.hasAttribute('data-gcf') ? 'data-gcf' : 'data-gcn';
+        if (attr === 'data-gcf') pick.fmt = o.getAttribute(attr); else pick.n = +o.getAttribute(attr);
+        Array.prototype.forEach.call(d.querySelectorAll('[' + attr + ']'), function (x) { x.classList.toggle('on', x === o); x.setAttribute('aria-checked', x === o); });
+        return;
+      }
+      var go = e.target.closest('[data-gcgo]');
+      if (go && !go.disabled) {
+        go.disabled = true; go.textContent = 'Sending…';
+        rpc('gc_create', { p_thread: c.thread.id, p_fmt: pick.fmt, p_n: pick.n }).then(function () {
+          d.remove(); if (view.cur === c) openChat(view.key, true); loadInbox();
+        }, function (er) { go.disabled = false; go.textContent = 'Send challenge'; toast(errText(er)); });
+      }
+    });
+    var f = d.querySelector('[data-gcgo]'); if (f && !narrow()) f.focus();
+  }
+  function gcWeekHTML(w) {
+    if (!w || !(w.top || []).length) return '<p class="dm-gweek-empty">No challenges finished this week yet. Start one from the 📎 menu: same questions for everyone, 24 hours to play.</p>';
+    return '<ol class="dm-gweek">' + w.top.slice(0, 10).map(function (r, i) {
+      return '<li' + (r.me ? ' class="you"' : '') + '><b>' + (i === 0 && r.wins ? '🏆' : i + 1) + '</b><span>' + esc(r.me ? 'You' : r.name || 'Member') + '</span><em>' + (r.wins ? r.wins + (r.wins === 1 ? ' win' : ' wins') + ' · ' : '') + r.played + ' played · ' + r.pts + ' pts</em></li>';
+    }).join('') + '</ol>';
+  }
+  // ---- friend streaks (supabase/phase2.sql fs_*): a flame next to the name in the list and the chat header
+  view.fs = {}; var fsAt = 0, fsBusy = false;
+  function fsOf(id) { return id ? view.fs[+id] || null : null; }
+  function loadFs(force) {
+    if (fsBusy || (!force && Date.now() - fsAt < 60000)) return;
+    fsBusy = true;
+    rpc('fs_list').then(function (l) {
+      fsBusy = false; fsAt = Date.now(); var m = {};
+      (l || []).forEach(function (x) { if (x && x.with) m[+x.with] = x; });
+      var was = JSON.stringify(view.fs); view.fs = m;
+      if (JSON.stringify(m) !== was) { if (view.search == null) paintRows(); if (view.cur) { paintHead(); paintMsgs(); } }
+    }, function () { fsBusy = false; fsAt = Date.now(); });
+  }
+  function flame(id) {
+    var f = fsOf(id); if (!f || f.status !== 'on' || !f.streak) return '';
+    return '<i class="dm-flame' + (f.risk ? ' risk' : '') + '" title="Friend streak: ' + f.streak + (f.streak === 1 ? ' day' : ' days') + (f.risk ? '. Play today to keep it.' : '') + '">🔥' + f.streak + '</i>';
+  }
+  function fsAsk() {
+    var c = view.cur, o = (c && c.other) || {}; if (!o.id || isGroup(c) || isSelf(c)) return;
+    rpc('fs_ask', { p_with: +o.id }).then(function (st) {
+      if (st) view.fs[+o.id] = st;
+      if (st && st.status === 'on') toast('Friend streak on with ' + firstOf(o) + '! 🔥');
+      else { toast('Invite sent. The streak starts when ' + firstOf(o) + ' accepts.'); if (c.thread) notify(c.thread.id); }
+      paintHead(); paintRows(); openChat(view.key, true);
+    }, function (e) { toast(errText(e)); });
+  }
+  function fsAnswer(yes, btn) {
+    var c = view.cur, o = (c && c.other) || {}; if (!o.id) return;
+    if (btn) btn.disabled = true;
+    rpc('fs_reply', { p_with: +o.id, p_yes: !!yes }).then(function (st) {
+      if (st) view.fs[+o.id] = st; if (!yes) delete view.fs[+o.id];
+      toast(yes ? 'Friend streak on with ' + firstOf(o) + '! Play on the same day to grow it. 🔥' : 'Okay. You can start one later from the chat menu.');
+      paintHead(); paintRows(); openChat(view.key, true);
+    }, function (e) { if (btn) btn.disabled = false; toast(errText(e)); });
+  }
+  function fsStop() {
+    var c = view.cur, o = (c && c.other) || {}, f = fsOf(o.id); if (!f) return;
+    ask('Stop your friend streak with ' + firstOf(o) + '?', '<p class="sub">' + (f.streak ? 'Your ' + f.streak + '-day streak ends and can’t be brought back.' : 'You can start a new one later.') + '</p>', 'Stop streak', true).then(function (r) {
+      if (!r) return;
+      rpc('fs_stop', { p_with: +o.id }).then(function () { delete view.fs[+o.id]; toast('Friend streak stopped.'); paintHead(); paintRows(); paintMsgs(); }, function (e) { toast(errText(e)); });
+    });
   }
 
   /* ------------------------------------------------------------------ popover menus */
@@ -780,7 +864,7 @@
       var tick = t.last_mine && !t.self && !t.last_sys && t.status === 'active' && t.last_at ? (t.their_read && Date.parse(t.their_read) >= Date.parse(t.last_at) ? '<i class="dm-tick seen" title="Seen">' + TK.two + '</i>' : '<i class="dm-tick" title="Sent">' + TK.one + '</i>') : '';
       var badge = n ? '<i class="dm-badge' + (t.muted ? ' mute' : '') + '" aria-label="' + n + ' unread">' + (n > 999 ? '999+' : n) + '</i>' : t.unread ? '<i class="dm-badge dot' + (t.muted ? ' mute' : '') + '" aria-label="unread"></i>' : '';
       return '<a class="dm-row' + (t.unread ? ' unread' : '') + (t.muted ? ' muted' : '') + (t.id === curId ? ' on' : '') + '" href="messages.html?t=' + t.id + '" data-open="' + t.id + '" data-other="' + (t.self || g ? '' : o.id || '') + '">' +
-        (t.self ? savedAv() : g ? grAv(t) : '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + avc(o.id) + '" aria-hidden="true">' + initial(nameOf(o)) + '</span>') + '<span class="dm-mid"><b>' + (g ? '<i class="dm-gi" aria-hidden="true">' + IC.group + '</i>' : '') + esc(rowName(t)) +
+        (t.self ? savedAv() : g ? grAv(t) : '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + avc(o.id) + '" aria-hidden="true">' + initial(nameOf(o)) + '</span>') + '<span class="dm-mid"><b>' + (g ? '<i class="dm-gi" aria-hidden="true">' + IC.group + '</i>' : '') + esc(rowName(t)) + (g || t.self ? '' : flame(o.id)) +
           (t.pinned ? '<i class="dm-ic" title="Pinned">' + IC.pin + '</i>' : '') + (t.muted ? '<i class="dm-ic" title="Muted">' + IC.mute + '</i>' : '') + '</b>' +
         '<small>' + ((typing[t.id] || 0) > Date.now() ? '<span class="dm-typing">typing' + DOTS + '</span>' : dr && t.id !== curId ? '<em class="dm-draft">Draft:</em> ' + esc(plain(dr, 60)) : (t.outgoing ? 'Request sent · ' : t.status === 'declined' ? 'Not accepted · ' : '') + (t.last_mine && !t.self && !t.last_sys ? 'You: ' : g && t.last_name && !t.last_sys ? esc(t.last_name) + ': ' : '') + esc(bare(g && t.last_sys && t.last_mine ? youFirst(t.preview) : t.preview || ''))) + '</small></span>' +
         '<span class="dm-when"><span class="dm-wt">' + tick + (t.last_at ? short(t.last_at) : '') + '</span>' + badge + '</span></a>';
@@ -879,6 +963,7 @@
       if (view.inbox.length && 'unread_n' in view.inbox[0]) view.v5 = true;
       cache().inbox = view.inbox; saveCache();
       setTimeout(function () { prefetch(view.inbox); }, 600);
+      if (v6() && view.inbox.some(function (t) { return !t.group && !t.self; })) loadFs();
       if (Date.now() - seenT > 50000) { seenT = Date.now(); loadSeen(view.inbox.map(function (t) { return t.other && t.other.id; })); }
       if (view.search == null) paintRows(); else setTitle();
     }, function (e) { var box = $('#dmInbox'); if (box) box.innerHTML = '<p class="empty">' + esc(errText(e)) + '</p>'; });
@@ -977,8 +1062,42 @@
     var txt = snippet(r, 90);
     return '<button class="dm-quote" type="button" data-jump="' + r.id + '"><b>' + esc(who) + '</b><span>' + esc(txt) + '</span></button>';
   }
-  function cardHTML(k) {
+  // ---- group challenges (supabase/phase2.sql gc_*): the card is stored on the message and updated as people finish
+  var FMT = { rw: 'Reading and Writing', math: 'Math', mixed: 'Mixed' };
+  function gcLeft(iso) { var ms = Date.parse(iso) - Date.now(); if (!(ms > 0)) return 'Ending'; var m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return (h ? h + 'h ' + (m % 60) + 'm' : m + 'm') + ' left'; }
+  function gcCardHTML(k) {
+    var res = k.res || [], you = myId(), closed = !!k.closed || Date.parse(k.ends) <= Date.now(), played = +k.played || 0;
+    var mine = res.filter(function (r) { return +r.id === you; })[0], top = res.slice(0, 5);
+    if (mine && top.indexOf(mine) === -1) top.push(mine);
+    var rows = top.map(function (r) {
+      var i = res.indexOf(r);
+      return '<li' + (+r.id === you ? ' class="you"' : '') + '><b>' + (closed && i === 0 ? '🏆' : i + 1) + '</b><span>' + esc(+r.id === you ? 'You' : r.name || 'Member') + '</span><em>' + r.ok + '/' + k.n + (r.ms != null ? ' · ' + dur(r.ms / 1000) : '') + '</em></li>';
+    }).join('');
+    if (!mine && !closed && played && res.length >= played) rows += '<li class="you none"><b>·</b><span>You</span><em>not played</em></li>';
+    return '<a class="dm-card dm-gc' + (closed ? ' over' : '') + '" href="today.html?c=' + (+k.id) + '">' +
+      '<small>🏆 Challenge · ' + (FMT[k.fmt] || '') + ' · ' + k.n + ' questions</small>' +
+      '<span class="gc-st">' + (closed ? (played ? 'Finished' : 'Ended. Nobody played') : gcLeft(k.ends)) + (played ? ' · ' + played + ' played' : '') + '</span>' +
+      (rows ? '<ol class="gc-res">' + rows + '</ol>' : '') + (played > top.length ? '<span class="gc-more">and ' + (played - top.length) + ' more</span>' : '') +
+      (!played && !closed ? '<span>Same ' + k.n + ' questions for everyone. 24 hours to play.</span>' : '') +
+      '<b>' + (closed ? 'See results' : mine ? 'See the board' : 'Play') + ' →</b></a>';
+  }
+  // ---- friend streaks: the invite card in a 1:1 chat
+  function fsCardHTML(k, m) {
+    var mine = +k.by === myId(), o = (view.cur && view.cur.other) || {}, fs = fsOf(o.id), them = esc(firstOf(o));
+    var head = '<small>🔥 Friend streak</small>', body, foot = '';
+    if (k.status === 'asked') {
+      body = mine ? 'You invited ' + them + ' to a friend streak. It starts when they accept.' : them + ' wants to start a friend streak with you. Play on the same day and it grows.';
+      if (!mine) foot = '<span class="fs-acts"><button class="btn" type="button" data-fs="yes">Accept</button><button class="mini" type="button" data-fs="no">Not now</button></span>';
+    } else if (k.status === 'on') {
+      body = fs && fs.status === 'on' && fs.streak ? '<b class="fs-n">' + fs.streak + '</b> day' + (fs.streak === 1 ? '' : 's') + ' together' + (fs.done ? ' · both played today' : fs.risk ? ' · play today to keep it' : '') : 'Streak on! It grows on days you both play: Today’s 10, a battle, 10 Practice questions or a mock.';
+    } else if (k.status === 'ended') body = 'This friend streak ended' + (+k.days ? ' after ' + (+k.days) + (+k.days === 1 ? ' day.' : ' days.') : '.') + ' Start a new one from the chat menu.';
+    else body = mine ? them + ' didn’t start the streak.' : 'Not started.';
+    return '<div class="dm-card dm-fsc' + (k.status === 'on' ? ' on' : k.status === 'off' || k.status === 'ended' ? ' off' : '') + '">' + head + '<span>' + body + '</span>' + foot + '</div>';
+  }
+  function cardHTML(k, m) {
     if (!k) return '';
+    if (k.kind === 'gc') return gcCardHTML(k);
+    if (k.kind === 'fs') return fsCardHTML(k, m);
     var D = { E: 'Easy', M: 'Medium', H: 'Hard' };
     return '<a class="dm-card" href="practice.html?sec=' + encodeURIComponent(k.sec) + '&q=' + encodeURIComponent(k.id) + '">' +
       '<small>Practice · ' + (k.sec === 'rw' ? 'Reading & Writing' : 'Math') + (k.d ? ' · ' + D[k.d] : '') + (k.n ? ' · #' + k.n : '') + '</small>' +
@@ -1012,7 +1131,7 @@
         : m.local !== undefined ? (m.local ? '<img class="dm-img" alt="Photo" src="' + esc(m.local) + '">' : '<span class="dm-img loading">Getting the photo ready…</span>') : '';
       if (photo && m.up) img = '<span class="dm-upw">' + img + upHTML(m) + '</span>';
       var media = m.voice || m.voiceLocal ? voiceHTML(m) : m.file ? fileHTML(m) : '';
-      inner = fw + quote + img + media + cardHTML(m.card) + (m.body ? '<div class="dm-text">' + rich(m.body) + '</div>' + lpHTML(m) : '') + meta;
+      inner = fw + quote + img + media + cardHTML(m.card, m) + (m.body ? '<div class="dm-text">' + rich(m.body) + '</div>' + lpHTML(m) : '') + meta;
       if (photo && !m.body && !m.reply && !fw) kind = ' photo';
       else if (media) kind = m.file ? ' fbub' : ' vbub';
       else if (!photo && !m.card && !m.reply && !fw && bigEmoji(m.body)) kind = ' big';
@@ -1041,7 +1160,7 @@
       var prev = list[i - 1];
       if (!prev || dayKey(prev.at) !== dayKey(m.at)) out.push({ k: 'd' + dayKey(m.at), h: '<div class="dm-day"><span>' + dayLabel(m.at) + '</span></div>' });
       if (view.unreadFrom && +m.id === +view.unreadFrom) out.push({ k: 'unread', h: '<div class="dm-unread"><span>Unread messages</span></div>' });
-      if (m.sys) { out.push({ k: 'm' + m.id, h: '<div class="dm-sys" id="m' + m.id + '"><span>' + esc(sysText(m)) + '</span></div>', m: m }); return; }
+      if (m.sys) { out.push({ k: 'm' + m.id, h: '<div class="dm-sys" id="m' + m.id + '">' + (m.sys.k === 'gc_end' && +m.sys.id ? '<a href="today.html?c=' + (+m.sys.id) + '">' + esc(sysText(m)) + '</a>' : '<span>' + esc(sysText(m)) + '</span>') + '</div>', m: m }); return; }
       out.push({ k: 'm' + (alias[m.id] || m.id), h: msgHTML(m, prev, list[i + 1], c.their_read, of), m: m });
     });
     return out;
@@ -1108,7 +1227,7 @@
     }
     return (narrow() ? '<a class="dm-back" href="messages.html" data-back aria-label="Back to messages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>' : '') +
       (self ? savedAv() + '<span class="dm-who"><b>Saved Messages</b><small>' + (netText() ? '<span class="dm-conn">' + esc(netText()) + '</span>' : 'Only you can see this') + '</small></span>'
-        : '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + avc(o.id) + '" aria-hidden="true">' + initial(nameOf(o)) + '</span><a class="dm-who" href="' + profileUrl(o) + '"><b>' + esc(nameOf(o)) + '</b>' +
+        : '<span class="pp-av' + (isOnline(o.id) ? ' on' : '') + avc(o.id) + '" aria-hidden="true">' + initial(nameOf(o)) + '</span><a class="dm-who" href="' + profileUrl(o) + '"><b>' + esc(nameOf(o)) + flame(o.id) + '</b>' +
           '<small>' + (netText() ? '<span class="dm-conn">' + esc(netText()) + '</span>' : typing ? '<span class="dm-typing">typing' + DOTS + '</span>' : isOnline(o.id) ? '<span class="dm-online">online</span>' : seenLabel(o.id) ? esc(seenLabel(o.id)) : o.username ? '@' + esc(o.username) : '') + '</small></a>') +
       (t && t.pinned ? '<i class="dm-ic" title="Pinned">' + IC.pin + '</i>' : '') + (t && t.muted ? '<i class="dm-ic" title="Muted">' + IC.mute + '</i>' : '') +
       ((c.messages || []).length ? '<button class="icon-btn dm-hbtn" data-csearch aria-label="Search this chat">' + IC.search + '</button>' : '') +
@@ -1366,6 +1485,7 @@
     if (!open) return !!t;
     var list = c.messages || (c.messages = []), have = null, nm = rowMsg(r);
     list.forEach(function (m) { if (+m.id === +r.id) have = m; });
+    if (nm.card && nm.card.kind === 'fs') loadFs(true);
     if (have) { if (kind === 'UPDATE') ['body', 'deleted', 'edited', 'image', 'card', 'reacts', 'voice', 'voice_dur', 'file', 'sticker', 'fwd', 'read_at'].forEach(function (k) { have[k] = nm[k]; }); }
     else if (kind === 'INSERT') {
       if (mine && !alias[nm.id]) {
@@ -1491,7 +1611,7 @@
       (can ? '<button data-act="reply" data-id="' + m.id + '">Reply</button>' : '') +
       (m.body ? '<button data-act="copy" data-id="' + m.id + '">Copy text</button>' : '') +
       (five && can && view.cur.thread ? '<button data-act="pin" data-id="' + m.id + '">' + (pinned ? 'Unpin' : 'Pin') + '</button>' : '') +
-      '<button data-act="fwd" data-id="' + m.id + '">Forward</button>' +
+      (noFwd(m) ? '' : '<button data-act="fwd" data-id="' + m.id + '">Forward</button>') +
       (m.file && m.file.path ? '<button data-act="dl" data-id="' + m.id + '">Save file</button>' : '') +
       (editable && can ? '<button data-act="edit" data-id="' + m.id + '">Edit</button>' : '') +
       '<button data-act="select" data-id="' + m.id + '">Select</button>' +
@@ -1509,7 +1629,9 @@
         '<button data-report class="danger">Report group</button><button data-gleave2 class="danger">Leave group</button><button data-settings>Chat settings</button>', 'chat');
       return;
     }
-    openMenu(btn, '<button data-cm="pin">' + (t.pinned ? 'Unpin chat' : 'Pin chat') + '</button>' +
+    var o = view.cur.other || {}, f = fsOf(o.id), fsb = '';
+    if (v6() && !isSelf() && t.status === 'active' && !t.blocked_by_me) fsb = !f ? '<button data-fsask>🔥 Start a friend streak</button>' : f.status === 'on' ? '<button data-fsstop>Stop friend streak</button>' : !f.mine ? '<button data-fsyes>🔥 Accept friend streak</button>' : '';
+    openMenu(btn, fsb + '<button data-cm="pin">' + (t.pinned ? 'Unpin chat' : 'Pin chat') + '</button>' +
       '<button data-cm="mute">' + (t.muted ? 'Unmute alerts' : 'Mute alerts') + '</button>' +
       '<button data-cm="hide">Delete chat</button>' +
       (isSelf() ? '' : (t.blocked_by_me ? '<button data-unblock>Unblock</button>' : '<button data-block class="danger">Block</button>') + '<button data-report class="danger">Report</button>') +
@@ -1643,8 +1765,11 @@
     });
     document.body.appendChild(d);
   }
+  function noFwd(m) { return !!(m && m.card && (m.card.kind === 'gc' || m.card.kind === 'fs')); }
   function fwdDialog(ms) {
-    ms = [].concat(ms).filter(function (m) { return m && !m.deleted && !m.pending && !m.failed; }); if (!ms.length) return;
+    var all = [].concat(ms);
+    ms = all.filter(function (m) { return m && !m.deleted && !m.pending && !m.failed && !noFwd(m); });
+    if (!ms.length) { if (all.some(noFwd)) toast('Challenges and streak invites stay in their chat.'); return; }
     var five = v5(), list = view.inbox.filter(function (t) { return t.status === 'active' && !t.blocked_by_me && !t.self; });
     var saved = five ? view.inbox.filter(function (t) { return t.self; })[0] || { id: null, self: true, other: { id: myId() } } : null;
     if (!list.length && !saved) { toast('Start a chat first. Then you can forward messages to it.'); return; }
@@ -1730,7 +1855,12 @@
     var csn = tgt.closest('[data-csn]'); if (csn) { csStep(+csn.getAttribute('data-csn')); return; }
     if (tgt.closest('[data-selx]')) { endSel(); return; }
     var sa = tgt.closest('[data-sel]'); if (sa) { selAct(sa.getAttribute('data-sel')); return; }
-    var am = tgt.closest('[data-attm]'); if (am) { closeMenu(); var inp = $(am.getAttribute('data-attm') === 'file' ? '#dmDoc' : '#dmFile'); if (inp) inp.click(); return; }
+    var am = tgt.closest('[data-attm]'); if (am && am.getAttribute('data-attm') === 'gc') { closeMenu(); newChallenge(); return; }
+    var fsb = tgt.closest('[data-fs]'); if (fsb) { fsAnswer(fsb.getAttribute('data-fs') === 'yes', fsb); return; }
+    if (tgt.closest('[data-fsask]')) { closeMenu(); fsAsk(); return; }
+    if (tgt.closest('[data-fsstop]')) { closeMenu(); fsStop(); return; }
+    if (tgt.closest('[data-fsyes]')) { closeMenu(); fsAnswer(true); return; }
+    if (am) { closeMenu(); var inp = $(am.getAttribute('data-attm') === 'file' ? '#dmDoc' : '#dmFile'); if (inp) inp.click(); return; }
     if (Date.now() - rowPress < 700 && tgt.closest('.dm-row[data-open]')) { ev.preventDefault(); return; }
     var c = view.cur, other = (c && c.other) || {};
     var dn = tgt.closest('#dmDown');
@@ -1772,7 +1902,8 @@
     if (b.hasAttribute('data-chatmenu')) { if ($('.dm-pop.chat')) closeMenu(); else chatMenu(b); return; }
     if (b.hasAttribute('data-attach')) {
       if (!v5()) { var f = $('#dmFile'); if (f) f.click(); return; }
-      if ($('.dm-pop.att')) closeMenu(); else openMenu(b, '<button data-attm="photo">' + IC.photo + ' Photo</button><button data-attm="file">' + IC.file + ' File <small>up to 10 MB</small></button>', 'att');
+      if ($('.dm-pop.att')) closeMenu(); else openMenu(b, '<button data-attm="photo">' + IC.photo + ' Photo</button><button data-attm="file">' + IC.file + ' File <small>up to 10 MB</small></button>' +
+        (isGroup() && v6() ? '<button data-attm="gc"><i class="dm-emi" aria-hidden="true">🏆</i> Challenge <small>same questions for everyone</small></button>' : ''), 'att');
       return;
     }
     if (b.hasAttribute('data-bar-close')) { if (view.edit) { var ta0 = $('#dmText'); if (ta0) { ta0.value = ''; grow(ta0); } } view.edit = null; view.reply = null; paintBar(); return; }
@@ -2015,7 +2146,7 @@
   IsatGate(function () {
     screen(); live();
     rpc('dm_online_setting').then(function (v) { if (SET.online == null) SET.online = v !== false; }, function () { });
-    rpc('gr_ready').then(function (v) { view.v6 = v === true; if (view.v6 && view.search != null) runFind(); }, function () { });
+    rpc('gr_ready').then(function (v) { view.v6 = v === true; if (view.v6 && view.search != null) runFind(); if (view.v6) loadFs(true); }, function () { });
     if (window.__qaWho) window.__dmTest = { sendVoice: sendVoice, view: view, lp: function (u, d) { LP[u] = d; paintMsgs(); } };   // the local test page only
     setInterval(function () { refresh(false); }, 15000);
     setInterval(function () { if (!document.hidden) { var ids = view.inbox.map(function (t) { return t.other && t.other.id; }).concat(chatIds(view.cur)); loadSeen(ids); } }, 60000);

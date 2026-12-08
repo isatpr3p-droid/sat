@@ -22,6 +22,7 @@
   var DEMO = PREVIEW && !ONLINE;                 // preview: online modes are simulated so the flow can be seen
   var EMPTY = /[?&]empty=1/.test(QS);            // preview: nobody is found (shows the 1.5-minute fallback)
   var FALLBACK_MS = 90000;                       // Quick Match: after 1.5 minutes offer a bot or an invite link
+  var GHOST_MS = 8000;                           // Quick Match: after 8 seconds with nobody found, play a ghost (a real player's recorded run)
   var RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   /* =================================================================== settings */
@@ -141,7 +142,8 @@
     tg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4.5L2.8 11.4c-.9.4-.9 1.6.1 1.9l4.6 1.5 1.8 5.3c.3.8 1.3 1 1.9.4l2.6-2.4 4.6 3.4c.7.5 1.7.1 1.9-.8L23 5.9c.2-1-.9-1.8-2-1.4zM9.6 14.4l8.6-6.6-6.9 7.6-.3 3.1z" fill="currentColor"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5v9h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
-    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="currentColor"/></svg>'
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" fill="currentColor"/></svg>',
+    ghost: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5V11a7 7 0 0 1 14 0v9.5l-2.3-1.6-2.4 1.6-2.3-1.6-2.3 1.6-2.4-1.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="9.5" cy="11" r="1.4" fill="currentColor"/><circle cx="14.5" cy="11" r="1.4" fill="currentColor"/></svg>'
   };
   function botFace(id, size) {
     var c = { rookie: ['#19a974', '#e3f6e8'], ace: ['#e9a21a', '#fdf1cc'], legend: ['#e0484d', '#fbe1e1'] }[id];
@@ -328,7 +330,13 @@
   var flow = { mode: 'bot', fmt: choice.fmt, bot: choice.bot, opp: null, room: '' };
   function saveB() { setJSON(KEY, B); }
   function oppName() { return B.opp.kind === 'bot' ? BOTS[B.opp.id].name : B.opp.nick; }
-  function oppFace(size) { return B.opp.kind === 'bot' ? botFace(B.opp.id, size) : avatar(B.opp.av, size); }
+  function oppFace(size) { return B.opp.kind === 'bot' ? botFace(B.opp.id, size) : B.opp.kind === 'ghost' ? ghostFace(B.opp, size) : avatar(B.opp.av, size); }
+  // A ghost: the player's own avatar with a small ghost tag, or a plain ghost when they hide from leaderboards.
+  function ghostFace(o, size) {
+    var s = size || 40;
+    if (o.hidden) return '<span class="av ghosted anon" style="--av:#8f9bb3;width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s * 0.56) + 'px" aria-hidden="true">👻</span>';
+    return avatar(o.av, s, 'ghosted');
+  }
   function meFace(size, cls) { return avatar(P.av, size, cls); }
 
   /* =================================================================== online (Supabase)
@@ -358,7 +366,7 @@
     });
     return NET.loading;
   }
-  var ERR_CODES = ['room_done', 'nick_taken', 'bad_nick', 'room_not_found', 'room_full', 'own_room', 'match_not_found', 'no_profile', 'not_signed_in', 'out_of_order', 'bad_format'];
+  var ERR_CODES = ['ghost_not_found', 'own_ghost', 'room_done', 'nick_taken', 'bad_nick', 'room_not_found', 'room_full', 'own_room', 'match_not_found', 'no_profile', 'not_signed_in', 'out_of_order', 'bad_format'];
   function errCode(e) { var m = String((e && (e.message || e.details || e.hint)) || ''); for (var i = 0; i < ERR_CODES.length; i++) if (m.indexOf(ERR_CODES[i]) !== -1) return ERR_CODES[i]; return m || 'error'; }
   function rpc(fn, args) {
     return sbClient().then(function (sb) { return sb.rpc(fn, args || {}); }).then(function (r) {
@@ -410,6 +418,7 @@
     rpc('bm_sync', { p_progress: p }).catch(noop);
   }
   function oppFromMatch(m) { var o = m.opp || {}; return { kind: 'human', nick: o.nick || 'Player', av: o.av || 0, lvl: lvl(o.xp || 0).L, rating: o.ranked ? o.rating : null, match: m }; }
+  function oppFromGhost(v) { var o = v.opp || {}; return { kind: 'ghost', nick: o.nick || 'Ghost', av: o.av || 0, lvl: lvl(o.xp || 0).L, rating: o.ranked ? o.rating : null, hidden: !!o.hidden, at: o.at || null, ghost: v }; }
   function netErrText(e) {
     var c = e && e.message;
     return { room_not_found: 'That room doesn’t exist anymore. Ask your friend for a new link.', room_full: 'That room is already full.', room_done: 'That battle is already over. Ask your friend for a new link.', own_room: 'This is your own room link. Send it to a friend!' }[c] ||
@@ -528,6 +537,110 @@
   }
   function waitText(n) { return n >= B.list.length ? 'They’re done. Adding up the scores…' : 'They’re on question ' + Math.min(n + 1, B.list.length) + ' of ' + B.list.length; }
   function paintWait(m) { var t = $('#waitTxt'); if (t) t.textContent = waitText(m.opp_n || 0); }
+
+  /* ---- ghost battles: a real player's finished run (supabase/phase2.sql), played back with their real answer times.
+     "Question shown" and answers go to the gh_* functions in order, through a queue that survives a refresh. */
+  var gBusy = false;
+  function ghOp(op) { B.gh.q.push(op); saveB(); ghFlush(); }
+  function ghFlush() {
+    if (gBusy || !B || !B.gh || !B.gh.q || !B.gh.q.length) return;
+    gBusy = true; var G = B.gh, op = G.q[0];
+    var p = op.op === 'open' ? rpc('gh_open', { p_id: G.id, p_idx: op.idx }) : rpc('gh_answer', { p_id: G.id, p_idx: op.idx, p_answer: op.a == null ? null : String(op.a) });
+    p.then(function (res) {
+      gBusy = false; if (!B || B.gh !== G) return;
+      G.q.shift(); if (op.op === 'answer' && res) gotGhost(res); saveB(); ghFlush();
+    }, function (e) {
+      gBusy = false; if (!B || B.gh !== G) return;
+      if (e.message === 'out_of_order' || e.message === 'ghost_not_found') { G.q.shift(); saveB(); ghFlush(); return; }
+      setTimeout(ghFlush, 2500);
+    });
+  }
+  function ghFinal(v) { return { result: v.result || 'd', delta: v.delta, rating: v.rating, wpts: v.wpts }; }
+  // The server's check of your answer, and the ghost's pick for that question.
+  function gotGhost(res) {
+    var G = B.gh;
+    if (res.closed) { ghClosed(res.play); return; }
+    var r = B.rounds[res.idx]; if (!r) return;
+    var changed = r.pts !== res.pts || r.ok !== res.ok;
+    r.ok = res.ok; r.pts = res.pts; r.ms = res.ms; r.combo = res.combo;
+    if (res.opp && r.bot) r.bot.a = res.opp.a == null ? null : res.opp.a;
+    if (res.final && !G.final) G.final = ghFinal(res.final);
+    if (res.idx === B.i && r.done && B.status === 'live' && $('#roundBox')) {
+      paintAnswer(); paintRound(); renderMath($('#answerArea'));
+      if (changed) { var a = $('#sbYou'); if (a) a.textContent = totals().y; }
+    }
+  }
+  // The server ended it (time ran out, e.g. after a long break): its answers are the ones that count.
+  function ghClosed(v) {
+    var G = B.gh; if (!G || G.final || !v) return;
+    G.final = ghFinal(v); G.q = [];
+    var mine = v.mine || [], gs = v.ghost || [];
+    for (var k = 0; k < B.list.length; k++) {
+      var r = B.rounds[k] || (B.rounds[k] = blankRound()), x = mine[k], g = gs[k] || {};
+      if (x) { r.ok = x.ok; r.pts = x.pts; r.ms = x.ms; r.combo = x.combo; r.a = x.a == null ? null : x.a; }
+      else { r.ok = false; r.pts = 0; r.combo = 0; r.a = null; r.ms = limitOf(B.list[k]); }
+      r.done = true; r.bot = { ms: g.ms || 0, ok: !!g.ok, a: g.a == null ? null : g.a, pts: g.pts || 0, combo: g.combo || 0 };
+    }
+    saveB();
+    if (B.status === 'live') { toast('Time ran out for this ghost battle.'); finishBattle(); }
+  }
+  // Back after a refresh: has the server already closed it?
+  function ghCheck() {
+    var G = B.gh; if (!G || G.final) return;
+    rpc('gh_get', { p_id: G.id }).then(function (v) { if (B && B.gh === G && v && v.status === 'done' && !G.q.length) ghClosed(v); }, noop);
+  }
+  // After your last answer: the server's result (a moment at most), then the result screen.
+  function screenGhostWait() {
+    stopTicker(); clearTimers(); closeLayer();
+    var tt = totals(), G = B.gh, tries = 0;
+    $app.className = 'app page battle-page mm-page';
+    $app.innerHTML = '<main class="mm m-ghost"><div class="mm-stage"><div class="radar"><i></i><i></i><i></i><span class="radar-sweep"></span><div class="radar-me">' + oppFace(92) + '</div></div></div>' +
+      '<h1 class="mm-title">Adding up the scores…</h1><p class="mm-sub">' + tt.y + ' – ' + tt.b + '</p></main>';
+    (function poll() {
+      if (!B || B.gh !== G || B.status !== 'live') return;
+      if (G.final) { finishBattle(); return; }
+      if (++tries > 12) { var t = totals(); G.final = { result: t.y > t.b ? 'w' : t.y < t.b ? 'l' : 'd', offline: true }; saveB(); finishBattle(); return; }
+      if (G.q.length) ghFlush();
+      else rpc('gh_finish', { p_id: G.id }).then(function (v) { if (B && B.gh === G && !G.final && v && v.status === 'done') { G.final = ghFinal(v); saveB(); } }, noop);
+      later(poll, tries < 4 ? 600 : 1500);
+    })();
+  }
+  function ghostOf(cap) { return B.opp.hidden ? (cap ? 'The ghost' : 'the ghost') : esc(oppName()) + '’s ghost'; }
+  function ghostSub(o) { return 'Ghost · ' + (o.hidden ? (o.rating ? rankOf(o.rating).name : 'Unranked') : humanSub(o)); }
+  function agoText(at) {
+    var d = at ? Math.floor((now() - new Date(at).getTime()) / 86400000) : -1;
+    return d < 0 ? 'earlier' : d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago';
+  }
+  function modeName() { return B.gh && B.gh.revenge ? 'Revenge battle' : MODES[B.mode].name; }
+  // A "take revenge" link from Telegram: battle.html?ghost=<run> plays that player's run.
+  // Opened from a link on a new device: the card may be on the server already, so look there before asking for a name.
+  function withCard(fn) {
+    if (P.nick || !ONLINE) { if (P.nick) fn(); else openProfile(fn, true); return; }
+    hasSession().then(function (yes) { return yes ? netReady() : null; }).then(function () { if (P.nick) fn(); else openProfile(fn, true); }, function () { openProfile(fn, true); });
+  }
+  function startRevenge(run) {
+    if (!P.nick) { withCard(function () { startRevenge(run); }); return; }
+    clearTimers(); closeLayer();
+    $app.className = 'app page battle-page mm-page';
+    $app.innerHTML = '<main class="mm m-ghost" id="revenge"><button class="mm-cancel" data-action="hub">' + I.close + ' Cancel</button>' +
+      '<div class="mm-stage"><div class="radar"><i></i><i></i><i></i><span class="radar-sweep"></span><div class="radar-me">' + meFace(92) + '</div></div></div>' +
+      '<h1 class="mm-title" id="mmTitle">Getting your rival’s run…</h1><p class="mm-sub">Revenge battle</p></main>';
+    var gone = function () { return !$('#revenge'); };
+    netReady().then(function (me) { if (!me) throw new Error('no_profile'); return rpc('gh_start', { p_fmt: null, p_run: run }); }).then(function (v) {
+      if (gone()) { if (v && v.id && !v.again) rpc('gh_drop', { p_id: v.id }).catch(noop); return; }
+      if (!v || v.again) { toast('You’ve already played this ghost. Quick Match finds you new ones.'); screenHub(); return; }
+      var f = FORMATS[v.fmt] || FORMATS.mixed; flow.mode = 'quick'; flow.fmt = v.fmt;
+      loadBanks(f.mix.map(function (x) { return x[0]; }), function (ok) {
+        if (!ok || gone()) { rpc('gh_drop', { p_id: v.id }).catch(noop); if (!ok) { toast('Couldn’t load the questions. Check your connection.'); screenHub(); } return; }
+        startBattle(oppFromGhost(v));
+      });
+    }, function (e) {
+      if (gone()) return;
+      if (e.message === 'nick_taken') { openProfile(function () { startRevenge(run); }, false, NICK_TAKEN); return; }
+      toast(e.message === 'own_ghost' ? 'That’s your own ghost. Send the link to a friend instead!' : e.message === 'ghost_not_found' ? 'That ghost isn’t around anymore. Try Quick Match.' : netErrText(e));
+      screenHub();
+    });
+  }
   function oppIn(r) { return B.net ? (B.net.oppN || 0) > B.i : (now() - B.qStart >= r.bot.ms && r.bot.ms <= limitOf(curItem())); }
 
   // ---- live "N online": everyone with Battle Mode open joins one Supabase Realtime presence channel
@@ -634,7 +747,8 @@
   var MODES = {
     quick: { name: 'Quick Match', sub: 'Ranked · real players', ico: I.bolt, online: true, desc: 'Get matched with a player at your level. Wins push your rank up.' },
     friend: { name: 'Challenge a Friend', sub: 'Invite link · just for fun', ico: I.link, online: true, desc: 'Send a link on Telegram. Same questions, winner takes the bragging rights.' },
-    bot: { name: 'vs Bot', sub: 'Practice · earn XP', ico: I.robot, online: false, desc: 'Rookie, Ace or Legend. Always online, always ready.' }
+    bot: { name: 'vs Bot', sub: 'Practice · earn XP', ico: I.robot, online: false, desc: 'Rookie, Ace or Legend. Always online, always ready.' },
+    ghost: { name: 'Ghost battle', sub: 'A real player’s recorded run', ico: I.ghost, online: true, hidden: true, desc: '' }   // from Quick Match or a revenge link, never picked on the hub
   };
   function modeOpen(id) { return !MODES[id].online || ONLINE || DEMO; }
   function screenHub() {
@@ -647,7 +761,7 @@
       (live ? '<div class="resume-card"><div class="rs-l">' + oppFace(40) + '<div><b>Battle in progress</b><span>vs ' + esc(oppName()) + ' · ' + FORMATS[B.fmt].name + ' · question ' + Math.min(B.i + 1, B.list.length) + ' of ' + B.list.length + '</span></div></div><button class="gbtn sm" data-action="resume">Continue ' + I.chevRight + '</button></div>' : '') +
       pcardHTML() +
       '<div class="hub-h"><h2>Choose your battle</h2><div class="hub-chips">' + (ONLINE ? liveHTML() : '') + (P.lastWinDay !== dayKey() ? '<span class="daily">' + I.spark + ' First win today = double XP</span>' : '') + '</div></div>' +
-      '<section class="modes">' + Object.keys(MODES).map(function (id, i) {
+      '<section class="modes">' + Object.keys(MODES).filter(function (id) { return !MODES[id].hidden; }).map(function (id, i) {
         var m = MODES[id], open = modeOpen(id);
         return '<button class="mode m-' + id + (open ? '' : ' soon') + '" data-action="mode" data-id="' + id + '" style="--i:' + i + '">' +
           '<span class="mode-art"><span class="mode-ico">' + m.ico + '</span></span>' +
@@ -665,7 +779,7 @@
           BADGES.map(function (b) { var got = P.badges && P.badges[b[0]]; return '<span class="bdg' + (got ? ' got' : '') + '" title="' + esc(b[2] + ': ' + b[3]) + '"><i>' + b[1] + '</i><small>' + b[2] + '</small></span>'; }).join('') + '</div></div>' +
         '<div class="hpanel"><div class="hp-head"><h3>' + I.swords + ' Recent battles</h3></div>' +
           ((P.recent || []).length ? '<div class="recent">' + P.recent.map(function (r) {
-            return '<div class="rc-row"><span class="rc-res ' + r.res + '">' + (r.res === 'w' ? 'W' : r.res === 'l' ? 'L' : 'D') + '</span><span class="rc-face">' + (r.bot ? botFace(r.bot, 26) : avatar(r.av, 26)) + '</span><span class="rc-txt"><b>vs ' + esc(r.opp) + '</b><small>' + esc(FORMATS[r.fmt] ? FORMATS[r.fmt].name : '') + '</small></span><span class="rc-sc">' + r.y + '–' + r.b + '</span></div>';
+            return '<div class="rc-row"><span class="rc-res ' + r.res + '">' + (r.res === 'w' ? 'W' : r.res === 'l' ? 'L' : 'D') + '</span><span class="rc-face">' + (r.bot ? botFace(r.bot, 26) : r.gh ? ghostFace({ av: r.av, hidden: r.hid }, 26) : avatar(r.av, 26)) + '</span><span class="rc-txt"><b>vs ' + esc(r.opp) + '</b><small>' + esc(FORMATS[r.fmt] ? FORMATS[r.fmt].name : '') + (r.gh ? ' · ghost' : '') + '</small></span><span class="rc-sc">' + r.y + '–' + r.b + '</span></div>';
           }).join('') + '</div>' : '<p class="hp-empty">Your battles will show up here. Win one to start a streak!</p>') + '</div>' +
       '</section>' +
       '<details class="howto"><summary>' + I.info + ' How scoring works</summary><ul>' +
@@ -674,6 +788,7 @@
         '<li><b>Combos:</b> 2 right in a row +10, 3 in a row +20, then +30 each.</li>' +
         '<li><b>XP:</b> win 20–40 (harder opponents give more), draw 15, loss 8, +2 per correct answer. Your first win each day counts double.</li>' +
         '<li><b>Rank</b> comes from Quick Match only. Friend and bot battles never change it.</li>' +
+        (ONLINE ? '<li><b>Ghosts:</b> if nobody turns up within 8 seconds, you play a ghost, a real player’s recorded run with their real answer times. Ghost battles give half XP; rating and league points still count.</li>' : '') +
       '</ul></details>' +
       '<footer class="foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</footer>' +
       '</main>';
@@ -859,13 +974,24 @@
       if (e.message === 'nick_taken') openProfile(function () { screenSearch(); }, false, NICK_TAKEN);
       else { toast(netErrText(e)); screenHub(); }
     });
+    my.ghostAt = my.t0 + GHOST_MS;
     function poll() {
       if (my.stopped || mm !== my || my.found) return;
+      if (now() >= my.ghostAt) { my.ghostAt = Infinity; tryGhost(); return; }
       rpc('bm_queue', { p_fmt: fmt }).then(function (m) {
         if (!m) { later(poll, 2000); return; }
         if (my.stopped || mm !== my) { rpc('bm_forfeit', { p_id: m.id }).catch(noop); return; }
         cb(oppFromMatch(m));
       }, function () { later(poll, 4000); });
+    }
+    // Nobody yet: a real player may still have matched us meanwhile ({match}); otherwise a ghost, or keep searching.
+    function tryGhost() {
+      rpc('gh_start', { p_fmt: fmt }).then(function (v) {
+        if (my.stopped || mm !== my) { if (v && v.match) rpc('bm_forfeit', { p_id: v.match.id }).catch(noop); else if (v && v.id && !v.again) rpc('gh_drop', { p_id: v.id }).catch(noop); return; }
+        if (v && v.match) { cb(oppFromMatch(v.match)); return; }
+        if (v && v.id && !v.again) { cb(oppFromGhost(v)); return; }
+        my.ghostAt = now() + 25000; later(poll, 2000);       // no ghost to play yet: keep looking, try again later
+      }, function () { my.ghostAt = now() + 25000; later(poll, 3000); });
     }
   }
   function demoPlayer() { return { kind: 'human', nick: pick(DEMO_NICKS), av: Math.floor(Math.random() * AVATARS.length), lvl: Math.floor(rnd(2, 16)), as: 'ace' }; }
@@ -882,11 +1008,16 @@
     mm.found = opp;
     var stage = $('#mmStage'), isBot = opp.kind === 'bot';
     stage.innerHTML = '<div class="roll"><div class="roll-me">' + meFace(84) + '<b>' + esc(nickOr()) + '</b></div><span class="roll-vs">VS</span><div class="roll-slot" id="rollSlot"><div class="roll-card" id="rollCard"></div></div></div>';
-    $('#mmTitle').textContent = isBot ? 'Opponent ready' : 'Opponent found!';
+    $('#mmTitle').textContent = isBot ? 'Opponent ready' : opp.kind === 'ghost' ? 'Ghost found!' : 'Opponent found!';
+    if (opp.kind === 'ghost') {
+      var sub = $('.mm-sub'), ex = $('#mmExtra');
+      if (sub) sub.textContent = 'Nobody new online, so you’ll play a real player’s recorded run, answer times and all.';
+      if (ex) ex.innerHTML = '<span class="mm-online gh">' + I.ghost + ' Ghost battle · half XP · rating counts</span>';
+    }
     var faces = isBot ? Object.keys(BOTS).map(function (k) { return { html: botFace(k, 84), name: BOTS[k].name }; })
       : DEMO ? DEMO_NICKS.map(function (n, i) { return { html: avatar((i * 5) % AVATARS.length, 84), name: n }; })
       : AVATARS.map(function (a, i) { return { html: avatar(i, 84), name: '???' }; });
-    var final = isBot ? { html: botFace(opp.id, 84), name: BOTS[opp.id].name } : { html: avatar(opp.av, 84), name: opp.nick };
+    var final = isBot ? { html: botFace(opp.id, 84), name: BOTS[opp.id].name } : { html: opp.kind === 'ghost' ? ghostFace(opp, 84) : avatar(opp.av, 84), name: opp.nick };
     var gaps = RM ? [] : [55, 60, 65, 70, 80, 90, 105, 120, 140, 165, 195, 230], k = 0, card = $('#rollCard');
     (function spin() {
       if (!$('#rollCard')) return;
@@ -894,7 +1025,7 @@
         var f = faces[(k * 7 + 3) % faces.length]; card.innerHTML = f.html + '<b>' + esc(f.name) + '</b>'; card.classList.remove('tick'); void card.offsetWidth; card.classList.add('tick'); sfx('roll');
         later(spin, gaps[k++]);
       } else {
-        card.innerHTML = final.html + '<b>' + esc(final.name) + '</b>' + (isBot ? '<small>' + BOTS[opp.id].level + ' bot</small>' : '<small>' + humanSub(opp) + '</small>');
+        card.innerHTML = final.html + '<b>' + esc(final.name) + '</b>' + (isBot ? '<small>' + BOTS[opp.id].level + ' bot</small>' : '<small>' + (opp.kind === 'ghost' ? ghostSub(opp) : humanSub(opp)) + '</small>');
         card.classList.remove('tick'); card.classList.add('land'); $('#rollSlot').classList.add('locked'); sfx('found');
         mm.rolled = true; later(maybeFound, wait(900));
       }
@@ -963,7 +1094,7 @@
   }
   // Opening a friend's ?room= link
   function joinRoom(code) {
-    if (!P.nick) { openProfile(function () { joinRoom(code); }, true); return; }
+    if (!P.nick) { withCard(function () { joinRoom(code); }); return; }
     clearTimers(); closeLayer();
     $app.className = 'app page battle-page mm-page';
     $app.innerHTML = '<main class="mm m-friend invite">' +
@@ -998,8 +1129,13 @@
 
   /* --------------------------------------------------------------- start + VS */
   function startBattle(opp) {
-    var m = opp.match, list;
-    if (m) {
+    var m = opp.match, g = opp.ghost, list;
+    if (g) {
+      delete opp.ghost;
+      list = g.items.map(function (it) { return { sec: it.sec, n: bankN(it), id: it.id }; });
+      B = { v: 2, mode: 'ghost', fmt: g.fmt, bot: null, opp: opp, list: list, i: 0, rounds: [], status: 'live', startedAt: now(), qStart: 0, seen: false,
+        gh: { id: g.id, rounds: g.ghost || [], q: [], final: null, revenge: !!g.revenge } };
+    } else if (m) {
       delete opp.match;
       list = m.items.map(function (it) { return { sec: it.sec, n: bankN(it), id: it.id }; });
       B = { v: 2, mode: m.kind, fmt: m.fmt, bot: null, opp: opp, list: list, i: 0, rounds: [], status: 'live', startedAt: now(), qStart: 0, seen: false,
@@ -1017,13 +1153,13 @@
   function screenVS(cb) {
     clearTimers(); closeLayer();
     var lv = lvl(P.xp), rk = P.rating ? rankOf(P.rating) : null;
-    var oppSub = B.opp.kind === 'bot' ? BOTS[B.opp.id].level + ' bot' : humanSub(B.opp);
+    var oppSub = B.opp.kind === 'bot' ? BOTS[B.opp.id].level + ' bot' : B.opp.kind === 'ghost' ? ghostSub(B.opp) : humanSub(B.opp);
     $app.className = 'app page battle-page vs-page';
     $app.innerHTML = '<main class="vs2" id="vs2">' +
       '<div class="vs2-half you"><div class="vs2-card">' + meFace(116, 'big') + '<b>' + esc(nickOr()) + '</b><small>Level ' + lv.L + ' · ' + (rk ? rk.name : 'Unranked') + '</small></div></div>' +
       '<div class="vs2-half opp"><div class="vs2-card">' + oppFace(116) + '<b>' + esc(oppName()) + '</b><small>' + oppSub + '</small></div></div>' +
       '<div class="vs2-badge" id="vsBadge">VS</div>' +
-      '<div class="vs2-info">' + MODES[B.mode].name + ' · ' + FORMATS[B.fmt].name + ' · ' + B.list.length + ' questions</div>' +
+      '<div class="vs2-info">' + modeName() + ' · ' + FORMATS[B.fmt].name + ' · ' + B.list.length + ' questions</div>' +
       '<div class="vs2-count" id="vsCount" aria-live="assertive"></div>' +
       '</main>';
     sfx('whoosh');
@@ -1048,6 +1184,16 @@
       B.rounds[B.i] = { done: false, a: null, ok: false, pts: 0, ms: 0, combo: 0, bot: pendingOpp() };
       saveB(); view.pending = null; screenBattle();
       netOp({ op: 'open', idx: B.i });
+      return;
+    }
+    if (B.gh) {
+      // The ghost "locks in" at its real answer time; a question it ran out of time on stays unanswered.
+      var gi = curItem(), glim = limitOf(gi), g = B.gh.rounds[B.i] || { ok: false, ms: glim, pts: 0, combo: 0 };
+      var late = !g.ok && g.ms >= glim;
+      B.qStart = now();
+      B.rounds[B.i] = { done: false, a: null, ok: false, pts: 0, ms: 0, combo: 0, bot: { ms: late ? glim + 1 : g.ms, ok: !!g.ok, a: g.a == null ? null : g.a, pts: g.pts || 0, combo: g.combo || 0 } };
+      saveB(); view.pending = null; screenBattle();
+      ghOp({ op: 'open', idx: B.i });
       return;
     }
     var it = curItem(), q = qOf(it), lim = limitOf(it);
@@ -1171,6 +1317,7 @@
     // Reveal straight away (checked here first); online, the server's check and timing replace these numbers a moment later.
     saveB(); finish();
     if (B.net) netOp({ op: 'answer', idx: B.i, a: r.a });
+    if (B.gh) ghOp({ op: 'answer', idx: B.i, a: r.a });
   }
   function paintScore() {
     var tt = totals(), before = totals(B.i), a = $('#sbYou'), b = $('#sbBot'), r = B.rounds[B.i];
@@ -1214,13 +1361,15 @@
   /* =================================================================== results + rewards */
   function finishBattle() {
     if (B.net && !B.net.final) { screenWaitOpp(); return; }
+    if (B.gh && !B.gh.final) { screenGhostWait(); return; }
     if (B.net) for (var k = 0; k < B.list.length; k++) if (!B.rounds[k]) B.rounds[k] = blankRound();
-    var tt = totals(), res = B.net ? B.net.final.result : tt.y > tt.b ? 'w' : tt.y < tt.b ? 'l' : 'd';
+    var fin = B.net ? B.net.final : B.gh ? B.gh.final : null;
+    var tt = totals(), res = fin ? fin.result : tt.y > tt.b ? 'w' : tt.y < tt.b ? 'l' : 'd';
     if (B.status !== 'done') {
       B.status = 'done'; B.result = res; B.endedAt = now();
       if (window.IsatNav && IsatNav.act) IsatNav.act('battle');   // a battle a day keeps the streak
       if (B.opp.kind === 'bot') { var r = S[B.opp.id] || { w: 0, l: 0, d: 0 }; r[res]++; S[B.opp.id] = r; setJSON(STATS, S); }
-      if (B.net && B.mode === 'quick' && B.net.final.rating) P.rating = B.net.final.rating;
+      if (fin && (B.mode === 'quick' || B.mode === 'ghost') && fin.rating) P.rating = fin.rating;
       B.rewards = applyRewards(res, tt);
       saveB(); saveP(); pushProgress();
     }
@@ -1233,6 +1382,7 @@
     if (tt.yc) lines.push(['Correct answers × ' + tt.yc, tt.yc * 2]);
     if (bestC >= 3) lines.push(['Best combo ×' + bestC, Math.min(25, 5 * (bestC - 2))]);
     if (res === 'w' && P.lastWinDay !== dayKey()) { lines.push(['First win of the day', winXp]); P.lastWinDay = dayKey(); }
+    if (B.gh) lines = lines.map(function (l) { return [l[0], Math.ceil(l[1] / 2)]; });     // ghost battles: half XP
     var total = 0; lines.forEach(function (l) { total += l[1]; });
     var xp0 = P.xp || 0;
     P.xp = xp0 + total; P.battles = (P.battles || 0) + 1; P[res] = (P[res] || 0) + 1;
@@ -1246,19 +1396,21 @@
       combo5: bestC >= 5, speed: !!fastest && fastest < 10000, comeback: res === 'w' && half > 0 && ht.y < ht.b, b10: P.battles >= 10, b50: P.battles >= 50, owl: hr >= 23 || hr < 4 };
     P.badges = P.badges || {};
     BADGES.forEach(function (b) { if (checks[b[0]] && !P.badges[b[0]]) { P.badges[b[0]] = now(); got.push(b[0]); } });
-    P.recent = [{ res: res, opp: oppName(), bot: B.opp.kind === 'bot' ? B.opp.id : null, av: B.opp.av, fmt: B.fmt, y: tt.y, b: tt.b, at: now() }].concat(P.recent || []).slice(0, 6);
+    P.recent = [{ res: res, opp: oppName(), bot: B.opp.kind === 'bot' ? B.opp.id : null, av: B.opp.av, gh: B.gh ? 1 : 0, hid: B.opp.hidden ? 1 : 0, fmt: B.fmt, y: tt.y, b: tt.b, at: now() }].concat(P.recent || []).slice(0, 6);
     return { lines: lines, total: total, xp0: xp0, xp1: P.xp, badges: got };
   }
   function screenResult() {
     stopTicker(); clearTimers(); closeLayer();
     var tt = totals(), on = oppName(), res = B.result || (tt.y > tt.b ? 'w' : tt.y < tt.b ? 'l' : 'd'), n = B.list.length, rw = B.rewards || { lines: [], total: 0, xp0: P.xp, xp1: P.xp, badges: [] };
     var anim = !B.seen, word = res === 'w' ? 'VICTORY' : res === 'l' ? 'DEFEAT' : 'DRAW';
-    var fin = B.net && B.net.final;
-    var sub = fin && fin.forfeit === 'opp' ? esc(on) + ' left the battle, so the win is yours!' : fin && fin.forfeit === 'me' ? 'You left the battle.' :
+    var fin = B.net ? B.net.final : B.gh ? B.gh.final : null, gh = !!B.gh, ranked = B.mode === 'quick' || gh;
+    var sub = gh ? (res === 'w' ? 'You beat ' + ghostOf() + '!' : res === 'l' ? ghostOf(true) + ' won this one. Check the explanations, then find another.' : 'Dead even with ' + ghostOf() + '.') :
+      fin && fin.forfeit === 'opp' ? esc(on) + ' left the battle, so the win is yours!' : fin && fin.forfeit === 'me' ? 'You left the battle.' :
       res === 'w' ? 'You beat ' + esc(on) + '!' + (B.opp.kind === 'bot' && B.opp.id !== 'legend' ? ' Ready for a tougher opponent?' : '') : res === 'l' ? esc(on) + ' won this one. Check the explanations, then take your revenge.' : 'Dead even. Rematch to settle it.';
     var yTime = 0, bTime = 0; B.rounds.forEach(function (r, k) { yTime += r.ms; bTime += Math.min(r.bot.ms, limitOf(B.list[k])); });
     var L0 = lvl(rw.xp0), L1 = lvl(rw.xp1);
-    var tgText = (res === 'w' ? '⚔️ I beat ' + on + ' ' + tt.y + '–' + tt.b : res === 'l' ? '⚔️ ' + on + ' beat me ' + tt.b + '–' + tt.y + '. Revenge soon' : '⚔️ ' + tt.y + '–' + tt.y + ' draw vs ' + on) + ' in isatprep Battle Mode (' + FORMATS[B.fmt].name + '). Can you do better?';
+    var on2 = gh ? (B.opp.hidden ? 'a ghost' : on + '’s ghost') : on;
+    var tgText = (res === 'w' ? '⚔️ I beat ' + on2 + ' ' + tt.y + '–' + tt.b : res === 'l' ? '⚔️ ' + on + ' beat me ' + tt.b + '–' + tt.y + '. Revenge soon' : '⚔️ ' + tt.y + '–' + tt.y + ' draw vs ' + on2) + ' in isatprep Battle Mode (' + FORMATS[B.fmt].name + '). Can you do better?';
     var tg = 'https://t.me/share/url?url=' + encodeURIComponent(location.origin + location.pathname) + '&text=' + encodeURIComponent(tgText);
     $app.className = 'app page stk battle-page';
     $app.innerHTML = brandbar() +
@@ -1266,17 +1418,19 @@
       '<section class="res-top ' + res + '">' +
         '<div class="res-banner" aria-label="' + word + '">' + word.split('').map(function (ch, i) { return '<span style="--i:' + i + '">' + ch + '</span>'; }).join('') + '</div>' +
         '<p class="res-sub">' + sub + '</p>' +
+        (gh ? '<p class="res-ghost">' + I.ghost + '<span>A ghost battle: ' + (B.opp.hidden ? 'a real player’s' : esc(on) + '’s') + ' run from ' + agoText(B.opp.at) + ', played back with their real answer times.</span></p>' : '') +
         '<div class="final-board"><div class="fb-side' + (res === 'w' ? ' win' : '') + '">' + (res === 'w' ? '<span class="crown">👑</span>' : '') + meFace(64) + '<b id="fbY">' + (anim ? 0 : tt.y) + '</b><small>' + esc(nickOr()) + '</small></div><span class="fb-vs">VS</span>' +
-          '<div class="fb-side' + (res === 'l' ? ' win' : '') + '">' + (res === 'l' ? '<span class="crown">👑</span>' : '') + oppFace(64) + '<b id="fbB">' + (anim ? 0 : tt.b) + '</b><small>' + (B.opp.kind === 'bot' ? esc(on) : whoLink(on)) + '</small></div></div>' +
-        '<div class="res-acts"><button class="gbtn white" data-action="rematch">' + I.redo + ' Rematch</button><button class="gbtn glass3" data-action="hub">' + I.home + ' Battle Mode</button><a class="gbtn tg" href="' + tg + '" target="_blank" rel="noopener">' + I.tg + ' Share</a></div>' +
+          '<div class="fb-side' + (res === 'l' ? ' win' : '') + '">' + (res === 'l' ? '<span class="crown">👑</span>' : '') + oppFace(64) + '<b id="fbB">' + (anim ? 0 : tt.b) + '</b><small>' + (B.opp.kind === 'bot' || B.opp.hidden ? esc(on) : whoLink(on)) + '</small></div></div>' +
+        '<div class="res-acts"><button class="gbtn white" data-action="rematch">' + I.redo + (gh ? ' Play again' : ' Rematch') + '</button><button class="gbtn glass3" data-action="hub">' + I.home + ' Battle Mode</button><a class="gbtn tg" href="' + tg + '" target="_blank" rel="noopener">' + I.tg + ' Share</a></div>' +
       '</section>' +
       '<div class="res-grid">' +
         '<section class="hpanel rewards"><div class="hp-head"><h3>' + I.spark + ' Rewards</h3><b class="rw-total">+<span id="rwTotal">' + (anim ? 0 : rw.total) + '</span> XP</b></div>' +
           '<div class="rw-lines">' + rw.lines.map(function (l, i) { return '<div class="rw-line" style="--i:' + i + '"><span>' + esc(l[0]) + '</span><b>+' + l[1] + '</b></div>'; }).join('') + '</div>' +
+          (gh ? '<p class="rw-note">Ghost battles give half XP.</p>' : '') +
           '<div class="rw-level"><span class="rw-lv" id="rwLv">Level ' + (anim ? L0.L : L1.L) + '</span><span class="rw-xp" id="rwXp">' + (anim ? L0.into : L1.into) + ' / ' + (anim ? L0.need : L1.need) + ' XP</span></div>' +
           '<div class="xpbar big"><i id="rwBar" style="width:' + pct(anim ? L0.into : L1.into, anim ? L0.need : L1.need) + '%"></i></div>' +
           (rw.badges.length ? '<div class="new-badges"><small>New badge' + (rw.badges.length > 1 ? 's' : '') + '!</small><div>' + rw.badges.map(function (id, i) { var b = BADGES.filter(function (x) { return x[0] === id; })[0]; return '<span class="bdg got nb" style="--i:' + i + '" title="' + esc(b[3]) + '"><i>' + b[1] + '</i><small>' + b[2] + '</small></span>'; }).join('') + '</div></div>' : '') +
-          '<div class="rw-rank">' + rankBadge(P.rating ? rankOf(P.rating) : null, 26) + '<span>' + (fin && B.mode === 'quick' && fin.rating ? 'Rating <b class="' + (fin.delta >= 0 ? 'okc' : 'badc') + '">' + (fin.delta >= 0 ? '+' : '') + (fin.delta || 0) + '</b> · now ' + fin.rating + ' (' + rankOf(fin.rating).name + ')' : B.mode === 'quick' && !ONLINE ? 'Ranked rating starts when online battles open.' : 'Unranked battle. Play Quick Match to earn a rank.') + '</span></div>' +
+          '<div class="rw-rank">' + rankBadge(P.rating ? rankOf(P.rating) : null, 26) + '<span>' + (fin && ranked && fin.rating ? 'Rating <b class="' + (fin.delta >= 0 ? 'okc' : 'badc') + '">' + (fin.delta >= 0 ? '+' : '') + (fin.delta || 0) + '</b> · now ' + fin.rating + ' (' + rankOf(fin.rating).name + ')' : B.mode === 'quick' && !ONLINE ? 'Ranked rating starts when online battles open.' : 'Unranked battle. Play Quick Match to earn a rank.') + '</span></div>' +
         '</section>' +
         '<section class="hpanel"><div class="hp-head"><h3>' + I.trophy + ' Battle stats</h3></div><div class="bstats">' +
           bstat('Correct', tt.yc + '/' + n, tt.bc + '/' + n) + bstat('Avg. time', fmtS(yTime / n), fmtS(bTime / n)) +
@@ -1341,22 +1495,27 @@
       if (!ok) { $app.innerHTML = '<div class="boot"><p>Couldn’t load the questions.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>'; return; }
       if (B.status === 'done') return screenResult();
       if (B.net) { netWatch(); netFlush(); if (B.net.final || (B.i >= B.list.length - 1 && B.rounds[B.i] && B.rounds[B.i].done)) return finishBattle(); }
+      if (B.gh) { ghFlush(); if (B.gh.final || (B.i >= B.list.length - 1 && B.rounds[B.i] && B.rounds[B.i].done)) return finishBattle(); ghCheck(); }
       var r = B.rounds[B.i];
       if (!r || !B.qStart) beginQuestion(); else screenBattle();
     });
   }
   function quitNet() {
-    if (!B || !B.net || B.net.final || B.status !== 'live') return;
-    netUnwatch();
-    var isQuick = B.mode === 'quick';
-    rpc('bm_forfeit', { p_id: B.net.id }).then(function (m) { if (isQuick && m && m.rating) { P.rating = m.rating; saveP(); if ($('.hub') && !$layer.classList.contains('open')) screenHub(); } pushProgress(); }, noop);
+    if (!B || B.status !== 'live') return;
+    var gh = B.gh;
+    if (gh ? gh.final : !B.net || B.net.final) return;
+    var isRanked = B.mode === 'quick' || !!gh;
+    var after = function (m) { if (isRanked && m && m.rating) { P.rating = m.rating; saveP(); if ($('.hub') && !$layer.classList.contains('open')) screenHub(); } pushProgress(); };
+    if (gh) rpc('gh_forfeit', { p_id: gh.id }).then(after, noop);
+    else { netUnwatch(); rpc('bm_forfeit', { p_id: B.net.id }).then(after, noop); }
     var tt = totals();
     P.l = (P.l || 0) + 1; P.battles = (P.battles || 0) + 1; P.streak = 0;
-    P.recent = [{ res: 'l', opp: oppName(), bot: null, av: B.opp.av, fmt: B.fmt, y: tt.y, b: tt.b, at: now() }].concat(P.recent || []).slice(0, 6);
+    P.recent = [{ res: 'l', opp: oppName(), bot: null, av: B.opp.av, gh: gh ? 1 : 0, hid: B.opp.hidden ? 1 : 0, fmt: B.fmt, y: tt.y, b: tt.b, at: now() }].concat(P.recent || []).slice(0, 6);
     saveP();
   }
   function rematch() {
     if (!B) return screenHub();
+    if (B.gh) { flow.mode = 'quick'; flow.fmt = B.fmt; screenSearch(); return; }   // each ghost plays once: look for a new match
     if (B.net) { flow.mode = B.mode; flow.fmt = B.fmt; if (B.mode === 'quick') screenSearch(); else screenInvite(); return; }
     flow.mode = B.mode; flow.fmt = B.fmt;
     var opp = B.opp, f = FORMATS[B.fmt];
@@ -1453,7 +1612,7 @@
       case 'next-q': nextQuestion(); break;
       case 'calc': toggleCalc(); break;
       case 'reference': openReference(); break;
-      case 'quit': modal({ title: 'Quit this battle?', cls: 'narrow', body: B && B.net ? '<p>Leaving counts as a <b>loss</b>' + (B.mode === 'quick' ? ' and lowers your rating' : '') + '. ' + esc(oppName()) + ' gets the win.</p>' : '<p>The battle ends without a result. You get no XP and your record doesn’t change.</p>', actions: [{ label: 'Keep playing', action: 'layer-close' }, { label: 'Quit', action: 'quit-yes', kind: 'primary' }] }); break;
+      case 'quit': modal({ title: 'Quit this battle?', cls: 'narrow', body: B && B.gh ? '<p>Leaving counts as a <b>loss</b> and lowers your rating.</p>' : B && B.net ? '<p>Leaving counts as a <b>loss</b>' + (B.mode === 'quick' ? ' and lowers your rating' : '') + '. ' + esc(oppName()) + ' gets the win.</p>' : '<p>The battle ends without a result. You get no XP and your record doesn’t change.</p>', actions: [{ label: 'Keep playing', action: 'layer-close' }, { label: 'Quit', action: 'quit-yes', kind: 'primary' }] }); break;
       case 'quit-yes': closeLayer(); stopTicker(); clearTimeout(view.revealTimer); quitNet(); Store.del(KEY); B = null; screenHub(); break;
       case 'rematch': sfx('pick'); rematch(); break;
       case 'open-q': openQuestion(+t.getAttribute('data-k')); break;
@@ -1474,14 +1633,17 @@
     applyTheme();
     if (PREVIEW) window.__battle = { fallbackNow: fallback, levelUp: levelUp, profile: function () { return P; }, battle: function () { return B; } };
     var roomCode = (QS.match(/[?&]room=([A-Za-z0-9]{4,8})/) || [])[1];
-    if (roomCode && window.history && history.replaceState) history.replaceState(null, '', location.pathname + QS.replace(/([?&])room=[^&]*&?/, '$1').replace(/[?&]$/, ''));
-    if (B && B.status === 'live' && B.list && B.list.length) { resumeBattle(); if (roomCode) toast('Finish this battle first, then open the room link again.'); }
+    var ghostRun = (QS.match(/[?&]ghost=(\d{1,15})/) || [])[1];
+    if ((roomCode || ghostRun) && window.history && history.replaceState) history.replaceState(null, '', location.pathname + QS.replace(/([?&])(room|ghost)=[^&]*&?/g, '$1').replace(/[?&]$/, ''));
+    if (B && B.status === 'live' && B.list && B.list.length) { resumeBattle(); if (roomCode || ghostRun) toast('Finish this battle first, then open the link again.'); }
     else if (roomCode && ONLINE) { screenHub(); joinRoom(roomCode.toUpperCase()); }
+    else if (ghostRun && ONLINE) { screenHub(); startRevenge(+ghostRun); }
     else {
       screenHub();
       if (roomCode) toast('Friend battles open soon. Battle a bot for now!');
     }
     liveStart();
+    if (ONLINE && B && B.gh && B.status === 'done' && B.gh.q && B.gh.q.length) ghFlush();
     // Signed in before? Load the card from the account (rating, XP from other devices).
     if (ONLINE) hasSession().then(function (yes) {
       if (!yes && !P.nick) return;            // no card yet: the library is loaded, sign-in waits for the card

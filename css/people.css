@@ -26,3 +26,6 @@
 /* clickable member names elsewhere (Community, Battle) */
 a.cm-who, a.who-link { color: var(--ink, inherit) !important; text-decoration: none; }
 a.cm-who:hover, a.who-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pp-fs { display: inline-block; margin: 8px 0 0; padding: 5px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #9a3412 !important; background: #fff1e6; text-decoration: none; }
+.pp-fs.risk { color: var(--warn) !important; background: var(--warnbg); }
+[data-theme="dark"] .pp-fs { color: #fdba74 !important; background: #3a2414; }

@@ -524,3 +524,15 @@ html[data-theme="dark"] .resume-card { border-color: #2c3566; }
 html[data-theme="dark"] .live-pill { background: #12392a; color: #5fe0a2; }
 html[data-theme="dark"] .mm .live-pill { background: rgba(255, 255, 255, .14); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .live-pill i, .live-pill.bump b { animation: none; } }
+
+/* ---------------------------------------------------------------- ghost battles: a real player's recorded run */
+.mm.m-ghost { --g1: #8f9bb3; }
+.av.ghosted { position: relative; }
+.av.ghosted::after { content: "👻"; position: absolute; right: -6%; bottom: -8%; width: 46%; height: 46%; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: .4em; line-height: 1; box-shadow: 0 1px 4px rgba(20, 26, 43, .28); }
+.av.ghosted.anon { background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .55), transparent 60%), linear-gradient(160deg, #c9cfdc, #8f9bb3); }
+.av.ghosted.anon::after { display: none; }
+.res-ghost { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: min(560px, 100%); margin: -6px auto 18px; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, .16); font-size: 13.5px; font-weight: 650; line-height: 1.4; text-align: left; }
+.res-ghost svg { width: 18px; height: 18px; flex: none; }
+.tug-side.opp .av.ghosted::after { right: auto; left: -8%; }
+.mm-online.gh svg { width: 16px; height: 16px; }
+.rw-note { margin: -6px 0 12px; font-size: 13px; color: var(--muted); font-weight: 600; }

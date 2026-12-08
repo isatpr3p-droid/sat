@@ -578,6 +578,20 @@
         });
       });
     }
+    // Phase 2 alerts (al_prefs in supabase/phase2.sql). Before that SQL runs, the rows go away.
+    var als = document.querySelectorAll('[data-al]');
+    if (als.length) {
+      IsatAccount.rpc('al_prefs_get').then(function (p) {
+        als.forEach(function (sw) { sw.setAttribute('aria-checked', String(!!(p && p[sw.getAttribute('data-al')]))); sw.disabled = false; });
+      }, function () { als.forEach(function (sw) { var r = sw.closest('.setrow'); if (r) r.parentNode.removeChild(r); }); });
+      als.forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          var on = sw.getAttribute('aria-checked') !== 'true', args = { p_ghost: null, p_friends: null }; args['p_' + sw.getAttribute('data-al')] = on;
+          sw.setAttribute('aria-checked', String(on)); sw.disabled = true;
+          IsatAccount.rpc('al_prefs_set', args).then(function () { sw.disabled = false; }, function () { sw.setAttribute('aria-checked', String(!on)); sw.disabled = false; });
+        });
+      });
+    }
     var lb = $('#lbSw');
     if (lb) {
       IsatAccount.rpc('rk_my_hide').then(function (v) { lb.setAttribute('aria-checked', String(!!v)); lb.disabled = false; }, function () { });
@@ -621,6 +635,8 @@
       '<div class="setrow"><span><b>Messages</b><small>Private chats with other members.</small></span><a class="mini" href="messages.html">Open</a></div>' +
       '<div class="setrow"><span><b>Allow new messages</b><small>Off = nobody can start a new chat with you. Chats you already have keep working.</small></span><button class="switch" role="switch" data-pf="dm_off" data-invert="1" aria-checked="false" aria-label="Allow new messages" disabled></button></div>' +
       '<div class="setrow"><span><b>Telegram alerts</b><small>The isatprep bot tells you when someone messages you.</small></span><button class="switch" role="switch" data-pf="dm_alerts" aria-checked="false" aria-label="Telegram alerts for messages" disabled></button></div>' +
+      (me.tg_id > 0 ? '<div class="setrow"><span><b>Ghost battle alerts</b><small>The bot tells you when someone beats your recorded run in Battle, with a link to take revenge.</small></span><button class="switch" role="switch" data-al="ghost" aria-checked="false" aria-label="Telegram alerts for ghost battles" disabled></button></div>' +
+        '<div class="setrow"><span><b>Friend streak alerts</b><small>A nudge at 21:00 when a friend streak would end tonight.</small></span><button class="switch" role="switch" data-al="friends" aria-checked="false" aria-label="Telegram alerts for friend streaks" disabled></button></div>' : '') +
       '<div class="setrow"><span><b>Old results</b><small>' + (fromSheet ? fromSheet + (fromSheet === 1 ? ' mock' : ' mocks') + ' came from the marathon results list. ' : '') +
         'Took a mock under a different Telegram username? Send the old username and we’ll move those results here.</small>' +
         (claims.length ? '<small>' + claims.map(function (c) { return '@' + esc(c.old) + ': ' + (st[c.status] || c.status); }).join(' · ') + '</small>' : '') +

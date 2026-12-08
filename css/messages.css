@@ -506,3 +506,52 @@ textarea.dm-gname { width: 100%; box-sizing: border-box; resize: none; }
 .dm-gml a.pp-av { text-decoration: none !important; }
 .dm-gml em { font-style: normal; color: var(--soft); font-weight: 500; }
 .dm-own { color: var(--acc); font-weight: 600; }
+/* a card inside a bubble keeps its own colors (.dm-bub a would make it inherit the bubble's) */
+.dm-bub a.dm-card { color: var(--ink) !important; text-decoration: none !important; }
+/* group challenges (phase 2): the card in the chat, the new challenge dialog and the week's board in group info */
+.dm-sys a { display: inline-block; font: 500 12.5px/1.4 var(--font); color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--paper) 82%, transparent);
+  padding: 4px 12px; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.08); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.dm-sys a:hover { box-shadow: 0 0 0 1px var(--ink); }
+.dm-card.dm-gc { width: 300px; max-width: 100%; box-sizing: border-box; }
+.dm-card.dm-gc > .gc-st { display: block; margin: 2px 0 0; font-size: 12.5px; color: var(--soft); }
+.dm-card.dm-gc.over > small { color: var(--soft); }
+.dm-card > span.gc-more { display: block; margin: 0 0 6px; font-size: 12.5px; color: var(--soft); }
+.gc-res { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; }
+.gc-res li { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; line-height: 1.5; min-width: 0; }
+.gc-res li b { flex: none; min-width: 18px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+.gc-res li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-res li em { flex: none; font-style: normal; color: var(--soft); font-variant-numeric: tabular-nums; }
+.gc-res li.you span { font-weight: 600; }
+.gc-res li.none em { font-style: italic; }
+.dm-card.dm-gc > b { display: inline-block; margin-top: 2px; color: var(--acc); }
+.dm-emi { font-style: normal; width: 18px; text-align: center; font-size: 15px; line-height: 1; }
+.gc-lbl { margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.gc-opts { display: grid; gap: 6px; }
+.gc-opts.two { grid-template-columns: 1fr 1fr; }
+.gc-opt { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; text-align: left; font: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--hair); border-radius: 14px; padding: 11px 14px; cursor: pointer; }
+.gc-opt b { font-weight: 600; font-size: 14.5px; }
+.gc-opt small { font-size: 12.5px; color: var(--soft); white-space: nowrap; }
+.gc-opts.two .gc-opt { flex-direction: column; gap: 1px; }
+.gc-opt.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; background: var(--accbg); }
+.dm-gcnew .cm-dlg-row { margin-top: 18px; }
+.dm-gwk { margin-top: 16px; border-top: 1px solid var(--hair); padding-top: 14px; }
+.dm-gwk h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.dm-gweek { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dm-gweek li { display: flex; align-items: baseline; gap: 10px; font-size: 14px; min-width: 0; }
+.dm-gweek li b { flex: none; min-width: 20px; color: var(--soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dm-gweek li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-gweek li em { flex: none; font-style: normal; font-size: 12.5px; color: var(--soft); }
+.dm-gweek li.you span { font-weight: 600; }
+.dm-gweek-empty { margin: 0; font-size: 13.5px; color: var(--soft); line-height: 1.45; }
+/* friend streaks */
+.dm-flame { font-style: normal; font-weight: 600; font-size: 12.5px; margin-left: 6px; color: #c2410c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dm-flame.risk { opacity: .55; }
+[data-theme="dark"] .dm-flame { color: #fb923c; }
+.dm-card.dm-fsc { width: 300px; max-width: 100%; box-sizing: border-box; }
+.dm-card.dm-fsc:hover { border-color: var(--hair); }
+.dm-card.dm-fsc.on { border-color: color-mix(in srgb, #c2410c 40%, var(--hair)); }
+.dm-card.dm-fsc.off > small { color: var(--soft); }
+.dm-card.dm-fsc .fs-n { font-size: 18px; font-weight: 700; }
+.dm-card > span.fs-acts { display: flex; gap: 8px; margin: 8px 0 2px; overflow: visible; }
+.fs-acts .btn, .fs-acts .mini { padding: 8px 14px; font-size: 13.5px; }

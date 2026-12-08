@@ -99,11 +99,24 @@
         cell('Community', p.posts + (p.posts === 1 ? ' post' : ' posts'), p.comments + ' comments') + '</section>' +
       '<div class="two"><div class="panel"><h3>Mock scores</h3>' + scores + '</div><div class="panel"><h3>Posts</h3>' + posts + '</div></div></div>';
   }
+  // Friend streak with this member (supabase/phase2.sql fs_with): a chip under the name. Started from the chat menu in Messages.
+  function friendStreak(p) {
+    rpc('fs_with', { p_id: p.id }).then(function (f) {
+      var box = document.querySelector('.pp-head .idrow > div'); if (!f || !box) return;
+      var first = (p.name || p.username || '').split(' ')[0], t;
+      if (f.status === 'on') t = f.streak ? '🔥 ' + f.streak + '-day friend streak' + (f.done ? ' · you both played today' : f.risk ? ' · play today to keep it' : '') : '🔥 Friend streak on · it starts the first day you both play';
+      else if (f.status === 'asked') t = f.mine ? '🔥 Friend streak invite sent' : '🔥 ' + first + ' invited you to a friend streak. Answer in your chat.';
+      if (!t) return;
+      var el = document.createElement('a'); el.className = 'pp-fs' + (f.status === 'on' && f.risk ? ' risk' : ''); el.href = 'messages.html?to=' + p.id; el.textContent = t;
+      box.appendChild(el);
+    }, function () { });
+  }
   function screenProfile(q) {
     $app.innerHTML = '<div class="wrap">' + header('community') + '<p class="empty">Loading…</p></div>';
     rpc('pf_get', q).then(function (p) {
       document.title = (CFG.brand || 'isatprep') + ' · ' + (p.battle_only ? p.battle.nick : (p.name || '@' + p.username));
       $app.innerHTML = profileHTML(p);
+      if (!p.self && !p.battle_only && p.id) friendStreak(p);
     }, function (e) { $app.innerHTML = '<div class="wrap">' + header('community') + '<a class="cm-back" href="user.html">← People</a><p class="empty">' + esc(errText(e)) + '</p></div>'; });
   }
 

@@ -145,3 +145,7 @@ body.t10-on .isat-dock-pill { display: none; }
 .t10-toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
   padding: 11px 18px; border-radius: 14px; font-weight: 600; font-size: 14px; box-shadow: var(--sh-panel); transition: opacity .4s, transform .4s; max-width: calc(100vw - 32px); }
 .t10-toast.out { opacity: 0; transform: translate(-50%, 8px); }
+
+/* group challenges (today.html?c=…) */
+.gc-lead { margin: 10px 0 0; font-weight: 650; font-size: 15px; }
+.t10.gc .t10-board ol li b { min-width: 22px; }
