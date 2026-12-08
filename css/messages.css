@@ -72,7 +72,7 @@
 .dm-bub { cursor: pointer; position: relative; }
 .dm-bub:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .dm-text { white-space: normal; }
-.dm-meta { display: block; text-align: right; font: 500 10.5px var(--mono); opacity: .6; margin-top: 2px; white-space: nowrap; }
+.dm-meta { display: block; text-align: right; font: 500 11px var(--font); opacity: .6; margin-top: 2px; white-space: nowrap; }
 .dm-tick { font-style: normal; letter-spacing: -2px; }
 .dm-tick.seen { color: var(--acc); opacity: 1; letter-spacing: -3px; }
 .dm-msg.mine .dm-tick.seen { color: #8fe0b6; }
@@ -294,3 +294,66 @@ html.in-dock .top, html.in-dock .cap, html.in-dock h1.hello, html.in-dock .sub, 
 html.in-dock body { padding: 0 !important; min-height: 0; }
 html.in-dock .wrap { padding: 0 12px; }
 html.in-dock .dm-inbox { border: 0; border-radius: 0; background: transparent; }
+
+/* ---- v5: closer to Telegram (js/messages.js) */
+/* a color per member */
+.pp-av.c0 { background: linear-gradient(160deg, #ff8a6b, #e5544b); } .pp-av.c1 { background: linear-gradient(160deg, #ffbe5c, #f08a24); }
+.pp-av.c2 { background: linear-gradient(160deg, #b99bff, #8a5cf6); } .pp-av.c3 { background: linear-gradient(160deg, #72d496, #2fa863); }
+.pp-av.c4 { background: linear-gradient(160deg, #6fcdf2, #279dd6); } .pp-av.c5 { background: linear-gradient(160deg, #82a8ff, #4a6ff0); }
+.pp-av.c6 { background: linear-gradient(160deg, #ff93c4, #e3559a); }
+.pp-av.c0, .pp-av.c1, .pp-av.c2, .pp-av.c3, .pp-av.c4, .pp-av.c5, .pp-av.c6 { color: #fff; border-color: transparent; }
+/* typing… with moving dots */
+.dm-dots { display: inline-flex; gap: 2px; margin-left: 3px; vertical-align: middle; }
+.dm-dots i { width: 3.5px; height: 3.5px; border-radius: 50%; background: currentColor; animation: dmDot 1.2s infinite ease-in-out; }
+.dm-dots i:nth-child(2) { animation-delay: .15s; } .dm-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dmDot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+/* Waiting for network… / Connecting… */
+.dm-net { margin: 0; padding: 8px 16px; font: 500 13px var(--font); color: var(--soft); background: var(--tile); border-bottom: 1px solid var(--hair); display: flex; align-items: center; gap: 9px; }
+.dm-net[hidden] { display: none; }
+.dm-net::before { content: ""; width: 11px; height: 11px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dmSpin .8s linear infinite; }
+.dm-conn { color: var(--soft); }
+@keyframes dmSpin { to { transform: rotate(360deg); } }
+/* Unread messages line */
+.dm-unread { text-align: center; margin: 10px 0; padding: 5px 0; background: color-mix(in srgb, var(--paper) 82%, transparent); font: 500 12.5px var(--font); color: var(--soft); border-radius: 8px; }
+/* one to three emoji: big, no bubble */
+.dm-chat .dm-msg .dm-bub.big { background: none !important; box-shadow: none !important; border-color: transparent !important; padding: 0 2px; }
+.dm-bub.big .dm-text { font-size: 44px; line-height: 1.15; }
+.dm-bub.big .dm-meta { display: table; margin: 2px 0 0 auto; background: rgba(0, 0, 0, .32); color: #fff; opacity: 1; padding: 1px 7px; border-radius: 9px; }
+.dm-chat .dm-msg .dm-bub.big .dm-tick { color: #fff; }
+/* formatting: `code`, ||spoiler|| */
+.dm-text code { font: inherit; font-size: .94em; background: color-mix(in srgb, currentColor 13%, transparent); padding: 1px 5px; border-radius: 5px; }
+.dm-sp { filter: blur(5px); background: color-mix(in srgb, currentColor 22%, transparent); border-radius: 4px; cursor: pointer; -webkit-user-select: none; user-select: none; transition: filter .25s; }
+.dm-sp.on { filter: none; background: none; cursor: auto; -webkit-user-select: text; user-select: text; }
+/* emoji panel */
+.dm-emoji { margin-bottom: 2px; }
+.dm-pop.emo { width: min(344px, calc(100vw - 16px)); padding: 8px; }
+.dm-emogrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; }
+.dm-emogrid button { border: 0; background: none; font-size: 24px; aspect-ratio: 1; border-radius: 10px; cursor: pointer; padding: 0; line-height: 1; color: inherit; }
+.dm-emogrid button:hover, .dm-emogrid button:focus-visible { background: var(--fog); outline: none; }
+/* chat list: search, hold a chat for its menu */
+.dm-fbar { display: flex; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--hair); }
+.dm-filter { padding: 7px 12px; font-size: 14.5px; background: var(--tile); border-color: transparent; }
+.dm-row { -webkit-touch-callout: none; }
+#dmRows .dm-row { -webkit-user-select: none; user-select: none; }
+/* forward */
+.dm-fwd .dm-find { display: block; width: 100%; margin: 6px 0 10px; box-sizing: border-box; }
+.dm-fwdl { max-height: min(52vh, 420px); overflow-y: auto; margin: 0 -22px; border-top: 1px solid var(--hair); }
+.dm-fwdl .dm-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--hair); padding: 10px 22px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.dm-fwdl .dm-row:hover, .dm-fwdl .dm-row:focus-visible { background: var(--fog); outline: none; }
+.dm-fwdl .dm-row[hidden] { display: none; }
+/* photo viewer */
+.dm-lb { cursor: default; }
+.dm-lb img { transition: transform .18s ease-out; -webkit-user-select: none; user-select: none; }
+.dm-lb-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 14px 12px; color: #fff; font: 500 14px var(--font); }
+.dm-lb-top span { flex: 1; opacity: .85; }
+.dm-lb .dm-lb-top .icon-btn { position: static; }
+.dm-lb .dm-lb-nav { top: 50%; margin-top: -22px; width: 44px; height: 44px; }
+.dm-lb .dm-lb-nav.l { left: 12px; right: auto; } .dm-lb .dm-lb-nav.r { right: 12px; }
+/* drop photos on the chat */
+.dm-pane.drop .dm-chat { outline: 2px dashed var(--acc); outline-offset: -8px; }
+@media (max-width: 899px) { .dm-layout.has-chat .dm-pane { box-shadow: -10px 0 28px rgba(0, 0, 0, .14); } }
+@media (prefers-reduced-motion: reduce) { .dm-dots i, .dm-net::before { animation: none; } .dm-sp { transition: none; } }
+/* menus, dialogs and toasts above the full-screen chat on phones (it sits at z-index 75) */
+.dm-pop { z-index: 78; }
+.cm-dlg { z-index: 79; }
+.cm-toast { z-index: 96; }
