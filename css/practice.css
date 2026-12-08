@@ -520,3 +520,14 @@ body.has-tabbar .sk-bar { bottom: calc(70px + env(safe-area-inset-bottom)); padd
 .app.stk .pw-fine a { color: var(--l-ink); font-weight: 600; }
 .app.stk .pw > .foot { margin-top: 28px; }
 @media (prefers-reduced-motion: reduce) { .app.stk .pw-btn { transition: none; } }
+
+/* Practice start · the mistake deck (js/practice.js: cards due today come back 1, 3 and 7 days after a miss) */
+.app.stk .pw-deck[hidden] { display: none; }
+.app.stk .pw-dk { display: flex; align-items: center; gap: 14px; }
+.app.stk .pw-dk > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.app.stk .pw-dk b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.app.stk .pw-dk > div span { font-size: 13.5px; color: var(--l-soft); }
+.app.stk .pw-dk-n { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 14px; background: var(--l-redbg, #f7e4de); color: var(--l-red, #b0402a);
+  font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app.stk .pw-dk.quiet .pw-dk-n { background: var(--l-paper); color: var(--l-soft); }
+.app.stk .pw-dk .pw-btn { width: auto; margin: 0; min-height: 44px; border-radius: 14px; font-size: 15px; padding: 0 18px; flex: none; }

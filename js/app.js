@@ -386,6 +386,7 @@
     S.result = computeResult();
     S.submission = { id: 's-' + uid(16), status: CFG.resultsUrl ? 'pending' : 'skipped', tries: 0 };
     save();
+    if (window.IsatNav && IsatNav.act) IsatNav.act('mock');   // a finished mock counts for the day's streak
     detachDesmos();
     screenResults(true);
     trySubmit();

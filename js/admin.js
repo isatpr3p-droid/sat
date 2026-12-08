@@ -149,7 +149,7 @@
   /* ------------------------------------------------------------------ Overview */
   function overview() {
     loading('overview');
-    Promise.all([rpc('ad_overview'), rpc('ad_mocks')]).then(function (r) {
+    Promise.all([rpc('ad_overview'), rpc('ad_mocks'), rpc('ds_admin_stats').then(null, function () { return null; })]).then(function (r) {
       var o = r[0], t = o.totals, days = o.days || [], mocks = r[1] || [];
       var last = mocks.slice().sort(function (a, b) { return (mockOf(b.test) || {}).n - (mockOf(a.test) || {}).n; })[0];
       var sum = function (k) { return days.slice(-7).reduce(function (s, x) { return s + (+x[k] || 0); }, 0); };
@@ -164,6 +164,7 @@
           metric('Community', num(t.posts) + ' posts', num(t.comments) + ' comments') +
           metric('New accounts', num(sum('joined')), 'in the last 7 days') +
         '</section>' +
+        dailyHTML(r[2]) +
         '<div class="two">' +
           '<div class="panel"><h3>Active students per day</h3><div class="box">' + bars(days, 'active', dlabel) + '</div></div>' +
           '<div class="panel"><h3>Mocks finished per day</h3><div class="box">' + bars(days, 'mocks', dlabel) + '</div></div>' +
@@ -173,6 +174,24 @@
         (last ? '<div class="panel"><h3>Latest mock: ' + esc(mockName(last.test)) + ' <a class="tl" href="#mock=' + encodeURIComponent(last.test) + '">Open its results</a></h3>' + mocksTable([last]) + '</div>' : '') +
         '<p class="foot">Hover a bar to see its day and number.</p>', 'overview');
     }, function (e) { failed(e, 'overview'); });
+  }
+
+  // Today's 10, streaks and reminders (supabase/daily.sql → ds_admin_stats). Empty until that file has been run.
+  function dailyHTML(x) {
+    if (!x || !x.days) return '<p class="sub">Today’s 10 and streak numbers show here once supabase/daily.sql has been run.</p>';
+    var ds = x.days.slice().reverse().map(function (r) { return { d: r.day, t10: +r.t10 || 0, shares: +r.shares || 0, back: +r.back || 0, active: +r.active || 0 }; });
+    var td = ds[ds.length - 1] || { t10: 0, shares: 0, back: 0, active: 0 }, yd = ds[ds.length - 2] || { active: 0 };
+    var wk = function (k) { return ds.slice(-7).reduce(function (a, r) { return a + r[k]; }, 0); };
+    var left = x.schedule_until ? Math.round((new Date(x.schedule_until + 'T12:00:00Z') - new Date(ds[ds.length - 1].d + 'T12:00:00Z')) / 86400000) : 0;
+    return '<h2 class="ad-h2">Daily habits</h2><section class="metrics ad-m4">' +
+        metric('Today’s 10 today', num(td.t10), num(wk('t10')) + ' plays this week · ' + num(td.shares) + ' shares today') +
+        metric('Came back', pct(td.back, yd.active) + '%', num(td.back) + ' of yesterday’s ' + num(yd.active) + ' active are back today') +
+        metric('Streaks of 3+ days', num(x.streaks), num(x.reminders_off) + ' turned reminders off') +
+        metric('Questions ready until', x.schedule_until ? day(x.schedule_until + 'T12:00:00') : '—', left < 21 ? '<b>Only ' + left + ' days of sets left. Time to make more.</b>' : left + ' days of sets left') +
+      '</section><div class="two">' +
+        '<div class="panel"><h3>Today’s 10 plays per day</h3><div class="box">' + bars(ds, 't10', dlabel) + '</div></div>' +
+        '<div class="panel"><h3>Came back the next day</h3><div class="box">' + bars(ds, 'back', dlabel) + '</div></div>' +
+      '</div>';
   }
 
   /* ------------------------------------------------------------------ Mocks */

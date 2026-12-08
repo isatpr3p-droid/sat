@@ -15,7 +15,7 @@
   ];
   var RANKS_ICON = '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>';
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play',
+  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
   // This page is the chat dock's frame (messages.html?dock=1 inside another page): no tabs, no icons, no dock of its own.
@@ -122,7 +122,7 @@
   function headerEl() { return document.querySelector('#app .top') || document.querySelector('#app.stk .brandbar'); }
   // The header icons always come in this order, whatever order the scripts add them in: Ranks, Messages, Music (js/xmas.js),
   // then you. On the mock, Practice and Battle brand bars they go before the page's own buttons (.rb-actions).
-  var ORDER = ['isat-rk', 'isat-dm', 'isat-mu', 'isat-me', 'me'];
+  var ORDER = ['isat-fire', 'isat-rk', 'isat-dm', 'isat-mu', 'isat-me', 'me'];
   function rankOf(n) { for (var i = 0; i < ORDER.length; i++) if (n.classList && n.classList.contains(ORDER[i])) return i; return -1; }
   function placeIcon(host, el) {
     var r = rankOf(el), before = null, kids = host.children;
@@ -301,6 +301,111 @@
     if (a.getAttribute('aria-label') !== label) a.setAttribute('aria-label', label);
     if (a.innerHTML !== html) { a.innerHTML = html; a.classList.toggle('has-pos', !!b); }
   }
+  /* ---- the streak flame (supabase/daily.sql: act_me, act_log, st_remind). A day counts when you finish Today's 10, answer
+     10 Practice questions, play a battle or finish a mock. The count comes from the server and is kept on the device per
+     account (isatprep:streak:<id>); pages report what was done through IsatNav.act(). Tapping the flame opens a small card. */
+  var FLAME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>';
+  var tzFmt; try { tzFmt = new Intl.DateTimeFormat('en-CA', { timeZone: (window.SAT_CONFIG || {}).timeZone || 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch (e) { tzFmt = null; }
+  function tzDay() { return tzFmt ? tzFmt.format(new Date()) : new Date().toISOString().slice(0, 10); }
+  function stKey() { var m = accountsOn() && IsatAccount.me(); return m ? 'isatprep:streak:' + (m.tg_id || m.id || 'x') : null; }
+  function stGet() { var k = stKey(); if (!k) return null; try { var c = JSON.parse(localStorage.getItem(k) || 'null'); return c && c.s ? c : null; } catch (e) { return null; } }
+  function stSet(s) {
+    var k = stKey(); if (!k || !s || typeof s !== 'object' || s.streak == null) return;
+    try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), day: tzDay(), s: s })); } catch (e) { }
+    paintFire(true); if (fpop) fillPop();
+    try { window.dispatchEvent(new CustomEvent('isatprep:streak', { detail: s })); } catch (e) { }
+  }
+  // what the cache says today: yesterday's "done" means "keep it going" today
+  function stNow() {
+    var c = stGet(); if (!c) return null;
+    var s = c.s, same = c.day === tzDay();
+    return { streak: same || s.done || s.risk ? s.streak : 0, best: s.best || 0, freezes: s.freezes || 0, done: same && !!s.done,
+      uses_freeze: same ? !!s.uses_freeze : !s.done, remind: s.remind !== false, telegram: !!s.telegram, carried: !!s.carried,
+      t10: same && !!(s.today && s.today.t10 != null) };
+  }
+  var stAsk = 0;
+  function stFresh() {
+    if (!accountsOn() || !IsatAccount.rpc || IN_DOCK) return;
+    var c = stGet(); if (c && c.day === tzDay() && Date.now() - c.at < 10 * 60000) return;
+    if (Date.now() - stAsk < 60000) return; stAsk = Date.now();
+    IsatAccount.rpc('act_me', {}).then(stSet, function () { });
+  }
+  var actQ = { n: 0, ok: 0, ms: 0 }, actT = 0;
+  function act(kind, n, ok, ms) {
+    if (!accountsOn() || !IsatAccount.rpc) return;
+    if (kind === 'q') {
+      actQ.n += n || 1; actQ.ok += ok || 0; actQ.ms += ms || 0; clearTimeout(actT);
+      if (actQ.n >= 10) actFlush(); else actT = setTimeout(actFlush, 15000);
+      return;
+    }
+    IsatAccount.rpc('act_log', { p_kind: kind, p_n: 1, p_ok: 0, p_ms: Math.round(ms || 0) }).then(stSet, function () { });
+  }
+  function actFlush() {
+    clearTimeout(actT); if (!actQ.n || !accountsOn()) return;
+    var q = actQ; actQ = { n: 0, ok: 0, ms: 0 };
+    IsatAccount.rpc('act_log', { p_kind: 'q', p_n: q.n, p_ok: q.ok, p_ms: Math.round(q.ms) }).then(stSet, function () { actQ.n += q.n; actQ.ok += q.ok; });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') actFlush(); });
+  addEventListener('pagehide', actFlush);
+  addEventListener('storage', function (e) { if (e.key && e.key === stKey()) { paintFire(true); if (fpop) fillPop(); } });
+  function paintFire(force) {
+    var top = headerEl();
+    if (!top || IN_DOCK || !accountsOn()) return;
+    var a = top.querySelector('.isat-fire');
+    if (a && !force) return;
+    if (!a) {
+      a = document.createElement('button'); a.type = 'button'; a.className = 'isat-fire'; a.setAttribute('aria-haspopup', 'dialog'); a.setAttribute('aria-expanded', 'false');
+      a.addEventListener('click', function (e) { e.stopPropagation(); if (fpop) closePop(); else openPop(a); });
+      if (fpop) closePop();
+      placeIcon(top, a); stFresh();
+    }
+    var s = stNow(), n = s ? s.streak : 0, done = s && s.done;
+    var cls = 'isat-fire' + (n ? ' has-n' : '') + (done ? ' done' : n ? ' risk' : '') + (fpop ? ' open' : '');
+    var label = n ? n + '-day streak' + (done ? '. Today counts.' : '. Keep it going today.') : 'Streak: start one today';
+    var html = FLAME + (n ? '<span>' + n + '</span>' : '');
+    if (a.className !== cls) a.className = cls;
+    if (a.getAttribute('aria-label') !== label) a.setAttribute('aria-label', label);
+    if (a.innerHTML !== html) a.innerHTML = html;
+  }
+  var fpop = null, fbtn = null;
+  function fillPop() {
+    var s = stNow() || { streak: 0, best: 0, freezes: 0, done: false, remind: true, telegram: false }, n = s.streak;
+    var line = s.done ? 'Today counts. See you tomorrow.' : n ? (s.uses_freeze ? 'You missed a day. A freeze covers it once today counts.' : 'Keep it going today.') : 'Do one thing today to start one.';
+    fpop.innerHTML = '<div class="fp-h">' + FLAME + '<b>' + n + '</b><span>' + (n === 1 ? 'day' : 'days') + '</span></div><p class="fp-l">' + line + '</p>' +
+      '<div class="fp-rows"><div><span>Best</span><b>' + s.best + (s.best === 1 ? ' day' : ' days') + '</b></div><div><span>Freezes</span><b>' + s.freezes + ' of 2</b></div></div>' +
+      '<p class="fp-s">A day counts when you finish Today’s 10, answer 10 Practice questions, play a battle or finish a mock. Every 7th day earns a freeze, which covers a day you miss.</p>' +
+      (s.telegram ? '<label class="fp-t"><input type="checkbox"' + (s.remind ? ' checked' : '') + '><span>Telegram reminder at 20:00 if today hasn’t counted yet</span></label>' : '') +
+      (s.done ? '' : '<a class="fp-go" href="today.html">Play Today’s 10 <span aria-hidden="true">→</span></a>');
+    var cb = fpop.querySelector('.fp-t input');
+    if (cb) cb.addEventListener('change', function () {
+      cb.disabled = true;
+      IsatAccount.rpc('st_remind', { p_on: cb.checked }).then(function (v) { stSet(v); }, function () { cb.checked = !cb.checked; cb.disabled = false; });
+    });
+    placePop();
+  }
+  function placePop() {
+    if (!fpop || !fbtn) return;
+    var r = fbtn.getBoundingClientRect(), w = Math.min(320, innerWidth - 24);
+    fpop.style.width = w + 'px';
+    fpop.style.top = Math.round(r.bottom + 10) + 'px';
+    fpop.style.left = Math.round(Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))) + 'px';
+  }
+  function openPop(btn) {
+    fbtn = btn; fpop = document.createElement('div'); fpop.className = 'isat-fpop'; fpop.setAttribute('role', 'dialog'); fpop.setAttribute('aria-label', 'Your streak');
+    document.body.appendChild(fpop); fillPop(); btn.setAttribute('aria-expanded', 'true'); btn.classList.add('open');
+    var c = stGet(); if (!c || Date.now() - c.at > 60000) IsatAccount.rpc('act_me', {}).then(stSet, function () { });
+    setTimeout(function () { document.addEventListener('click', outPop, true); document.addEventListener('keydown', escPop); addEventListener('resize', placePop); addEventListener('scroll', placePop, true); }, 0);
+  }
+  function closePop() {
+    if (!fpop) return;
+    fpop.remove(); fpop = null;
+    document.removeEventListener('click', outPop, true); document.removeEventListener('keydown', escPop); removeEventListener('resize', placePop); removeEventListener('scroll', placePop, true);
+    if (fbtn) { fbtn.setAttribute('aria-expanded', 'false'); fbtn.classList.remove('open'); }
+  }
+  function outPop(e) { if (fpop && !fpop.contains(e.target) && !(fbtn && fbtn.contains(e.target))) closePop(); }
+  function escPop(e) { if (e.key === 'Escape') { closePop(); if (fbtn) fbtn.focus(); } }
+
   // You: the round initial that opens Me. Home, Mocks, Me and the other hub pages draw it themselves (.me); the Practice
   // and Battle brand bars get it here, so every header ends the same way. The mock's own screens keep their Night button.
   function initial() {
@@ -337,9 +442,10 @@
     catch (er) { window.open(u.href, '_parent'); }
   });
   var appR = document.getElementById('app');
-  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  if (!IN_DOCK) { paintNav(); paintRk(); paintMe(); paintHl(false); }
+  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); }
 
   window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon,
-    places: places, paintRank: function () { if (!IN_DOCK) paintRk(true); } };
+    places: places, paintRank: function () { if (!IN_DOCK) paintRk(true); },
+    act: act, streak: stNow, setStreak: stSet };
 })();

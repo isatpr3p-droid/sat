@@ -161,6 +161,54 @@
   function rec(sec, n, make) { var k = sec + ':' + n; if (!P.at[k] && make) P.at[k] = { s: '', ms: 0 }; return P.at[k]; }
   function status(sec, n) { var r = P.at[sec + ':' + n]; return r ? r.s || '' : ''; }
 
+  /* =================================================================== mistake deck */
+  // A question you miss comes back the next day, then 3 days later, then 7; three rights in a row clear it. r.md is the
+  // day it is due (Tashkent days, like the rest of the site), r.mb the step (1–3). Missed Today's 10 questions join too
+  // (t10_misses in supabase/daily.sql). practice.html?deck=1 opens the cards that are due.
+  var DFMT; try { DFMT = new Intl.DateTimeFormat('en-CA', { timeZone: CFG.timeZone || 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch (e) { DFMT = null; }
+  function tday() { return DFMT ? DFMT.format(new Date()) : new Date().toISOString().slice(0, 10); }
+  function dayPlus(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  function isDue(r) { return !!(r && r.md && r.md <= tday()); }
+  function deckAfter(r, good) {
+    var t = tday();
+    if (!good) { if (r.md === dayPlus(t, 1) && r.mb === 1) return; r.mb = 1; r.md = dayPlus(t, 1); r.when = now(); return; }
+    if (!isDue(r)) return;
+    if ((r.mb || 1) >= 3) { delete r.md; r.mb = 0; } else { r.mb = (r.mb || 1) + 1; r.md = dayPlus(t, r.mb === 2 ? 3 : 7); }
+    r.when = now();
+  }
+  // once the bank is loaded, only cards whose question is in it (a pack this account can't open is left out)
+  function dueKeys(sec) {
+    var t = tday(), B = BANK[sec];
+    return Object.keys(P.at).filter(function (k) { return k.indexOf(sec + ':') === 0 && P.at[k].md && P.at[k].md <= t && (!B || !!qAt(sec, +k.split(':')[1])); });
+  }
+  function soonCount() { var t = tday(), w = dayPlus(t, 7); return Object.keys(P.at).filter(function (k) { var m = P.at[k].md; return m && m > t && m <= w; }).length; }
+  // The first time: the ten most recent mistakes from before the deck existed are due today, so it starts with something.
+  function deckSeed() {
+    if (P.deckV) return;
+    P.deckV = 1;
+    Object.keys(P.at).filter(function (k) { var r = P.at[k]; return (r.s === 'bad' || r.s === 'to') && !r.md && r.mb == null; })
+      .sort(function (a, b) { return (P.at[b].when || 0) - (P.at[a].when || 0); }).slice(0, 10)
+      .forEach(function (k) { P.at[k].mb = 1; P.at[k].md = tday(); P.at[k].when = now(); });
+    P.sync.dirty = true; save();
+  }
+  function deckT10(cb) {
+    if (!(window.IsatAccount && IsatAccount.on && IsatAccount.on() && IsatAccount.rpc) || P.t10d === tday()) return;
+    IsatAccount.rpc('t10_misses', {}).then(function (list) {
+      if (!Array.isArray(list)) return;
+      var seen = P.t10m || {}, old = dayPlus(tday(), -40), add = 0;
+      Object.keys(seen).forEach(function (k) { if (seen[k] < old) delete seen[k]; });
+      list.forEach(function (m) {
+        if (!m || !m.id || seen[m.id] || (m.sec !== 'rw' && m.sec !== 'math') || !(m.n > 0)) return;
+        seen[m.id] = m.day;
+        var r = rec(m.sec, m.n, true);
+        if (!r.md) { r.mb = 1; r.md = dayPlus(m.day, 1); r.when = now(); add++; }
+      });
+      P.t10m = seen; P.t10d = tday();
+      if (add) P.sync.dirty = true;
+      save(); if (cb) cb(add);
+    }, function () { });
+  }
+
   /* =================================================================== layer / toast */
   var layerOnClose = null;
   function openLayer(html, opts) {
@@ -448,7 +496,7 @@
       modeCard('rush', I.bolt, 'Rush', 'A countdown on every question.') + '</div>';
     var main, side;
     if (u) {
-      main = seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section>' + modes +
+      main = seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section><section class="pw-tile pw-deck" id="pwDeck" hidden></section>' + modes +
         (acct ? '' : '<p class="pw-fine">Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></p>');
       side = '<section class="pw-tile" id="pwWeak"></section>' +
         '<div class="pw-links"><button type="button" class="pw-tile pw-link" data-action="skills">' + I.target + '<b>Choose skills</b><span>Practice only the ones you pick</span></button>' +
@@ -527,6 +575,16 @@
           go('Continue practicing');
       }
     }
+    var dk = $('#pwDeck');
+    if (dk) {
+      var dn = dueKeys(sec).length, other = sec === 'rw' ? 'math' : 'rw', on = dueKeys(other).length, soon = soonCount();
+      dk.hidden = !(dn || on || soon);
+      if (dn) dk.innerHTML = '<div class="pw-dk"><span class="pw-dk-n">' + dn + '</span><div><b>Mistake deck</b><span>' + dn + (dn === 1 ? ' question is' : ' questions are') + ' due today' + (on ? ' · ' + on + ' more in ' + SEC[other].short : '') + '</span></div>' +
+        '<button type="button" class="pw-btn" data-action="deck">Review</button></div>';
+      else if (on) dk.innerHTML = '<div class="pw-dk"><span class="pw-dk-n">' + on + '</span><div><b>Mistake deck</b><span>' + on + ' due in ' + SEC[other].name + '</span></div>' +
+        '<button type="button" class="pw-btn" data-action="deck" data-sec="' + other + '">Review</button></div>';
+      else dk.innerHTML = '<div class="pw-dk quiet"><span class="pw-dk-n">0</span><div><b>Mistake deck</b><span>Nothing due today. ' + soon + (soon === 1 ? ' question comes' : ' questions come') + ' back this week.</span></div></div>';
+    }
     if (wk) {
       var head = '<div class="pw-head"><h3>Your weak spots</h3>', list = have ? pwWeak(sec) : [];
       if (!have) wk.innerHTML = head + '</div><p class="pw-none">Loading your skills…</p>';
@@ -544,7 +602,7 @@
   }
 
   /* =================================================================== practice screen */
-  var view = { qStart: 0, ticker: null, pendingAnswer: null, rushLeft: null };
+  var view = { qStart: 0, ticker: null, pendingAnswer: null, rushLeft: null, deckSeen: {} };
   function startPractice() {
     $app.className = 'app page';
     $app.innerHTML = '<div class="boot"><div class="boot-mark"></div><p>Loading questions…</p></div>';
@@ -598,6 +656,7 @@
       if (f.st === 'wrong') return s === 'bad' || s === 'to';
       if (f.st === 'right') return s === 'ok' || s === 'okr';
       if (f.st === 'marked') return !!(r && r.mk);
+      if (f.st === 'deck') return isDue(r) || !!view.deckSeen[q.n];
       return true;
     });
   }
@@ -608,7 +667,7 @@
     var d = doneCount(sec);
     el.innerHTML =
       '<div class="qm-head"><b class="qm-title" title="' + d + '/' + all.length + ' done · ' + pct(correctCount(sec), d) + '% correct">Questions</b>' +
-        '<label class="qm-pill">' + I.listCheck + '<select id="fSt" aria-label="Show">' + [['all', 'All questions'], ['new', 'Not tried yet'], ['wrong', 'My mistakes'], ['marked', 'For review'], ['right', 'Correct']].map(function (o) { return '<option value="' + o[0] + '"' + (P.f.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="qm-pill">' + I.listCheck + '<select id="fSt" aria-label="Show">' + [['all', 'All questions'], ['new', 'Not tried yet'], ['wrong', 'My mistakes'], ['deck', 'Mistake deck (due)'], ['marked', 'For review'], ['right', 'Correct']].map(function (o) { return '<option value="' + o[0] + '"' + (P.f.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
         '<button class="icon-btn qm-ftog" data-action="ftoggle" aria-pressed="' + (showFilters || fActive()) + '" aria-label="Filter by difficulty or skill">' + I.filter + '</button>' +
         '<button class="icon-btn qm-close" data-action="panel" aria-label="Close question map">' + I.close + '</button></div>' +
       (drillOn() ? '<div class="qm-drill"><span class="cap">' + I.target + ' Weak areas</span><b>' + P.f.sks.map(esc).join(' · ') + '</b><div><button class="mini-btn" data-action="skills">Change</button><button class="mini-btn" data-action="drill-end">All questions</button></div></div>' : '') +
@@ -639,7 +698,12 @@
   function paintQuestion() {
     var sec = P.sec, q = curQ(), stage = $('#stage');
     if (!q) { var f0 = filtered(sec)[0] || qs(sec)[0]; P.cur[sec] = f0 ? f0.n : 1; q = curQ(); }
+    if (P.f.st === 'deck' && !filtered(sec).length) { P.f.st = 'all'; save(); paintMap(); toast('Nothing due in your mistake deck here.', 'info'); }
     var r = rec(sec, q.n, false) || {};
+    if (P.f.st === 'deck' && isDue(r)) {      // a card from the mistake deck opens as a fresh question
+      view.deckSeen[q.n] = 1;
+      if (r.rev || r.tout) { r.rev = false; r.gave = false; r.showX = false; r.tout = false; r.wr = []; r.last = ''; r.a = null; r.x = {}; r.rl = null; save(); }
+    }
     view.qStart = now();
     view.pendingAnswer = r.a != null && !r.rev && (r.wr || []).indexOf(r.a) < 0 ? r.a : null;
     view.rushLeft = null; view.lastTick = now();
@@ -753,24 +817,34 @@
       if (r.s !== 'ok' && r.s !== 'okr') r.s = (r.wrongOnce || r.tout) ? 'okr' : 'ok';
       if (r.first == null) r.first = 'ok';
       r.last = 'ok'; r.rev = true; r.gave = false; r.showX = false; P.streak++; if (P.streak > P.best) P.best = P.streak;
+      if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, (r.wr || []).length ? 0 : 1);   // counts toward the day's streak (10 a day)
+      deckAfter(r, !(r.wr || []).length);
     } else {
       r.wrongOnce = true; if (r.first == null) r.first = 'bad';
       if (r.s !== 'ok' && r.s !== 'okr' && r.s !== 'to') r.s = 'bad';
       r.last = 'bad'; r.wr = (r.wr || []).concat([a]); P.streak = 0;
-      view.pendingAnswer = null;
+      view.pendingAnswer = null; deckAfter(r, false);
     }
     P.sync.dirty = true; save(); refresh(q);
-    maybeSync(); checkSectionComplete(sec);
+    maybeSync(); checkSectionComplete(sec); deckDone(sec);
+  }
+  function deckDone(sec) {
+    if (P.f.st !== 'deck') return;
+    var cur = rec(sec, curQ().n, false);
+    if (cur && !cur.rev && !cur.tout) return;
+    if (!dueKeys(sec).length) toast(dueKeys(sec === 'rw' ? 'math' : 'rw').length ? 'Deck done here. More are due in ' + SEC[sec === 'rw' ? 'math' : 'rw'].name + '.' : 'Mistake deck done for today. Nice work.', 'ok', 4200);
   }
   function reveal() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, true);
+    if (!r.rev) if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0);
+    deckAfter(r, false);
     addTime(r); r.rev = true; r.gave = true; r.showX = true; if (!r.last) r.last = 'bad';
     if (r.s !== 'ok' && r.s !== 'okr' && r.s !== 'to') r.s = 'bad'; if (r.first == null) r.first = 'bad';
     P.streak = 0; P.sync.dirty = true; save(); refresh(q); maybeSync(); checkSectionComplete(sec);
   }
   function timeUp() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, true); if (r.rev || r.tout) return;
-    addTime(r); r.tout = true; r.rl = 0; r.m = 'rush'; r.when = now();
+    addTime(r); r.tout = true; r.rl = 0; r.m = 'rush'; r.when = now(); if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0); deckAfter(r, false);
     if (r.s !== 'ok' && r.s !== 'okr') r.s = 'to'; if (r.first == null) r.first = 'to';
     P.streak = 0; P.sync.dirty = true; save(); refresh(q);
     maybeSync(); checkSectionComplete(sec);
@@ -826,7 +900,7 @@
   function paintBottom() {
     var sec = P.sec, list = filtered(sec), cur = P.cur[sec], bb = $('#bb'); if (!bb) return;
     var pos = 0; list.forEach(function (q, i) { if (q.n === cur) pos = i + 1; });
-    var label = P.f.st !== 'all' || P.f.sk || drillOn() || !(P.f.d.E && P.f.d.M && P.f.d.H) ? (pos ? pos + ' of ' + list.length + (drillOn() ? ' (weak areas)' : ' (filtered)') : 'Not in list') : (pos || cur) + ' of ' + qs(sec).length;
+    var label = P.f.st !== 'all' || P.f.sk || drillOn() || !(P.f.d.E && P.f.d.M && P.f.d.H) ? (pos ? pos + ' of ' + list.length + (drillOn() ? ' (weak areas)' : P.f.st === 'deck' ? ' (mistake deck)' : ' (filtered)') : 'Not in list') : (pos || cur) + ' of ' + qs(sec).length;
     bb.innerHTML = '<div class="bb-left"><button class="qnav-btn map-btn" data-action="panel" aria-haspopup="dialog" aria-label="Open the question map"><span>' + label + '</span>' + I.chevUp + '</button></div>' +
       '<div class="bb-center"><span class="who">' + esc(P.user ? P.user.name : '') + '</span></div>' +
       '<div class="bb-right"><button class="btn ghost" data-action="back">' + I.chevLeft + '<span>Back</span></button><button class="btn primary" data-action="next"><span>Next</span>' + I.chevRight + '</button></div>' +
@@ -1330,6 +1404,7 @@
       case 'sk-none': skSel.on = []; screenSkills(skSel.sec); break;
       case 'sk-start': if (skSel.on.length) startDrill(skSel.sec, skSel.on); break;
       case 'drill-end': P.f.sks = []; save(); paintMap(); paintBottom(); paintQuestion(); toast('Showing all questions again.', 'ok'); break;
+      case 'deck': startDeck(t.getAttribute('data-sec') || P.sec); break;
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
       case 'dm-share': openSend(); break;
@@ -1372,6 +1447,11 @@
     else if (/^[a-dA-D]$/.test(e.key) && curQ().t === 'mcq') choose(e.key.toUpperCase());
     else if (e.key === 'Enter' && $('#checkBtn') && !$('#checkBtn').disabled) check();
   });
+  function startDeck(sec) {
+    P.sec = sec === 'math' ? 'math' : 'rw'; P.f = { d: { E: 1, M: 1, H: 1 }, st: 'deck', sk: '', sks: [] }; view.deckSeen = {};
+    var k = dueKeys(P.sec)[0]; if (k) P.cur[P.sec] = +k.split(':')[1];
+    save(); startPractice();
+  }
   function firstInList() { var list = BANK[P.sec] ? filtered(P.sec) : []; if (list.length && !list.some(function (q) { return q.n === P.cur[P.sec]; })) P.cur[P.sec] = list[0].n; }
   function goHome() { var q = $('#stage') && curQ(); if (q) { addTime(rec(P.sec, q.n, true)); save(); } closeTutor(true); sendSync(false); screenWelcome(); }
   function switchSec(s) {
@@ -1466,6 +1546,15 @@
   // With Telegram accounts on, wait for the login and the account sync (js/account.js) before reading progress.
   (window.IsatGate || function (f) { f(); })(function () {
     P = load();
+    deckSeed(); deckT10(function (n) { if (n && $('#pwDeck')) paintPw(); });
+    // practice.html?deck=1 (Home, Today's 10) opens the mistake deck: the section with cards due, Reading and Writing first.
+    if (/[?&]deck=1(?:&|$)/.test(location.search)) {
+      try { history.replaceState(null, '', 'practice.html'); } catch (e) { }
+      var dsec = dueKeys(P.sec).length ? P.sec : dueKeys('rw').length ? 'rw' : dueKeys('math').length ? 'math' : '';
+      if (dsec && P.user) return startDeck(dsec);
+      screenWelcome(); toast(dsec ? 'Start practicing first, then open your mistake deck.' : 'Nothing due in your mistake deck today. Today’s misses come back tomorrow.', 'info', 4500);
+      return;
+    }
     // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
     var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
     // practice.html?sec=…&q=<question id> (a question card from Messages) opens that question.

@@ -34,3 +34,4 @@ input.ad-in { width: min(240px, 60vw); }
 .ad-sq i { aspect-ratio: 1; width: auto; height: auto; border: 1px solid var(--hair); border-radius: 3px; display: block; }
 .ad-sq i.on { background: var(--acc); border-color: var(--acc); }
 .ad-t td:first-child > b, .ad-t td:first-child > a { white-space: nowrap; }
+.ad-h2 { font-size: 19px; font-weight: 700; letter-spacing: -.015em; margin: 28px 0 10px; }

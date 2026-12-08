@@ -330,9 +330,11 @@
       if (seen[dk]) on7++;
       dots += '<i class="' + (seen[dk] ? 'on' : '') + (i === 0 ? ' now' : '') + '" title="' + fmtDay(dk) + '"></i>';
     }
-    var tStreak = stat('', 'Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), '<span class="bn-dots" role="img" aria-label="Active on ' + on7 + ' of the last 7 days">' + dots + '</span>' +
-      note(sk.n === 0 ? 'Do one thing today to start one' : sk.today ? 'You showed up today' : 'Keep it going today'));
-    var tPractice = stat('practice.html', 'Practice', pr.answered,
+    HS = { sk: sk, dots: dots, on7: on7 };
+    var tStreak = streakTile();
+    var due = deckDue();
+    var tPractice = due ? stat('practice.html?deck=1', 'Practice', pr.answered, note(due + (due === 1 ? ' mistake' : ' mistakes') + ' due today', 'due'))
+      : stat('practice.html', 'Practice', pr.answered,
       note(pr.answered ? 'answered · ' + Math.round(pr.ok / pr.answered * 100) + '% right' : 'Start with one question'));
     var bval, bsub, bword = true;
     if (bt && bt.rank) { bval = esc(bt.rank.name); bsub = bt.rating + ' rating' + (bt.next ? ' · ' + (bt.next.min - bt.rating) + ' to ' + bt.next.name : ''); }
@@ -360,15 +362,73 @@
     var mocks = '<section class="bn-card ring full"><div class="bn-head"><h3>Your mocks</h3><small>' + done.length + ' of ' + list.length + ' done</small><a href="mocks.html">See all</a></div>' +
       mockTable(list.slice().reverse().slice(0, 5)) + '</section>';
 
+    var t10 = t10Card();
     var cards = gst
-      ? today + tiles + aiCard() + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
-      : today + tiles + aiCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
+      ? t10 + today + tiles + aiCard() + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
+      : t10 + today + tiles + aiCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
       '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.<span>' + sub + '</span></h1>' +
       '<div class="bento">' + cards + '</div>' +
       '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
     if (window.IsatRanks) { IsatRanks.homeCard(document.getElementById('rkHome')); IsatRanks.talkCard(document.getElementById('rkTalk')); tour(); }
+    carry();
   }
+
+  // Practice's mistake deck (js/practice.js): cards due today
+  function deckDue() {
+    var P = json('isatprep:practice:v1'), d = dayKey(now()), n = 0;
+    if (P && P.at) Object.keys(P.at).forEach(function (k) { var m = P.at[k] && P.at[k].md; if (m && m <= d) n++; });
+    return n;
+  }
+  // Today's 10 (today.html): a strip at the top of Home. What it shows comes from this device's last result
+  // (isatprep:t10:last, kept by js/today.js) and the streak the server keeps (js/nav.js asks act_me; IsatNav.streak()).
+  var HS = null, carried = false;
+  function stNow() { return window.IsatNav && IsatNav.streak ? IsatNav.streak() : null; }
+  function t10Card() {
+    if (!ACC()) return '';
+    var s = stNow(), last = json('isatprep:t10:last'), day = dayKey(now()), mine = last && last.day === day && last.marks ? last : null;
+    var played = mine || (s && s.t10);
+    var cells = '';
+    for (var i = 0; i < 10; i++) { var m = mine ? mine.marks.charAt(i) : ''; cells += '<i' + (m ? ' class="m-' + m + '"' : '') + '></i>'; }
+    var right = mine ? (mine.marks.match(/[gy]/g) || []).length : 0, h3, p, cta;
+    if (played) {
+      h3 = mine ? right + '/10 today' + (mine.ms ? ' in ' + Math.floor(mine.ms / 60000) + ':' + ('0' + Math.round(mine.ms / 1000) % 60).slice(-2) : '') + '.' : 'Done for today.';
+      p = (mine && mine.rank ? '#' + mine.rank + (mine.n ? ' of ' + mine.n : '') + ' on today’s board. ' : '') + 'A new set comes out at midnight.';
+      cta = 'See the board';
+    } else {
+      h3 = 'Ten questions. Same for everyone.';
+      p = 'Five Reading and Writing, five Math, easy to hard. Share your grid when you’re done.';
+      cta = 'Play';
+    }
+    return '<a class="bn-card bn-t10 full' + (played ? ' done' : '') + '" id="t10Home" href="today.html"><div class="bn-t10-l"><div class="bn-kick">Today’s 10 · ' + fmtDay(day) +
+      '</div><h3>' + h3 + '</h3><p>' + p + '</p></div>' +
+      '<span class="bn-t10-g" role="img" aria-label="' + (mine ? right + ' of 10 right' : played ? 'Played today' : 'Not played yet') + '">' + cells + '</span>' +
+      '<span class="bn-btn sm">' + cta + ' <span aria-hidden="true">→</span></span></a>';
+  }
+  // The streak tile: the server's count once it has answered (a day = Today's 10, 10 Practice answers, a battle or a mock)
+  function streakTile() {
+    var s = stNow(), sk = HS.sk, n = s ? s.streak : sk.n, txt;
+    if (!s) txt = n === 0 ? 'Do one thing today to start one' : sk.today ? 'You showed up today' : 'Keep it going today';
+    else if (s.done) txt = 'Done for today' + (s.freezes ? ' · ' + s.freezes + (s.freezes === 1 ? ' freeze' : ' freezes') : '');
+    else if (s.streak) txt = (s.uses_freeze ? 'A freeze covers yesterday. ' : '') + 'Today’s 10 keeps it going';
+    else txt = 'Play Today’s 10 to start one';
+    return '<a class="bn-tile bn-stat" id="tStreak" href="today.html"><span class="bn-lbl">Streak</span><b class="bn-num">' + n + (n === 1 ? ' day' : ' days') + '</b>' +
+      '<span class="bn-dots" role="img" aria-label="Active on ' + HS.on7 + ' of the last 7 days">' + HS.dots + '</span><span class="bn-note">' + txt + '</span></a>';
+  }
+  // The streak counted on this device before the server kept one is brought over once (st_carry), so nobody drops to 0.
+  function carry() {
+    var s = stNow();
+    if (!HS || !s || s.carried || carried || !ACC() || !IsatAccount.rpc) return;
+    carried = true;
+    IsatAccount.rpc('st_carry', { p_days: HS.sk.n, p_today: !!HS.sk.today }).then(function (v) { IsatNav.setStreak(v); }, function () { carried = false; });
+  }
+  window.addEventListener('isatprep:streak', function () {
+    if (!HS) return;
+    var t = document.getElementById('tStreak'), c = document.getElementById('t10Home');
+    if (t) t.outerHTML = streakTile();
+    if (c) c.outerHTML = t10Card();
+    carry();
+  });
 
   // First visit with an account: three quick tips (leaderboard, Ranks, talking to others). Shown once.
   function tour() {

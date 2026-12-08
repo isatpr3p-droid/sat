@@ -257,6 +257,7 @@ a.bn-stat:hover { background: var(--fog); }
 .bn-note { font-size: 13px; color: var(--soft); margin-top: auto; }
 .bn-note.up { color: var(--acc); font-weight: 600; }
 .bn-note.down { color: var(--red); font-weight: 600; }
+.bn-note.due { color: var(--red); font-weight: 600; }
 .bn-dots { display: flex; gap: 4px; margin: 2px 0 8px; }
 .bn-dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--bar); flex: none; }
 .bn-dots i.on { background: var(--acc); }
@@ -308,3 +309,20 @@ a.bn-stat:hover { background: var(--fog); }
 }
 @media (prefers-reduced-motion: reduce) { .bn-ai { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .bn-live { animation: none; } .bn-btn { transition: none; } }
+
+/* Home · Today's 10 strip (js/hub.js t10Card; the page itself is css/today.css) */
+.bn-t10 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; color: inherit; text-decoration: none; transition: box-shadow .2s, transform .15s; }
+.bn-t10:hover { box-shadow: var(--sh-panel), 0 0 0 1px var(--hair); }
+.bn-t10:active { transform: scale(.995); }
+.bn-t10 h3 { margin: 6px 0 2px; font-size: clamp(20px, 2.2vw, 24px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.bn-t10 p { max-width: 52ch; }
+.bn-t10-g { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; max-width: 360px; width: 100%; }
+.bn-t10-g i { aspect-ratio: 1; border-radius: 6px; background: var(--fog); }
+.bn-t10-g i.m-g { background: #2f9e62; } .bn-t10-g i.m-y { background: #d9a425; } .bn-t10-g i.m-r { background: #cf5a3f; }
+[data-theme="dark"] .bn-t10-g i.m-g { background: #43b97a; } [data-theme="dark"] .bn-t10-g i.m-y { background: #e0b23f; } [data-theme="dark"] .bn-t10-g i.m-r { background: #e06c52; }
+.bn-t10 .bn-btn { justify-self: stretch; }
+.bn-t10.done .bn-btn { background: var(--tile); color: var(--ink) !important; }
+@media (min-width: 700px) {
+  .bn-t10 { grid-template-columns: minmax(0, 1fr) 240px auto; align-items: center; gap: 24px; }
+  .bn-t10 .bn-btn { justify-self: end; }
+}

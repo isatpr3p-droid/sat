@@ -1218,6 +1218,7 @@
     var tt = totals(), res = B.net ? B.net.final.result : tt.y > tt.b ? 'w' : tt.y < tt.b ? 'l' : 'd';
     if (B.status !== 'done') {
       B.status = 'done'; B.result = res; B.endedAt = now();
+      if (window.IsatNav && IsatNav.act) IsatNav.act('battle');   // a battle a day keeps the streak
       if (B.opp.kind === 'bot') { var r = S[B.opp.id] || { w: 0, l: 0, d: 0 }; r[res]++; S[B.opp.id] = r; setJSON(STATS, S); }
       if (B.net && B.mode === 'quick' && B.net.final.rating) P.rating = B.net.final.rating;
       B.rewards = applyRewards(res, tt);

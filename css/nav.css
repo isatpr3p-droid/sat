@@ -230,3 +230,48 @@ html.isat-dock-lock, html.isat-dock-lock body { overflow: hidden; }
   html.isat-dock-lock, html.isat-dock-lock body { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { .isat-dock-panel, .isat-dock-scrim { animation: none; } }
+
+/* ---- the streak flame (js/nav.js paintFire): grey with no streak, an orange outline while today is still open,
+   filled once today counts. Tapping it opens .isat-fpop. */
+.isat-fire { position: relative; width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; padding: 0; box-sizing: border-box;
+  border: 1px solid var(--hair, #dcdcd6); background: var(--paper, #fff); color: var(--soft, #6b6b66); cursor: pointer; font: 700 14px/1 "Geist", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em; -webkit-tap-highlight-color: transparent; transition: background .2s, border-color .2s, color .2s; }
+.isat-fire svg { width: 18px; height: 18px; flex: none; }
+.isat-fire.has-n { width: auto; padding: 0 12px 0 10px; }
+.isat-fire.risk { color: #c2570c; border-color: #f1c9a5; background: #fff4ea; }
+.isat-fire.done { color: #fff; border-color: #e8650f; background: #e8650f; }
+.isat-fire.done svg { fill: currentColor; }
+.isat-fire:hover, .isat-fire.open { border-color: var(--ink, #141414); }
+.isat-fire.done:hover, .isat-fire.done.open { border-color: #b84c06; }
+.isat-fire:focus-visible { outline: 2px solid #0f5c3e; outline-offset: 2px; }
+[data-theme="dark"] .isat-fire.risk { color: #f59a52; border-color: #5a3418; background: #2e1c0f; }
+[data-theme="dark"] .isat-fire.done { color: #1a0d03; border-color: #f08a3e; background: #f08a3e; }
+.top > .isat-fire { margin-left: 8px !important; }
+.brandbar .isat-fire { color: var(--l-soft, #6b6b66); border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
+.brandbar .isat-fire.risk { color: #c2570c; border-color: #f1c9a5; background: #fff4ea; }
+.brandbar .isat-fire.done { color: #fff; border-color: #e8650f; background: #e8650f; }
+@media (max-width: 400px) {
+  .isat-fire { height: 36px; min-width: 36px; }
+  .isat-fire.has-n { padding: 0 10px 0 8px; }
+  .top > .isat-fire { margin-left: 6px !important; }
+  .app.stk .brandbar:has(> .snd-pill) > .isat-fire { display: none; }   /* Battle already shows five icons there */
+}
+.isat-fpop { position: fixed; z-index: 90; box-sizing: border-box; background: var(--paper, #fff); color: var(--ink, #141414); border-radius: 20px; padding: 18px;
+  box-shadow: 0 0 0 1px var(--hair, #e4e4df), 0 24px 48px -16px rgba(15, 15, 10, .3); font: 400 14px/1.45 "Geist", system-ui, -apple-system, sans-serif; animation: fpIn .16s ease-out; }
+@keyframes fpIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .isat-fpop { animation: none; } }
+.isat-fpop .fp-h { display: flex; align-items: baseline; gap: 6px; color: #e8650f; }
+.isat-fpop .fp-h svg { width: 26px; height: 26px; fill: currentColor; align-self: center; }
+.isat-fpop .fp-h b { font-size: 34px; font-weight: 700; letter-spacing: -.03em; color: var(--ink, #141414); line-height: 1; font-variant-numeric: tabular-nums; }
+.isat-fpop .fp-h span { font-size: 16px; font-weight: 600; color: var(--soft, #6b6b66); }
+.isat-fpop .fp-l { margin: 8px 0 12px; font-weight: 600; }
+.isat-fpop .fp-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.isat-fpop .fp-rows div { display: grid; gap: 1px; background: var(--tile, #f2f2ef); border-radius: 12px; padding: 9px 12px; }
+.isat-fpop .fp-rows span { font-size: 12px; color: var(--soft, #6b6b66); }
+.isat-fpop .fp-rows b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.isat-fpop .fp-s { margin: 12px 0 0; font-size: 12.5px; color: var(--soft, #6b6b66); }
+.isat-fpop .fp-t { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair, #e4e4df); font-size: 13.5px; cursor: pointer; }
+.isat-fpop .fp-t input { width: 18px; height: 18px; accent-color: #0f5c3e; margin: 1px 0 0; flex: none; }
+.isat-fpop .fp-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; min-height: 46px; border-radius: 14px; background: var(--ink, #141414);
+  color: var(--bg, #fbfbfa) !important; font-weight: 600; text-decoration: none !important; }
+[data-theme="dark"] .isat-fpop { box-shadow: 0 0 0 1px var(--hair, #2b2b29), 0 24px 48px -16px rgba(0, 0, 0, .7); }
