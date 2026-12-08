@@ -78,10 +78,14 @@
     quiz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11.5l3 3 8-8"/><path d="M20 12.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
     retry: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
-    chev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
+    chev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>',
+    good: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H4V10zM7 10l4-6.5a1.9 1.9 0 0 1 3.4 1.5L13.5 10H19a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>',
+    bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V4h3v10zM17 14l-4 6.5a1.9 1.9 0 0 1-3.4-1.5l.9-5H5a2 2 0 0 1-2-2.3l1.2-6A2 2 0 0 1 6.2 4H17"/></svg>'
   };
-  // start screen: a greeting and four light ideas (one SAT question picked at random, so it doesn't feel canned)
-  var ASKS = ['Explain a comma splice', 'How do I stop running out of time?', 'When do I use a semicolon?', 'How is the SAT scored?', 'Tips for the hardest math questions', 'How do I read passages faster?'];
+  // start screen: where the student stands (last mock, target, test date, weakest skill) and three things to do next
   var IDEAS = [];
   // while the AI works: a changing word on top, the steps it is taking underneath
   var VERBS = ['Thinking', 'Pondering', 'Fathoming', 'Scrutinizing', 'Mulling it over', 'Connecting the dots', 'Double-checking'];
@@ -99,39 +103,122 @@
   }
   function cur() { for (var i = 0; i < A.chats.length; i++) if (A.chats[i].id === A.cur) return A.chats[i]; return null; }
   function mocksToday() { return (A.days && A.days[today()]) || 0; }
-  var busy = false, left = null, pic = null, pending = null, warmed = 0;
+  var busy = false, left = null, pic = null, pending = null, warmed = 0, editing = null;
+
+  // what the student is aiming for: a target score and an SAT date (this device). They set it on the start screen,
+  // or the AI picks it up when they mention it in a chat.
+  var GOAL = 'isatprep:goal';
+  function goal() { var g = json(GOAL) || {}; return { score: +g.score || 0, date: /^\d{4}-\d\d-\d\d$/.test(g.date || '') ? g.date : '' }; }
+  function setGoal(p) {
+    if (!p) return false;
+    var g = goal(), ch = false;
+    if (+p.score >= 400 && +p.score <= 1600) { g.score = Math.round(+p.score / 10) * 10; ch = true; }
+    if (/^\d{4}-\d\d-\d\d$/.test(p.date || '')) { var n = daysBetween(today(), p.date); if (n >= 0 && n <= 800) { g.date = p.date; ch = true; } }
+    if (ch) { g.at = now(); Store.set(GOAL, JSON.stringify(g)); }
+    return ch;
+  }
+  function daysLeft() { var g = goal(), n = g.date ? daysBetween(today(), g.date) : null; return n != null && n >= 0 ? n : null; }
+  function planWeeks() { var d = daysLeft(); return d ? Math.max(1, Math.min(8, Math.ceil(d / 7))) : 4; }
+  function firstName() { var a = acct(), n = Store.get('isatprep:name') || (a && a.displayName && a.displayName()) || ''; return String(n).trim().split(/\s+/)[0].slice(0, 20); }
 
   /* ------------------------------------------------------------------ the screen */
   function frame() {
     $app.innerHTML = '<div class="ai" id="ai">' +
-      '<header class="ai-top"><button class="ib" data-a="menu" aria-label="Your chats">' + I.menu + '</button>' +
-        '<div class="ai-ttl" id="aiTtl">isatprep AI</div><button class="ib" data-a="new" aria-label="New chat">' + I.edit + '</button></header>' +
-      '<main class="ai-scroll" id="aiScroll"><div class="ai-col" id="aiCol" aria-live="polite"></div></main>' +
-      '<div class="ai-comp"><form class="box" id="aiForm"><div class="att" id="aiAtt" hidden></div><label class="sr" for="aiIn">Message</label>' +
-        '<textarea id="aiIn" rows="1" placeholder="Ask anything about the SAT" enterkeyhint="send"></textarea>' +
-        '<div class="row"><button type="button" class="ib ph" data-a="photo" aria-label="Add a photo of a question">' + I.photo + '</button>' +
-        '<input type="file" id="aiFile" accept="image/*" hidden><span class="quota" id="aiQuota"></span><button class="ai-send" id="aiSend" type="submit" aria-label="Send" disabled>' + I.send + '</button></div></form>' +
-        '<p class="ai-note">isatprep AI can make mistakes. The explanations in each mock are checked.</p></div>' +
+      '<nav class="dr" id="aiDr" aria-label="Your chats"><div class="dr-hd"><a class="brand" href="home.html">isatprep</a></div>' +
+        '<button class="c" data-a="new">' + I.edit + '<span>New chat</span></button>' +
+        '<label class="dr-q">' + I.search + '<span class="sr">Search chats</span><input id="aiQ" type="search" placeholder="Search chats" autocomplete="off"></label>' +
+        '<div class="list" id="aiList"></div>' +
+        '<div class="dr-ft"><a href="home.html">' + I.home + 'Home</a><a href="mocks.html">' + I.mocks + 'Mocks</a><a href="practice.html">' + I.target + 'Practice</a></div></nav>' +
       '<div class="dr-bg" data-a="close"></div>' +
-      '<nav class="dr" id="aiDr" aria-label="Chats"><button class="c" data-a="new">' + I.edit + '<span>New chat</span></button>' +
-        '<a href="home.html">' + I.home + 'Home</a><a href="mocks.html">' + I.mocks + 'Mocks</a><a href="practice.html">' + I.target + 'Practice</a>' +
-        '<h2>Recent chats</h2><div class="list" id="aiList"></div></nav>' +
-      '</div>';
+      '<div class="ai-main">' +
+      '<header class="ai-top"><button class="ib mn" data-a="menu" aria-label="Your chats">' + I.menu + '</button>' +
+        '<div class="ai-ttl" id="aiTtl">isatprep AI</div><button class="ib nw" data-a="new" aria-label="New chat">' + I.edit + '</button></header>' +
+      '<main class="ai-scroll" id="aiScroll"><div class="ai-col" id="aiCol" aria-live="polite"></div></main>' +
+      '<div class="ai-comp"><button type="button" class="ai-down" id="aiDown" data-a="down" aria-label="Go to the newest message" hidden>' + I.down + '</button>' +
+        '<form class="box" id="aiForm"><div class="edn" id="aiEdn" hidden><span>' + I.edit + 'Editing your message</span><button type="button" data-a="edx">Cancel</button></div>' +
+        '<div class="att" id="aiAtt" hidden></div><label class="sr" for="aiIn">Message</label>' +
+        '<textarea id="aiIn" rows="1" placeholder="Ask anything about the SAT" enterkeyhint="send"></textarea>' +
+        '<div class="row"><button type="button" class="ib ph" id="aiPlusBtn" data-a="plus" aria-label="Add a photo, quiz, plan or mock" aria-haspopup="menu" aria-expanded="false" aria-controls="aiPlus">' + I.plus + '</button>' +
+        '<input type="file" id="aiFile" accept="image/*" hidden><span class="quota" id="aiQuota"></span><button class="ai-send" id="aiSend" type="submit" aria-label="Send" disabled>' + I.send + '</button></div>' +
+        '<div class="plus" id="aiPlus" role="menu" aria-label="Add to your message" hidden></div></form>' +
+        '<p class="ai-note">isatprep AI can make mistakes. The explanations in each mock are checked.</p></div>' +
+      '</div></div>';
+  }
+  // the + menu in the message box
+  function plusHtml() {
+    var m = MOCKS_PER_DAY - mocksToday(), d = daysLeft();
+    var it = function (a, ic, b, t) { return '<button type="button" role="menuitem" data-a="' + a + '"><span class="pi">' + ic + '</span><span class="pt"><b>' + b + '</b><span>' + t + '</span></span></button>'; };
+    return it('photo', I.photo, 'Photo of a question', 'Take one or pick from your photos') +
+      it('pquiz', I.target, 'Quiz me', '5 questions on your weak spot') +
+      it('pplan', I.cal, 'Study plan', d != null ? 'Week by week until your test' : 'Two skills a week, from your results') +
+      it('pmock', I.mocks, 'Build a full mock', m > 0 ? 'From questions you haven’t seen' : 'Today’s free mock is used');
+  }
+  function plus(open) {
+    var p = $('#aiPlus'), b = $('#aiPlusBtn'); if (!p) return;
+    if (open == null) open = p.hidden;
+    if (open === !p.hidden) return;
+    if (open) p.innerHTML = plusHtml();
+    p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.classList.toggle('on', open);
+    if (open && !touch) { var f = p.querySelector('button'); if (f) f.focus(); }
   }
   function greet() { var h = new Date().getHours(); return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening'; }
+  function weakest() {   // Practice's weakest skill (saved when a mock is built), else the weakest area in the last mocks
+    var m = A.weak && A.weak[0] && /^(.*) (\d+) of (\d+) right$/.exec(A.weak[0]);
+    if (m && +m[3]) return { name: m[1], pct: Math.round(100 * m[2] / m[3]), skill: true };
+    var dom = {}, best = null;
+    finished().slice(-3).forEach(function (x) { Object.keys(x.domains).forEach(function (d) { var v = x.domains[d], o = dom[d] || (dom[d] = { c: 0, t: 0 }); o.c += v.c || 0; o.t += v.t || 0; }); });
+    Object.keys(dom).forEach(function (d) { var o = dom[d]; if (o.t >= 4 && (!best || o.c / o.t < best.r)) best = { name: d, r: o.c / o.t }; });
+    return best && best.r < 0.85 ? { name: best.name, pct: Math.round(100 * best.r) } : null;
+  }
+  function spark(list, w, h) {
+    var lo = Math.min.apply(null, list), hi = Math.max.apply(null, list), span = Math.max(40, hi - lo), base = (hi + lo) / 2 - span / 2, n = list.length;
+    var pts = list.map(function (v, i) { return [Math.round(4 + i * (w - 8) / Math.max(1, n - 1)), Math.round(h - 6 - (v - base) / span * (h - 12))]; });
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Your last ' + n + ' mocks: ' + list.join(', ') + '"><polyline points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '"/>' +
+      pts.map(function (p, i) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (i === n - 1 ? 3.5 : 2.5) + '"' + (i === n - 1 ? ' class="on"' : '') + '/>'; }).join('') + '</svg>';
+  }
   function hello() {
-    IDEAS = [{ t: ASKS[Math.floor(Math.random() * ASKS.length)] }, { t: 'Quiz me on my weak spots', k: 'quiz' }, { t: 'Make me a study plan', k: 'plan' },
-      finished().length ? { t: 'How did my last mock go?' } : { t: 'Build me a full mock', k: 'build' }];
-    return '<section class="ai-hello"><h1 class="hl">' + greet() + '.<span>Ask me anything about the SAT.</span></h1>' +
-      '<div class="ideas">' + IDEAS.map(function (s, i) { return '<button type="button" data-s="' + i + '">' + esc(s.t) + '</button>'; }).join('') + '</div></section>';
+    var h = finished(), g = goal(), dl = daysLeft(), nm = firstName(), last = h[h.length - 1], prev = h[h.length - 2], wk = weakest(), weeks = planWeeks();
+    var sub = dl === 0 ? 'Your SAT is today. You’ve got this.' : dl != null ? dl + ' day' + (dl === 1 ? '' : 's') + ' to your SAT.' : last ? 'Here’s where you are.' : 'Let’s get you ready for the SAT.';
+    var lastH = last ? '<span class="lb">Last mock</span><b class="big">' + last.total + '</b>' +
+        (prev ? '<span class="dl' + (last.total >= prev.total ? ' up' : '') + '">' + (last.total >= prev.total ? '+' : '−') + Math.abs(last.total - prev.total) + ' since ' + dayLabel(dayOf(prev.at)) + '</span>' : '<span class="dl">Your first mock</span>')
+      : '<span class="lb">No mocks yet</span><span class="nm">Your first mock gives you a starting score.</span><a class="pill sm" href="mocks.html">Open mocks</a>';
+    var trend = h.length >= 2 ? '<div class="cc-tr"><span class="lb">Your last ' + Math.min(5, h.length) + ' mocks</span>' + spark(h.slice(-5).map(function (x) { return x.total; }), 200, 64) + '</div>' : '';
+    var goalH = g.score ? '<span class="lb">Target<button type="button" class="lk" data-a="goal">Edit</button></span><b class="mid">' + g.score +
+        (last ? ' <span>· ' + (last.total >= g.score ? 'reached' : (g.score - last.total) + ' to go') + '</span>' : '') + '</b>' +
+        (last ? '<span class="bar"><i style="width:' + Math.max(4, Math.min(100, Math.round(100 * (last.total - 400) / Math.max(1, g.score - 400)))) + '%"></i></span>' : '') +
+        (g.date ? '' : '<button type="button" class="lk" data-a="goal">Add your SAT date</button>')
+      : '<span class="lb">Target</span><button type="button" class="pill sm" data-a="goal">Set your target</button>';
+    var weakH = wk ? '<span class="lb">' + (wk.skill ? 'Weakest skill' : 'Weakest area') + '</span><b class="mid sm">' + esc(wk.name) + '</b><span class="dl">' + wk.pct + '% right</span>' : '';
+    IDEAS = [{ t: 'Quiz me on my weak spots', k: 'quiz' }, { k: 'photo' }, { t: 'Make me a ' + weeks + '-week study plan', k: 'plan' }];
+    var tile = function (i, ic, b, t) { return '<button type="button" class="ti" data-s="' + i + '"><span class="ti-ic">' + ic + '</span><span class="ti-tx"><b>' + b + '</b><span>' + t + '</span></span><span class="ti-go">' + I.chev + '</span></button>'; };
+    return '<section class="ai-hello"><h1>' + greet() + (nm ? ', ' + esc(nm) : '') + '<span>' + esc(sub) + (dl ? '<em> Here’s where you are.</em>' : '') + '</span></h1>' +
+      '<section class="cc" aria-label="Your SAT so far"><div class="cc-a"><div class="cc-last">' + lastH + '</div>' + trend + '</div>' +
+        '<div class="cc-b" id="aiGoalBox"><div class="cc-g">' + goalH + '</div>' + (weakH ? '<div class="cc-w">' + weakH + '</div>' : '') + '</div></section>' +
+      '<div class="tiles">' + tile(0, I.target, 'Quiz my weak spot', '5 questions' + (wk && wk.skill ? ' on ' + esc(wk.name) : '') + ', easier first') +
+        tile(1, I.photo, 'Explain a photo', 'Snap any question, get the steps') +
+        tile(2, I.cal, 'Plan my ' + weeks + ' week' + (weeks > 1 ? 's' : ''), 'Two skills a week, from your results') + '</div></section>';
+  }
+  function goalForm() {
+    var g = goal(), box = $('#aiGoalBox'); if (!box) return;
+    box.innerHTML = '<form class="gf" id="aiGoalF"><label><span>Target score</span><input id="aiGs" type="number" inputmode="numeric" min="400" max="1600" step="10" placeholder="1500" value="' + (g.score || '') + '"></label>' +
+      '<label><span>SAT date</span><input id="aiGd" type="date" min="' + today() + '" value="' + g.date + '"></label>' +
+      '<div class="gf-b"><button type="submit" class="pill dark sm">Save</button><button type="button" class="pill sm" data-a="goalx">Cancel</button></div></form>';
+    $('#aiGoalF').addEventListener('submit', function (e) {
+      e.preventDefault(); var sc = +$('#aiGs').value, d = $('#aiGd').value;
+      if (sc && (sc < 400 || sc > 1600)) { $('#aiGs').focus(); return; }
+      setGoal({ score: sc, date: d }); paint();
+    });
+    if (!touch) $('#aiGs').focus();
   }
   function secs(ms) { var s = Math.max(1, Math.round(ms / 1000)); return s + ' second' + (s === 1 ? '' : 's'); }
   function stepsHtml(list) {
     return list.map(function (s) { return '<li class="ok"><i aria-hidden="true">' + I.check + '</i><span>' + esc(s) + '</span></li>'; }).join('');
   }
+  function lastU(i, all) { if (!all) return true; for (var k = all.length - 1; k >= 0; k--) if (all[k].r === 'u') return k === i; return false; }
   function msgHtml(m, i, all) {
-    if (m.r === 'u') return '<div class="m-u' + (m.img || m.imgGone ? ' pic' : '') + '">' + (m.img ? '<img src="' + esc(m.img) + '" alt="Your photo">' : m.imgGone ? '<span class="gone">' + I.photo + ' Photo</span>' : '') +
-      (m.t ? '<span>' + esc(m.t) + '</span>' : '') + '</div>';
+    if (m.r === 'u') return '<div class="m-uw"><div class="m-u' + (m.img || m.imgGone ? ' pic' : '') + '">' + (m.img ? '<img src="' + esc(m.img) + '" alt="Your photo">' : m.imgGone ? '<span class="gone">' + I.photo + ' Photo</span>' : '') +
+      (m.t ? '<span>' + esc(m.t) + '</span>' : '') + '</div>' + (m.t && !m.img && !m.imgGone && lastU(i, all) ? '<div class="ut"><button type="button" class="tb" data-ed aria-label="Edit and resend">' + I.edit + '</button>' +
+      (m.id ? '<button type="button" class="tb" data-cp="' + esc(m.id) + '" aria-label="Copy">' + I.copy + '</button>' : '') + '</div>' : '') + '</div>';
     if (m.r === 'b') return buildHtml(m);
     if (m.r === 'q') return quizHtml(m);
     if (m.r === 'p') return planHtml(m);
@@ -141,12 +228,17 @@
     var head = m.th && m.th.s && m.th.s.length ? '<details class="th"><summary><span class="mark sm" aria-hidden="true">i</span><span class="th-now">Thought for ' + secs(m.th.ms) + '</span>' +
       '<span class="chev">' + I.chev + '</span></summary><ol class="th-st">' + stepsHtml(m.th.s || []) + '</ol></details>' : '<div class="mark sm" aria-hidden="true">i</div>';
     var tools = m.th ? '<div class="tl"><button type="button" class="tb" data-cp="' + esc(m.id || '') + '" aria-label="Copy">' + I.copy + '</button>' +
+        '<button type="button" class="tb' + (m.fb > 0 ? ' on' : '') + '" data-fb="1" aria-pressed="' + (m.fb > 0) + '" aria-label="Good answer">' + I.good + '</button>' +
+        '<button type="button" class="tb' + (m.fb < 0 ? ' on' : '') + '" data-fb="-1" aria-pressed="' + (m.fb < 0) + '" aria-label="Bad answer">' + I.bad + '</button>' +
         (last && m.rt ? '<button type="button" class="tb" data-rt aria-label="Try again">' + I.retry + '</button>' : '') + '</div>'
       : m.err && m.rt && last ? '<div class="tl"><button type="button" class="tb wide" data-rt>' + I.retry + '<span>Try again</span></button></div>' : '';
-    return '<div class="m-a">' + head + '<div class="txt' + (m.err ? ' err' : '') + '">' + md(m.t) + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + tools + '</div>';
+    var nx = last && m.nx && m.nx.length ? '<div class="nx">' + m.nx.map(function (x) { return '<button type="button" class="pill sm" data-nx>' + esc(x) + '</button>'; }).join('') + '</div>' : '';
+    return '<div class="m-a"' + (m.id ? ' data-mid="' + esc(m.id) + '"' : '') + '>' + head + '<div class="txt' + (m.err ? ' err' : '') + '">' + md(m.t) + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + tools + nx + '</div>';
   }
   function paint() {
     var c = cur(), col = $('#aiCol');
+    if (editing && (!c || c.id !== editing.cid)) endEdit(true);
+    plus(false);
     $('#ai').classList.toggle('talking', !!c);
     $('#aiTtl').textContent = c ? c.title : 'isatprep AI';
     col.innerHTML = c ? c.msgs.map(msgHtml).join('') : hello();
@@ -154,9 +246,14 @@
   }
   function paintList() {
     var el = $('#aiList'); if (!el) return;
-    el.innerHTML = A.chats.length ? A.chats.map(function (c) {
-      return '<button class="c' + (c.id === A.cur ? ' on' : '') + '" data-c="' + esc(c.id) + '"><span>' + esc(c.title) + '</span></button>';
-    }).join('') : '<p class="empty">Your chats show up here.</p>';
+    var q = (($('#aiQ') || {}).value || '').trim().toLowerCase();
+    var list = A.chats.filter(function (c) { return !q || (c.title + ' ' + c.msgs.map(function (m) { return m.t || ''; }).join(' ')).toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) { el.innerHTML = '<p class="empty">' + (q ? 'No chats match that.' : 'Your chats show up here.') + '</p>'; return; }
+    var d0 = new Date(); d0.setHours(0, 0, 0, 0); var t0 = d0.getTime(), G = [['Today', []], ['This week', []], ['Earlier', []]];
+    list.forEach(function (c) { var at = c.at || 0; G[at >= t0 ? 0 : at >= t0 - 6 * 864e5 ? 1 : 2][1].push(c); });
+    el.innerHTML = G.filter(function (g) { return g[1].length; }).map(function (g) {
+      return '<h2>' + g[0] + '</h2>' + g[1].map(function (c) { return '<button class="c' + (c.id === A.cur ? ' on' : '') + '" data-c="' + esc(c.id) + '"><span>' + esc(c.title) + '</span></button>'; }).join('');
+    }).join('');
   }
   function quota() {
     var el = $('#aiQuota'); if (!el) return;
@@ -201,8 +298,8 @@
     c.msgs.push(m); c.at = now();
     var i = A.chats.indexOf(c); if (i > 0) { A.chats.splice(i, 1); A.chats.unshift(c); paintList(); }
     save();
-    var col = $('#aiCol'), rt = col.querySelectorAll('[data-rt]');
-    for (var j = 0; j < rt.length; j++) rt[j].remove();                                 // "Try again" only on the last message
+    var col = $('#aiCol'), rt = col.querySelectorAll('[data-rt], .nx' + (m.r === 'u' ? ', .ut' : ''));
+    for (var j = 0; j < rt.length; j++) rt[j].remove();                                 // "Try again" and follow-ups only on the last message
     var el = node(msgHtml(m, c.msgs.length - 1, c.msgs));
     if (o.replace && o.replace.parentNode === col) col.replaceChild(el, o.replace); else col.appendChild(el);
     math(el);
@@ -276,6 +373,8 @@
       if (n) out.push('Read your Practice: ' + n + ' answered, ' + Math.round(100 * ok / n) + '% right first time');
       var D = A.plan && planDay(A.plan, today());
       if (D && /\b(plan|today|study|focus)\b/.test(t)) out.push('Checked your plan: day ' + (D.i + 1) + ' of ' + A.plan.weeks * 7);
+      var g = goal(), dl = daysLeft();
+      if (g.score || dl != null) out.push('Checked your goal: ' + [g.score ? g.score : '', dl != null ? dl + ' days to go' : ''].filter(Boolean).join(', '));
     }
     return out;
   }
@@ -318,7 +417,7 @@
     text = String(text || '').trim(); opt = opt || {};
     if ((!text && !opt.image) || busy) return;
     var c = ensureChat(opt.title || text || 'Photo question');
-    push(c, { r: 'u', t: text, img: opt.image ? opt.image.thumb : undefined });
+    push(c, { r: 'u', id: uid(6), t: text, img: opt.image ? opt.image.thumb : undefined });
     if (kind === 'build') { push(c, { r: 'a', t: 'On it. I’ll build a full adaptive mock from questions you’ve never answered.' }); runBuild(c); return; }
     if (kind === 'quiz') { startQuiz(c, opt); return; }
     if (kind === 'plan') { makePlan(c, weeksIn(text)); return; }
@@ -365,8 +464,9 @@
       pending = null; setSend();
       if (r.ok && r.reply) {
         if (r.left != null) left = r.left;
+        if (r.goal) setGoal(r.goal);                                                      // "my test is on March 13" → remembered
         th.done(r.steps).then(function (t) {
-          var el = push(c, { r: 'a', id: uid(6), t: r.reply, th: t, rt: canRetry }, { replace: th.el, fresh: true }); quota();
+          var el = push(c, { r: 'a', id: uid(6), t: r.reply, th: t, rt: canRetry, nx: r.next && r.next.length ? r.next.slice(0, 3) : undefined }, { replace: th.el, fresh: true }); quota();
           stream(el.querySelector('.txt'), function () {
             busy = false; setSend();
             if (r.build) runBuild(c);
@@ -397,6 +497,34 @@
     var col = $('#aiCol'); if (col.lastElementChild) col.lastElementChild.remove();
     ask(c, u.t, {});
   }
+  // edit and resend: the last message goes back into the box; sending it replaces it and everything after it
+  function startEdit() {
+    var c = cur(); if (!c || busy) return;
+    for (var k = c.msgs.length - 1; k >= 0; k--) if (c.msgs[k].r === 'u') break;
+    var m = c.msgs[k]; if (!m || !m.t || m.img) return;
+    editing = { cid: c.id, k: k };
+    var i = $('#aiIn'); i.value = m.t; grow(); setSend(); $('#aiEdn').hidden = false;
+    var w = $app.querySelectorAll('.m-uw'); if (w.length) w[w.length - 1].classList.add('ed');
+    i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { }
+  }
+  function endEdit(clear) {
+    editing = null; var n = $('#aiEdn'); if (n) n.hidden = true;
+    Array.prototype.forEach.call($app.querySelectorAll('.m-uw.ed'), function (x) { x.classList.remove('ed'); });
+    if (clear) { var i = $('#aiIn'); if (i) { i.value = ''; grow(); setSend(); } }
+  }
+  // thumbs up / down: kept with the message, and sent once so bad answers can be found and fixed
+  function rate(btn) {
+    var box = btn.closest('[data-mid]'), m = box && msgById(box.getAttribute('data-mid')); if (!m) return;
+    var v = +btn.getAttribute('data-fb'); m.fb = m.fb === v ? 0 : v;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-fb]'), function (b) { var on = +b.getAttribute('data-fb') === m.fb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (m.fb && m.sent !== m.fb) {
+      m.sent = m.fb;
+      var c = cur(), k = c ? c.msgs.indexOf(m) : -1, q = '';
+      for (var j = k - 1; j >= 0; j--) if (c.msgs[j].r === 'u') { q = c.msgs[j].t || '(a photo)'; break; }
+      call({ action: 'aifb', user: userId(), deviceId: deviceId(), good: m.fb > 0, q: q.slice(0, 500), a: String(m.t).slice(0, 1500) });
+    }
+    save();
+  }
   function copy(id, btn) {
     var m = msgById(id); if (!m) return;
     var ok = function () { btn.innerHTML = I.check; btn.classList.add('done'); setTimeout(function () { btn.innerHTML = I.copy; btn.classList.remove('done'); }, 1500); };
@@ -415,7 +543,9 @@
   }
   function practiceLog() { var p = json('isatprep:practice:v1'); return (p && p.at) || {}; }
   function profileText() {
-    var h = finished(), at = practiceLog(), L = [];
+    var h = finished(), at = practiceLog(), L = [], g = goal(), dl = daysLeft();
+    L.push(g.score || g.date ? 'Goal: ' + (g.score ? 'target score ' + g.score : 'no target score yet') + '; ' + (g.date ? 'SAT on ' + g.date + (dl != null ? ' (' + dl + ' days away)' : ' (this date has passed)') : 'no SAT date yet') :
+      'Goal: the student has not told you a target score or SAT date yet.');
     L.push('Finished mocks (oldest to newest): ' + (h.length ? h.slice(-5).map(function (x) { return x.total + ' (Reading and Writing ' + x.rw + ', Math ' + x.math + ')'; }).join(', ') : 'none yet'));
     if (h.length) {
       var dom = {};
@@ -1006,7 +1136,9 @@
   /* ------------------------------------------------------------------ events */
   function bind() {
     $app.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-a],[data-s],[data-c],[data-cp],[data-rt],[data-qa],[data-qcheck],[data-qn],[data-qw],[data-qm],[data-pk],[data-pgo]'); if (!t) return;
+      var pl = $('#aiPlus');
+      if (pl && !pl.hidden && !e.target.closest('#aiPlus, #aiPlusBtn')) plus(false);   // a click anywhere else closes the + menu
+      var t = e.target.closest('[data-a],[data-s],[data-c],[data-cp],[data-rt],[data-qa],[data-qcheck],[data-qn],[data-qw],[data-qm],[data-pk],[data-pgo],[data-fb],[data-nx],[data-ed]'); if (!t) return;
       var a = t.getAttribute('data-a'), ai = $('#ai');
       var qz = t.closest('[data-qz]'), qm = qz && msgById(qz.getAttribute('data-qz'));
       if (qm) {
@@ -1018,12 +1150,23 @@
       }
       if (t.hasAttribute('data-pk')) { togglePlan(t.getAttribute('data-pk')); return; }
       if (t.hasAttribute('data-pgo')) { var g = t.getAttribute('data-pgo').split('|'); send('Quiz me on ' + g[1], 'quiz', { sec: g[0], sk: g[1] }); return; }
-      if (a === 'photo') { if (!busy) $('#aiFile').click(); return; }
+      if (a === 'plus') { if (!busy) plus(); return; }
+      if (a === 'photo') { plus(false); if (!busy) $('#aiFile').click(); return; }
+      if (a === 'pquiz') { plus(false); send('Quiz me on my weak spots', 'quiz'); return; }
+      if (a === 'pplan') { plus(false); send('Make me a ' + planWeeks() + '-week study plan', 'plan'); return; }
+      if (a === 'pmock') { plus(false); send('Build me a full mock', 'build'); return; }
+      if (a === 'goal') { goalForm(); return; }
+      if (a === 'goalx') { paint(); return; }
+      if (a === 'edx') { endEdit(true); return; }
+      if (a === 'down') { var sc = $('#aiScroll'); sc.scrollTo({ top: sc.scrollHeight, behavior: reduced ? 'auto' : 'smooth' }); return; }
+      if (t.hasAttribute('data-fb')) { rate(t); return; }
+      if (t.hasAttribute('data-nx')) { send(t.textContent); return; }
+      if (t.hasAttribute('data-ed')) { startEdit(); return; }
       if (a === 'unpic') { pic = null; paintAtt(); setSend(); return; }
       if (a === 'menu') { ai.classList.add('open'); return; }
       if (a === 'close') { ai.classList.remove('open'); return; }
       if (a === 'new') { if (busy) return; A.cur = null; save(); ai.classList.remove('open'); paint(); $('#aiIn').focus(); return; }
-      if (t.hasAttribute('data-s')) { var s = IDEAS[+t.getAttribute('data-s')]; if (s) send(s.t, s.k); return; }
+      if (t.hasAttribute('data-s')) { var s = IDEAS[+t.getAttribute('data-s')]; if (s && s.k === 'photo') { if (!busy) $('#aiFile').click(); } else if (s) send(s.t, s.k); return; }
       if (t.hasAttribute('data-cp')) { copy(t.getAttribute('data-cp'), t); return; }
       if (t.hasAttribute('data-rt')) { retry(); return; }
       if (t.hasAttribute('data-c')) { if (busy) return; A.cur = t.getAttribute('data-c'); save(); ai.classList.remove('open'); paint(); }
@@ -1032,6 +1175,7 @@
       e.preventDefault(); var i = $('#aiIn'), v = i.value;
       if (pending) return;
       if ((!v.trim() && !pic) || busy) return;
+      if (editing) { var c = cur(), E = editing; endEdit(); if (c && c.id === E.cid) { c.msgs = c.msgs.slice(0, E.k); save(); paint(); } }
       var p = pic; pic = null; paintAtt();
       i.value = ''; grow(); setSend(); send(v, null, p ? { image: p } : null);
     });
@@ -1046,7 +1190,10 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); $('#aiForm').requestSubmit ? $('#aiForm').requestSubmit() : $('#aiSend').click(); }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#ai').classList.remove('open'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('#ai').classList.remove('open'); plus(false); } });
+    $('#aiQ').addEventListener('input', paintList);
+    var sc = $('#aiScroll'), dn = $('#aiDown');                                          // an arrow back to the newest message
+    sc.addEventListener('scroll', function () { var far = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 240; if (dn.hidden === far) dn.hidden = !far; }, { passive: true });
     // phones: keep the chat exactly the visible height while the keyboard is open
     if (window.visualViewport) {
       var vv = function () { document.documentElement.style.setProperty('--vvh', window.visualViewport.height + 'px'); };
