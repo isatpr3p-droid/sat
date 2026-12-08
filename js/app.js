@@ -1188,6 +1188,7 @@
           '<div class="meta-row"><span>' + I.check + ' Correct answers</span><b>' + (r.rwCorrect + r.mathCorrect) + ' / ' + (r.rwTotal + r.mathTotal) + '</b></div>' +
           '<p class="fine"><span>This score is an <b>estimate</b>. The real SAT uses a different scoring model that College Board doesn’t publish.</span></p></div>' +
         '</section>' +
+        (PREVIEW ? '' : nextSteps(r)) +
         '<section class="panel"><h2>Skills breakdown</h2><div class="domains">' + domainBars(r) + '</div></section>' +
         '<section class="panel" id="reviewPanel"><div class="panel-head"><h2>Review your answers</h2>' +
           (unlocked ? '<div class="key-legend"><span class="k ok">' + I.check + ' Correct</span><span class="k bad">' + I.cross + ' Incorrect</span><span class="k om">— Omitted</span></div>' : '') + '</div>' +
@@ -1267,7 +1268,8 @@
     }
     var head = '<div class="rq-meta"><span class="status ' + (ok ? 'ok' : ans ? 'bad' : 'om') + '">' + (ok ? I.check + ' Correct' : ans ? I.cross + ' Incorrect' : '— Omitted') + '</span><span class="chip">' + esc(q.domain) + '</span>' + (q.skill ? '<span class="chip">' + esc(q.skill) + '</span>' : '') + '</div>';
     var body = head + (q.passage ? '<div class="passage boxed">' + q.passage + '</div>' : '') + '<div class="prompt">' + q.prompt + '</div>' + choices +
-      '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.explanation + '</div></div>';
+      '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.explanation + '</div></div>' +
+      (PREVIEW ? '' : '<div class="ask-ai"><button class="btn primary" data-action="ask-ai">' + I.spark + (ok ? ' Ask isatprep AI about this' : ' Ask isatprep AI why') + '</button></div>');
     modal({
       title: esc(info.short) + ' · Question ' + (i + 1),
       body: body,
@@ -1280,6 +1282,44 @@
     if (nextBtn) nextBtn.disabled = i === qs.length - 1;
   }
   var resCursor = null;
+
+  // isatprep AI: "Ask AI why" hands this question (with its checked answer and explanation) to ai.html?go=ask.
+  // Only reachable from the review, which only opens once the answers are revealed.
+  function askAi() {
+    if (!resCursor) return;
+    var st = resCursor.st, q = questionsFor(st)[resCursor.i], m = S.mods[st] || { answers: {} }, a = m.answers[q.id];
+    var h = { where: T.title + ' · ' + C.STAGE_INFO[st].short + ' · Question ' + (resCursor.i + 1), section: st.indexOf('rw') === 0 ? 'Reading and Writing' : 'Math',
+      skill: q.skill || '', domain: q.domain || '', passage: q.passage || '', prompt: q.prompt, choices: q.type === 'mcq' ? q.choices.slice() : [],
+      correct: displayKey(q), chosen: C.isAnswered(q, a) ? String(a) : '', ok: !!C.isCorrect(q, a), explanation: q.explanation || '' };
+    Store.set('isatprep:ai:handoff', JSON.stringify({ at: now(), q: h }));
+    location.href = 'ai.html?go=ask';
+  }
+  // "Your next steps": the skills this mock cost the most, with a quiz on the top one and a study plan, in the AI chat.
+  function nextSteps(r) {
+    var miss = {}, wrong = 0, all = 0;
+    ['rw1', 'rw2', 'm1', 'm2'].forEach(function (st) {
+      var m = S.mods[st] || { answers: {} };
+      questionsFor(st).forEach(function (q) {
+        all++; if (C.isCorrect(q, m.answers[q.id])) return;
+        wrong++;
+        var k = q.skill || q.domain; if (!k) return;
+        var o = miss[k] || (miss[k] = { sk: k, sec: st.indexOf('rw') === 0 ? 'rw' : 'math', n: 0 }); o.n++;
+      });
+    });
+    var top = Object.keys(miss).map(function (k) { return miss[k]; }).sort(function (a, b) { return b.n - a.n; }).filter(function (x) { return x.n >= 2; }).slice(0, 3);
+    var gap = r.rw - r.math, side = Math.abs(gap) >= 60 ? (gap > 0 ? ' Math' : ' Reading and Writing') + ' is where you have the most room to grow.' : '';
+    var say = !wrong ? 'You got every question right. A plan with harder quizzes keeps you sharp.'
+      : top.length ? 'You missed ' + wrong + ' of ' + all + ' questions' + (top[0].n + (top[1] ? top[1].n : 0) >= wrong / 2
+          ? ', most of them in ' + esc(top[0].sk) + (top[1] ? ' and ' + esc(top[1].sk) : '') + '.'
+          : '. ' + esc(top[0].sk) + (top[1] ? ' and ' + esc(top[1].sk) + ' cost' : ' cost') + ' you the most.') + side + ' A short quiz on these wins points back fastest.'
+      : 'You missed ' + wrong + ' of ' + all + ' questions, spread across many skills.' + side + ' A study plan will cover them a few at a time.';
+    var quiz = top.length ? 'ai.html?go=quiz&sec=' + top[0].sec + '&sk=' + encodeURIComponent(top[0].sk) : 'ai.html?go=quiz';
+    return '<section class="panel ai-next"><div class="an-top"><span class="an-mark" aria-hidden="true">i</span><div><h2>Your next steps</h2><p>isatprep AI · based on this mock</p></div></div>' +
+      '<p class="an-say">' + say + '</p>' +
+      (top.length ? '<ul class="an-list">' + top.map(function (x) { return '<li><b>' + esc(x.sk) + '</b><span>' + x.n + ' missed</span></li>'; }).join('') + '</ul>' : '') +
+      '<div class="an-acts"><a class="btn primary" href="' + quiz + '">' + (top.length ? 'Quiz me on ' + esc(top[0].sk) : 'Quiz me on my weak spots') + '</a>' +
+      '<a class="btn white" href="ai.html?go=plan">Make me a study plan</a></div></section>';
+  }
 
   function animateCount() {
     var el = $('.count'); if (!el) return;
@@ -1547,6 +1587,7 @@
       case 'res-open': openResultQuestion(t.getAttribute('data-st'), +t.getAttribute('data-i')); break;
       case 'res-prev': if (resCursor && resCursor.i > 0) openResultQuestion(resCursor.st, resCursor.i - 1); break;
       case 'res-next': if (resCursor && resCursor.i < questionsFor(resCursor.st).length - 1) openResultQuestion(resCursor.st, resCursor.i + 1); break;
+      case 'ask-ai': askAi(); break;
       case 'copy-result': copyText(resultText()); break;
       case 'retry-upload': if (S.submission) { S.submission.status = 'pending'; trySubmit(); } break;
       case 'pv-jump': var sel = $('#pvJump'); if (sel) previewJump(+sel.value); break;

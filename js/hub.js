@@ -141,11 +141,55 @@
       '<a class="bn-btn" href="practice.html">' + (n ? 'Continue practicing' : 'Start practicing') + ' <span aria-hidden="true">→</span></a></section>';
   }
   // The way into isatprep AI: looks like the chat's own message box, the whole card opens ai.html.
+  // With a study plan (made in the chat, isatprep:ai:v1 .plan) it shows today's next task; without one, a quiz on the
+  // weakest Practice skill the chat found (.top); otherwise a general invite. Same day rules as planDay() in ai.js.
+  function aiTask() {
+    var A = json('isatprep:ai:v1'); if (!A) return null;
+    var P = A.plan, d = dayKey(now());
+    if (P && P.w && P.start) {
+      var p = P.start.split('-'), q = d.split('-');
+      var i = Math.round((new Date(+q[0], +q[1] - 1, +q[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5);
+      if (i >= 0 && i < P.weeks * 7) {
+        var w = P.w[Math.floor(i / 7)], k = i % 7, t;
+        if (k === 5) t = !guest() ? [{ k: 'mock' }] : [{ k: 'quiz', sec: 'rw', sk: w.rw[0] }, { k: 'quiz', sec: 'math', sk: w.math[0] }];
+        else if (k === 6) t = [];
+        else t = [{ k: 'quiz', sec: 'rw', sk: w.rw[[0, 1, 0, 1, 0][k]] }, { k: 'quiz', sec: 'math', sk: w.math[[0, 1, 1, 0, 1][k]] }];
+        var open = t.filter(function (x, j) { return !(P.done || {})[d + '|' + j] && !(x.k === 'mock' && mockDoneOn(d)); });
+        var o = { kind: 'plan', day: i + 1, weeks: P.weeks, left: open.length, rest: k === 6 };
+        if (open[0]) {
+          var x = open[0];
+          o.label = x.k === 'mock' ? 'A full mock' : '5 questions on ' + x.sk;
+          o.cta = x.k === 'mock' ? 'Open mocks' : 'Start today’s quiz';
+          o.href = x.k === 'mock' ? 'mocks.html' : 'ai.html?go=quiz&sec=' + x.sec + '&sk=' + encodeURIComponent(x.sk);
+        }
+        return o;
+      }
+    }
+    var s = A.top && A.top[0];
+    return s && s.t ? { kind: 'weak', sk: s.sk, pct: Math.round(100 * s.c / s.t), href: 'ai.html?go=quiz&sec=' + s.sec + '&sk=' + encodeURIComponent(s.sk) } : null;
+  }
+  function mockDoneOn(d) {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i); if (!/^isatprep:(my)?attempt:/.test(k)) continue;
+      var s = json(k); if (s && s.status === 'done' && s.finishedAt && dayKey(s.finishedAt) === d) return true;
+    }
+    return false;
+  }
   function aiCard() {
-    return '<a class="bn-card bn-ai full" href="ai.html"><div class="bn-ai-top"><span class="bn-ai-mark" aria-hidden="true">i</span><span class="bn-kick">New · isatprep AI</span></div>' +
-      '<h3>Ask anything. Get a mock made for you.</h3>' +
-      '<p>Explain a question you missed, plan your weeks, or build a full adaptive mock from questions you haven’t seen.</p>' +
-      '<span class="bn-ai-box"><span>Message isatprep AI</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></span></a>';
+    var t = null; try { t = aiTask(); } catch (e) { t = null; }
+    var kick = 'New · isatprep AI', h3 = 'Ask anything. Get a mock made for you.', href = 'ai.html', box = 'Message isatprep AI',
+      p = 'Explain a question you missed, plan your weeks, or build a full adaptive mock from questions you haven’t seen.';
+    if (t && t.kind === 'plan') {
+      kick = 'isatprep AI · Today';
+      if (t.label) { h3 = esc(t.label) + '.'; p = 'Day ' + t.day + ' of your ' + t.weeks + '-week plan' + (t.left > 1 ? ' · ' + t.left + ' tasks left today' : ' · last task today') + '.'; box = t.cta; href = t.href; }
+      else { h3 = t.rest ? 'Rest day.' : 'Today’s plan is done.'; p = (t.rest ? 'Day ' + t.day + ' of your plan. A word game counts, if you like.' : 'Nice work. Tomorrow’s tasks show up here.'); }
+    } else if (t && t.kind === 'weak') {
+      kick = 'isatprep AI · Today'; h3 = '5 questions on ' + esc(t.sk) + '.'; box = 'Start the quiz'; href = t.href;
+      p = 'You’re at ' + t.pct + '% on ' + esc(t.sk) + ' in Practice. A quick quiz in the chat, checked as you go, with explanations.';
+    }
+    return '<a class="bn-card bn-ai full" href="' + href + '"><div class="bn-ai-top"><span class="bn-ai-mark" aria-hidden="true">i</span><span class="bn-kick">' + kick + '</span></div>' +
+      '<h3>' + h3 + '</h3><p>' + p + '</p>' +
+      '<span class="bn-ai-box"><span>' + box + '</span><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></span></a>';
   }
   function unlockCard() {
     return '<section class="unlock bn-card ring bn-unlock full"><div><h3>Daily full mocks</h3>' +

@@ -308,3 +308,19 @@ html[data-theme="dark"] .app.stk .res-top .gbtn.white { background: var(--l-pape
 .app.stk .shr-txt { font-size: 14px; color: var(--l-soft); }
 .app.stk .shr-txt b { display: block; color: var(--l-ink); font-size: 15px; }
 .app.stk .shr-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ------------------------------------------------------------------ isatprep AI on the results screen (app.js nextSteps / askAi) */
+.app.stk .ai-next .an-top { display: flex; align-items: center; gap: 12px; }
+.app.stk .ai-next .an-top h2 { margin: 0; }
+.app.stk .ai-next .an-top p { margin: 2px 0 0; color: var(--l-soft); font-size: 14px; }
+.app.stk .an-mark { width: 36px; height: 36px; border-radius: 50%; background: var(--l-ink); color: var(--l-bg); display: grid; place-items: center; font-weight: 700; font-size: 17px; flex: none; }
+.app.stk .an-say { margin: 14px 0 12px; max-width: 62ch; }
+.app.stk .an-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.app.stk .an-list li { background: var(--l-tile); border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+.app.stk .an-list b { font-weight: 600; }
+.app.stk .an-list span { color: var(--l-soft); margin-left: 6px; }
+.app.stk .an-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.app.stk .an-acts .btn { height: 46px; }
+@media (max-width: 520px) { .app.stk .an-acts .btn { flex: 1 1 100%; } }
+.modal .ask-ai { margin-top: 14px; display: flex; }
+.modal .ask-ai .btn { height: 46px; }
