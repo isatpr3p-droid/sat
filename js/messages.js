@@ -1129,7 +1129,7 @@
       '<button class="icon-btn dm-attach" type="button" data-attach aria-label="' + (v5() ? 'Attach a photo or file' : 'Send a photo') + '"' + (media ? '' : ' disabled title="Photos and files work once the chat has started"') + '>' + IC.clip + '</button>' +
       '<input type="file" id="dmFile" accept="image/*" multiple hidden><input type="file" id="dmDoc" multiple hidden>' +
       '<div class="dm-recbar" id="dmRec" hidden><i class="dm-recdot" aria-hidden="true"></i><b id="dmRecT">0:00</b><span>Recording…</span><button type="button" class="cm-link" data-reccancel>Cancel</button></div>' +
-      '<label class="sr" for="dmText">Message</label><textarea id="dmText" rows="1" maxlength="20000" placeholder="' + (t && t.incoming ? 'Reply to accept…' : 'Message… (math: $x^2$)') + '"></textarea>' +
+      '<label class="sr" for="dmText">Message</label><textarea id="dmText" rows="1" maxlength="20000" enterkeyhint="' + (look().enter ? 'send' : 'enter') + '" placeholder="' + (t && t.incoming ? 'Reply to accept…' : 'Message… (math: $x^2$)') + '"></textarea>' +
       '<button class="icon-btn dm-emoji" type="button" data-emopanel aria-label="Emoji and stickers" aria-haspopup="true">' + IC.smile + '</button>' +
       '<button class="btn dm-go" type="submit" aria-label="Send">' + IC.send + '</button>' + (canVoice() ? micBtn() : '') + '</form>';
   }
@@ -1582,7 +1582,7 @@
         }).join('') + '</div>' +
         '<p class="dm-set-cap">Text size</p><span class="dm-seg">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(function (x) { return '<button data-ts="' + x[0] + '" aria-pressed="' + (l.ts === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</span>' +
         '<p class="dm-set-fine"><button class="cm-link" data-look-reset>Reset to the default look</button></p></div>' +
-      '<div class="dm-set-sec"><div class="dm-set-row"><span><b>Send with Enter</b><small>On a computer. Shift + Enter makes a new line. Off: Enter makes a new line.</small></span>' + sw(l.enter, 'data-enter', 'Send with Enter') + '</div></div>' +
+      '<div class="dm-set-sec"><div class="dm-set-row"><span><b>Send with Enter</b><small>Shift + Enter makes a new line. Off: Enter makes a new line and the arrow sends.</small></span>' + sw(l.enter, 'data-enter', 'Send with Enter') + '</div></div>' +
       '<div class="dm-set-sec"><div class="dm-set-row"><span><b>Message sound</b><small>A soft chime for new messages.</small></span>' + sw(snd, 'data-snd', 'Message sound') + '</div>' +
         '<div class="dm-set-row"><span><b>Notifications</b><small>' + (perm === 'granted' ? 'On. You get one for new messages while isatprep is open in a tab.' : perm === 'denied' ? 'Blocked in this browser. Allow them in the site settings (the lock icon in the address bar).' : perm === 'default' ? 'Get a notification for new messages while isatprep is open in a tab.' : 'This browser can’t show notifications.') + '</small></span>' +
           (perm === 'default' ? '<button class="mini" data-notif>Turn on</button>' : perm === 'granted' ? '<span class="pill o">On</span>' : '') + '</div></div>' +
@@ -1600,7 +1600,7 @@
     if ((x = t.closest('[data-bub]'))) { m.bub = x.getAttribute('data-bub'); saveLook(l); paintSettings(); return; }
     if ((x = t.closest('[data-ts]'))) { l.ts = x.getAttribute('data-ts'); saveLook(l); paintSettings(); return; }
     if (t.closest('[data-look-reset]')) { try { localStorage.removeItem(LOOK_KEY); } catch (e) { } applyLook(); paintSettings(); toast('Back to the default look.'); return; }
-    if (t.closest('[data-enter]')) { l.enter = !l.enter; saveLook(l); paintSettings(); return; }
+    if (t.closest('[data-enter]')) { l.enter = !l.enter; saveLook(l); paintSettings(); var tx = $('#dmText'); if (tx) tx.setAttribute('enterkeyhint', l.enter ? 'send' : 'enter'); return; }
     if (t.closest('[data-snd]')) { var on = !(IsatNav.soundOn && IsatNav.soundOn()); IsatNav.setSound(on); if (on) IsatNav.chime(true); paintSettings(); return; }
     if (t.closest('[data-online]')) {
       var want = !SET.online; SET.online = want; paintSettings();
@@ -1864,7 +1864,10 @@
     if (ev.target.id === 'dmCs' && ev.key === 'Enter') { ev.preventDefault(); csStep(ev.shiftKey ? -1 : 1); return; }
     if (ev.target.hasAttribute && ev.target.hasAttribute('data-file') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); dlFile({ path: ev.target.getAttribute('data-file'), name: ev.target.getAttribute('data-name') }); return; }
     if (ev.target.classList && ev.target.classList.contains('dm-bub') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); if (view.sel) toggleSel(ev.target.closest('.dm-msg').getAttribute('data-id')); else msgMenu(ev.target); return; }
-    if (ev.target.id === 'dmText' && ev.key === 'Enter' && !ev.shiftKey && !narrow() && look().enter) { ev.preventDefault(); submit(); }
+    if (ev.target.id === 'dmText' && ev.key === 'Enter') {   // Enter sends (phone, dock and computer); Shift + Enter makes a new line
+      nlOk = ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey ? Date.now() : 0;
+      if (!nlOk && look().enter && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); submit(); return; }
+    }
     if (ev.key === 'Escape' && $('.dm-set')) { $('.dm-set').remove(); return; }
     if (ev.key === 'Escape' && $('.dm-fwd')) { $('.dm-fwd').remove(); return; }
     if ($('.dm-lb') && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { $('.dm-lb').step(ev.key === 'ArrowLeft' ? -1 : 1); return; }
@@ -1874,7 +1877,9 @@
       if (mine) { ev.preventDefault(); view.reply = null; view.edit = mine; paintBar(); ev.target.value = mine.body; grow(ev.target); }
     }
   });
-  var draftT = 0, chipT = 0;
+  var draftT = 0, chipT = 0, nlOk = 0;
+  function enterSends(ev) { return ev.target.id === 'dmText' && look().enter && (ev.inputType === 'insertLineBreak' || ev.inputType === 'insertParagraph') && Date.now() - nlOk > 800; }
+  document.addEventListener('beforeinput', function (ev) { if (enterSends(ev) && ev.cancelable) { ev.preventDefault(); submit(); } });
   function dayChips(box) {
     box.classList.add('scrolling'); clearTimeout(chipT);
     chipT = setTimeout(function () {
@@ -1884,6 +1889,11 @@
     }, 1100);
   }
   document.addEventListener('input', function (ev) {
+    if (enterSends(ev)) {   // the keyboard put the line break in anyway: take it out and send
+      var ta = ev.target, at = ta.selectionStart;
+      if (at > 0 && ta.value.charAt(at - 1) === '\n') { ta.value = ta.value.slice(0, at - 1) + ta.value.slice(at); ta.selectionStart = ta.selectionEnd = at - 1; }
+      submit(); grow(ta); micState(); return;
+    }
     if (ev.target.id === 'dmText') {
       grow(ev.target);
       if (!view.edit) { clearTimeout(draftT); var k = draftKey(), v = ev.target.value; draftT = setTimeout(function () { setDraft(k, v); }, 300); }
