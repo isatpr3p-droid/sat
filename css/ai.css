@@ -20,33 +20,60 @@ body.aip { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 v
 .ai-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .ai-col { max-width: 720px; margin: 0 auto; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
 
-/* start screen */
-.ai-hello { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 30px; max-width: 520px; width: 100%; margin: 0 auto; padding: 8px 6px; }
-.ai-hello h1 { margin: 10px 0 0; font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
-.ai-hello p { margin: 8px 0 0; color: var(--soft); }
+/* start screen: a greeting near the message box (centred on wide screens) and four light ideas */
+.ai-hello { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; max-width: 560px; width: 100%; margin: 0 auto; padding: 8px 2px 4px; animation: up .5s ease both; }
+.ai-hello h1 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.ai-hello h1 span { display: block; color: var(--g2); }
+.ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ideas button { border: 0; background: var(--tile); border-radius: 16px; padding: 12px 14px; min-height: 60px; text-align: left; font-size: 14px; line-height: 1.35; color: var(--soft); transition: background .15s, color .15s; }
+.ideas button:hover { background: var(--fog); color: var(--ink); }
+@keyframes up { from { opacity: 0; transform: translateY(6px); } }
 .mark { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 17px; flex: none; }
 .mark.sm { width: 28px; height: 28px; font-size: 14px; }
-.sugg { display: flex; flex-direction: column; border-top: 1px solid var(--hair); }
-.sugg button { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--hair); background: transparent; text-align: left; font-weight: 500; }
-.sugg button:hover { background: linear-gradient(90deg, var(--tile), transparent); }
-.sugg i { width: 36px; height: 36px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; flex: none; }
-.sugg i.g { background: var(--accbg); color: var(--acc); }
-.sugg svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
 /* messages */
 .m-u { align-self: flex-end; max-width: min(85%, 520px); background: var(--fog); border-radius: 22px; padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m-a { display: flex; flex-direction: column; gap: 10px; max-width: 100%; }
 .m-a .txt { overflow-wrap: anywhere; }
 .m-a .txt p { margin: 0 0 10px; } .m-a .txt p:last-child { margin-bottom: 0; }
-.m-a .txt ul { margin: 0 0 10px; padding-left: 22px; } .m-a .txt li { margin: 3px 0; }
+.m-a .txt ul, .m-a .txt ol { margin: 0 0 10px; padding-left: 22px; } .m-a .txt li { margin: 3px 0; }
 .m-a .txt.err { color: var(--soft); }
 .m-a .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--bar); background: var(--paper); font-weight: 500; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink) !important; }
 .pill.dark { background: var(--ink); border-color: var(--ink); color: var(--bg) !important; font-weight: 600; }
-.dots3 { display: inline-flex; gap: 5px; padding: 8px 0; }
-.dots3 b { width: 7px; height: 7px; border-radius: 50%; background: var(--g2); animation: blink 1.2s infinite both; }
-.dots3 b:nth-child(2) { animation-delay: .15s; } .dots3 b:nth-child(3) { animation-delay: .3s; }
-@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+/* thinking: the mark breathes, a word glows letter by letter, steps tick off; afterwards "Thought for N seconds" opens them */
+.th summary, .th-row { display: flex; align-items: center; gap: 10px; min-height: 28px; color: var(--soft); font-size: 14px; }
+.th summary { list-style: none; cursor: pointer; width: fit-content; border-radius: 14px; padding-right: 6px; -webkit-tap-highlight-color: transparent; }
+.th summary::-webkit-details-marker { display: none; }
+.th summary:hover { color: var(--ink); }
+.th .chev { display: grid; place-items: center; transition: transform .2s; }
+.th .chev svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.th[open] .chev { transform: rotate(90deg); }
+.th-st { list-style: none; margin: 8px 0 0 13px; padding: 2px 0 2px 21px; border-left: 2px solid var(--hair); display: flex; flex-direction: column; gap: 9px; font-size: 14px; color: var(--soft); overflow: hidden; transition: max-height .32s ease, opacity .25s ease; }
+.th.shut .th-st { opacity: 0; }
+.th-st li { display: flex; align-items: center; gap: 9px; animation: up .35s ease both; }
+.th-st li i { width: 16px; height: 16px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+.th-st li i svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.th-st li.run i { border: 2px solid var(--bar); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+.th-st li.run i svg { display: none; }
+.th-st li.run { color: var(--ink); }
+.th-st li.ok i { color: var(--acc); }
+.br { animation: br 1.6s ease-in-out infinite; }
+@keyframes br { 50% { transform: scale(.84); opacity: .72; } }
+.wv span { display: inline-block; animation: wv 1.4s ease-in-out infinite both; }
+@keyframes wv { 0%, 100% { opacity: .35; } 40% { opacity: 1; } }
+/* a fresh reply streams in word by word; the copy / try-again row waits until it's done */
+.txt.streaming .w { opacity: 0; filter: blur(3px); transition: opacity .3s ease, filter .3s ease; }
+.txt.streaming .w.on { opacity: 1; filter: none; }
+.txt.streaming li:not(:has(.w.on))::marker { color: transparent; }
+.tl { display: flex; gap: 2px; margin: -6px 0 0 -8px; transition: opacity .25s; }
+.m-a.typing .tl { opacity: 0; pointer-events: none; }
+.tb { height: 36px; min-width: 36px; padding: 0 9px; border: 0; background: transparent; border-radius: 18px; color: var(--g2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
+.tb:hover { background: var(--fog); color: var(--ink); }
+.tb.done { color: var(--acc); }
+.tb svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tb.wide { color: var(--ink); border: 1px solid var(--bar); padding: 0 14px 0 12px; }
 
 /* build card (C) */
 .bc { background: var(--paper); border: 1px solid var(--hair); border-radius: 22px; padding: 18px 16px 18px 14px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--sh-panel); }
@@ -192,11 +219,13 @@ body.aip { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 v
 .dr .empty { color: var(--soft); font-size: 14px; padding: 6px 10px; margin: 0; }
 
 @media (min-width: 900px) {
+  .ai-hello { justify-content: center; padding-bottom: 8vh; }
   .ai-hello h1 { font-size: 40px; }
   .ai-col { padding-top: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .st.run .ic { animation: none; border-color: var(--acc); }
-  .dots3 b { animation: none; opacity: .6; }
+  .br, .wv span, .th-st li, .ai-hello { animation: none; }
+  .th-st li.run i { animation: none; border-color: var(--acc); }
   .grid98 i, .dr, .dr-bg, .qz-c { transition: none; }
 }

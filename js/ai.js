@@ -44,13 +44,20 @@
     if (!el || !window.renderMathInElement) return;
     try { renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }, { left: '$', right: '$', display: false }], throwOnError: false }); } catch (e) { }
   }
-  // the AI's text: paragraphs, "- " bullets, **bold**; everything else stays plain text
+  // the AI's text: paragraphs, "- " and "1." lists (also right under a line of text), **bold**, *italic*; the rest stays plain
   function md(t) {
+    var inl = function (s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w$\\])\*(?=\S)([^*\n]+?)\*(?![\w*])/g, '$1<i>$2</i>'); };
     return String(t || '').trim().split(/\n{2,}/).map(function (block) {
-      var lines = block.split('\n'), bul = lines.every(function (l) { return /^\s*([-*•]|\d+\.)\s+/.test(l); });
-      var inl = function (s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
-      if (bul) return '<ul>' + lines.map(function (l) { return '<li>' + inl(l.replace(/^\s*([-*•]|\d+\.)\s+/, '')) + '</li>'; }).join('') + '</ul>';
-      return '<p>' + lines.map(inl).join('<br>') + '</p>';
+      var out = '', para = [], list = [], ord = false;
+      function flushP() { if (para.length) out += '<p>' + para.map(inl).join('<br>') + '</p>'; para = []; }
+      function flushL() { if (list.length) out += (ord ? '<ol>' : '<ul>') + list.map(function (l) { return '<li>' + inl(l) + '</li>'; }).join('') + (ord ? '</ol>' : '</ul>'); list = []; }
+      block.split('\n').forEach(function (l) {
+        var m = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(l);
+        if (m) { flushP(); if (list.length && !!m[1] !== ord) flushL(); ord = !!m[1]; list.push(m[2]); }
+        else { flushL(); if (l.trim()) para.push(l); }
+      });
+      flushP(); flushL();
+      return out;
     }).join('');
   }
 
@@ -67,14 +74,16 @@
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
     mocks: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg>',
-    quiz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11.5l3 3 8-8"/><path d="M20 12.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/></svg>'
+    quiz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 11.5l3 3 8-8"/><path d="M20 12.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+    retry: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
   };
-  var SUGG = [
-    { label: 'Build me a full mock', icon: I.doc, kind: 'build', g: 1 },
-    { label: 'Quiz me on my weak spots', icon: I.quiz, kind: 'quiz' },
-    { label: 'Explain a question from a photo', icon: I.photo, kind: 'photo' },
-    { label: 'Make me a 4-week study plan', icon: I.cal, kind: 'plan' }
-  ];
+  // start screen: a greeting and four light ideas (one SAT question picked at random, so it doesn't feel canned)
+  var ASKS = ['Explain a comma splice', 'How do I stop running out of time?', 'When do I use a semicolon?', 'How is the SAT scored?', 'Tips for the hardest math questions', 'How do I read passages faster?'];
+  var IDEAS = [];
+  // while the AI works: a changing word on top, the steps it is taking underneath
+  var VERBS = ['Thinking', 'Pondering', 'Fathoming', 'Scrutinizing', 'Mulling it over', 'Connecting the dots', 'Double-checking'];
 
   /* ------------------------------------------------------------------ saved chats (this device) */
   var A = json(KEY);
@@ -98,7 +107,7 @@
         '<div class="ai-ttl" id="aiTtl">isatprep AI</div><button class="ib" data-a="new" aria-label="New chat">' + I.edit + '</button></header>' +
       '<main class="ai-scroll" id="aiScroll"><div class="ai-col" id="aiCol" aria-live="polite"></div></main>' +
       '<div class="ai-comp"><form class="box" id="aiForm"><div class="att" id="aiAtt" hidden></div><label class="sr" for="aiIn">Message</label>' +
-        '<textarea id="aiIn" rows="1" placeholder="Message isatprep AI" enterkeyhint="send"></textarea>' +
+        '<textarea id="aiIn" rows="1" placeholder="Ask anything about the SAT" enterkeyhint="send"></textarea>' +
         '<div class="row"><button type="button" class="ib ph" data-a="photo" aria-label="Add a photo of a question">' + I.photo + '</button>' +
         '<input type="file" id="aiFile" accept="image/*" hidden><span class="quota" id="aiQuota"></span><button class="ai-send" id="aiSend" type="submit" aria-label="Send" disabled>' + I.send + '</button></div></form>' +
         '<p class="ai-note">isatprep AI can make mistakes. The explanations in each mock are checked.</p></div>' +
@@ -108,12 +117,18 @@
         '<h2>Recent chats</h2><div class="list" id="aiList"></div></nav>' +
       '</div>';
   }
+  function greet() { var h = new Date().getHours(); return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening'; }
   function hello() {
-    return '<section class="ai-hello"><div><div class="mark" aria-hidden="true">i</div><h1>What should we work on today?</h1>' +
-      '<p>Ask anything about the SAT, or ask for a mock made just for you.</p></div>' +
-      '<div class="sugg">' + SUGG.map(function (s, i) { return '<button type="button" data-s="' + i + '"><i class="' + (s.g ? 'g' : '') + '">' + s.icon + '</i>' + esc(s.label) + '</button>'; }).join('') + '</div></section>';
+    IDEAS = [{ t: ASKS[Math.floor(Math.random() * ASKS.length)] }, { t: 'Quiz me on my weak spots', k: 'quiz' }, { t: 'Make me a study plan', k: 'plan' },
+      finished().length ? { t: 'How did my last mock go?' } : { t: 'Build me a full mock', k: 'build' }];
+    return '<section class="ai-hello"><h1 class="hl">' + greet() + '.<span>Ask me anything about the SAT.</span></h1>' +
+      '<div class="ideas">' + IDEAS.map(function (s, i) { return '<button type="button" data-s="' + i + '">' + esc(s.t) + '</button>'; }).join('') + '</div></section>';
   }
-  function msgHtml(m) {
+  function secs(ms) { var s = Math.max(1, Math.round(ms / 1000)); return s + ' second' + (s === 1 ? '' : 's'); }
+  function stepsHtml(list, last) {
+    return list.map(function (s, i) { return '<li class="' + (last && i === list.length - 1 ? 'run' : 'ok') + '"><i aria-hidden="true">' + I.check + '</i><span>' + esc(s) + '</span></li>'; }).join('');
+  }
+  function msgHtml(m, i, all) {
     if (m.r === 'u') return '<div class="m-u' + (m.img || m.imgGone ? ' pic' : '') + '">' + (m.img ? '<img src="' + esc(m.img) + '" alt="Your photo">' : m.imgGone ? '<span class="gone">' + I.photo + ' Photo</span>' : '') +
       (m.t ? '<span>' + esc(m.t) + '</span>' : '') + '</div>';
     if (m.r === 'b') return buildHtml(m);
@@ -121,7 +136,13 @@
     if (m.r === 'p') return planHtml(m);
     if (m.r === 'x') return ctxHtml(m);
     var acts = (m.acts || []).map(function (a) { return '<a class="pill' + (a.dark ? ' dark' : '') + '" href="' + esc(a.href) + '">' + esc(a.label) + '</a>'; }).join('');
-    return '<div class="m-a"><div class="mark sm" aria-hidden="true">i</div><div class="txt' + (m.err ? ' err' : '') + '">' + md(m.t) + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+    var last = !all || i === all.length - 1;
+    var head = m.th ? '<details class="th"><summary><span class="mark sm" aria-hidden="true">i</span><span class="th-now">Thought for ' + secs(m.th.ms) + '</span>' +
+      '<span class="chev">' + I.chev + '</span></summary><ol class="th-st">' + stepsHtml(m.th.s || []) + '</ol></details>' : '<div class="mark sm" aria-hidden="true">i</div>';
+    var tools = m.th ? '<div class="tl"><button type="button" class="tb" data-cp="' + esc(m.id || '') + '" aria-label="Copy">' + I.copy + '</button>' +
+        (last && m.rt ? '<button type="button" class="tb" data-rt aria-label="Try again">' + I.retry + '</button>' : '') + '</div>'
+      : m.err && m.rt && last ? '<div class="tl"><button type="button" class="tb wide" data-rt>' + I.retry + '<span>Try again</span></button></div>' : '';
+    return '<div class="m-a">' + head + '<div class="txt' + (m.err ? ' err' : '') + '">' + md(m.t) + '</div>' + (acts ? '<div class="acts">' + acts + '</div>' : '') + tools + '</div>';
   }
   function paint() {
     var c = cur(), col = $('#aiCol');
@@ -163,12 +184,120 @@
     $('#ai').classList.add('talking'); $('#aiTtl').textContent = c.title; $('#aiCol').innerHTML = ''; paintList();
     return c;
   }
-  function push(c, m) {
+  // o.replace: the element it takes the place of (the thinking block); o.fresh: a new AI reply (steps fold away, words stream in)
+  function push(c, m, o) {
+    o = o || {};
     c.msgs.push(m); c.at = now();
     var i = A.chats.indexOf(c); if (i > 0) { A.chats.splice(i, 1); A.chats.unshift(c); paintList(); }
     save();
-    var el = node(msgHtml(m)); $('#aiCol').appendChild(el); math(el); toBottom();
+    var col = $('#aiCol'), rt = col.querySelectorAll('[data-rt]');
+    for (var j = 0; j < rt.length; j++) rt[j].remove();                                 // "Try again" only on the last message
+    var el = node(msgHtml(m, c.msgs.length - 1, c.msgs));
+    if (o.replace && o.replace.parentNode === col) col.replaceChild(el, o.replace); else col.appendChild(el);
+    math(el);
+    if (o.fresh) { var d = el.querySelector('details.th'); if (d) { d.open = true; fold(d); } follow(el.firstElementChild || el); } else toBottom();
     return el;
+  }
+  // only scrolls down, and never past the top of `top` (so a long reply starts on screen)
+  function follow(el, top) {
+    var s = $('#aiScroll'); if (!s || !el) return;
+    var sr = s.getBoundingClientRect(), er = el.getBoundingClientRect(), tr = (top || el).getBoundingClientRect();
+    if (er.bottom > sr.bottom - 8) s.scrollTop += Math.max(0, Math.min(er.bottom - sr.bottom + 20, tr.top - sr.top - 12));
+  }
+  function fold(d) {
+    var ol = d.querySelector('.th-st');
+    if (reduced || !ol) { d.open = false; return; }
+    ol.style.maxHeight = ol.scrollHeight + 'px';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('shut'); ol.style.maxHeight = '0px'; }); });
+    setTimeout(function () { d.open = false; d.classList.remove('shut'); ol.style.maxHeight = ''; }, 340);
+  }
+  // the thinking block: a breathing mark, a changing word, and steps that tick off. done() keeps it on screen at least
+  // ~1 s, adds any steps not shown yet, and gives back what was shown and how long it took.
+  function wave(w) {
+    return '<span class="wv" aria-hidden="true">' + w.split('').map(function (ch, i) { return '<span style="animation-delay:' + (i * 0.05).toFixed(2) + 's">' + (ch === ' ' ? '&nbsp;' : esc(ch)) + '</span>'; }).join('') + '</span><span class="sr">' + esc(w) + '</span>';
+  }
+  function thinker(steps) {
+    var t0 = now(), shown = [], v = Math.floor(Math.random() * VERBS.length), k = 0, tm = null, iv = null, off = false;
+    var el = node('<div class="m-a live"><div class="th"><div class="th-row"><span class="mark sm br" aria-hidden="true">i</span><span class="th-now" role="status">' + wave(VERBS[v] + '…') + '</span></div><ol class="th-st"></ol></div></div>');
+    var col = $('#aiCol'), ol = el.querySelector('.th-st'), word = el.querySelector('.th-now');
+    col.appendChild(el); follow(el);
+    function add() { var p = ol.lastElementChild; if (p) p.className = 'ok'; ol.insertAdjacentHTML('beforeend', stepsHtml([steps[k++]], true)); shown.push(steps[k - 1]); follow(el); }
+    function next() { if (k < steps.length - 0 && !off) { add(); if (k < steps.length) tm = setTimeout(next, reduced ? 250 : 1150); } }
+    next();
+    if (!reduced) iv = setInterval(function () { v = (v + 1) % VERBS.length; word.innerHTML = wave(VERBS[v] + '…'); }, 1900);
+    function stop() { off = true; clearTimeout(tm); clearInterval(iv); }
+    return {
+      el: el,
+      remove: function () { stop(); el.remove(); },
+      done: function () {
+        return new Promise(function (res) {
+          setTimeout(function () {
+            stop();
+            (function fin() {
+              if (k < steps.length) { add(); setTimeout(fin, reduced ? 0 : 170); return; }
+              var p = ol.lastElementChild; if (p) p.className = 'ok';
+              res({ s: shown.slice(), ms: now() - t0 });
+            })();
+          }, Math.max(0, (reduced ? 200 : 1000) - (now() - t0)));
+        });
+      }
+    };
+  }
+  // what the steps say, from what the student sent
+  function thinkSteps(c, text, opt) {
+    var t = String(text || '').toLowerCase(), q = c.q, n = t.split(/\s+/).filter(Boolean).length;
+    if (opt && opt.image) return ['Reading your photo', 'Solving it step by step', 'Checking the answer'];
+    var prev = c.msgs[c.msgs.length - 2];
+    if (q && prev && prev.r === 'x') {                                                     // just handed a question ("Ask AI why")
+      var k = String(q.correct || ''), ch = String(q.chosen || '');
+      return [q.passage ? 'Re-reading the passage' : 'Reading the question', k.length <= 3 ? 'Checking why ' + k + ' is right' : 'Checking the right answer',
+        ch && !q.ok ? 'Seeing where ' + (ch.length <= 3 ? ch : 'your answer') + ' goes wrong' : 'Finding the key idea', 'Writing the explanation'];
+    }
+    if (wantsMock(text)) return ['Reading your message', 'Getting your mock ready'];
+    if (wantsQuiz(text)) return ['Reading your message', 'Finding questions you haven’t seen'];
+    if (wantsPlan(text)) return ['Reading your message', 'Looking at your weak skills', 'Planning your weeks'];
+    if (/^(hi+|hello|hey+|yo|salom|assalomu|privet|привет|здравствуй|how are (you|u)|how r u|what'?s up|sup|thanks?|thank you|thx|rahmat|спасибо|ok(ay)?|cool|nice|good (morning|night|evening|afternoon)|bye)\b/.test(t) || n <= 3 && !/[?\d]/.test(t))
+      return ['Reading your message', 'Thinking of a reply'];
+    if (/\b(score|scores|mocks?|progress|weak|strong|improv\w*|results?|how am i|how did i|doing|ready)\b/.test(t)) {
+      var s = ['Reading your question'];
+      if (finished().length) s.push('Looking at your recent mocks');
+      if (Object.keys(practiceLog()).length) s.push('Checking your Practice answers');
+      if (s.length === 1) s.push('Thinking it through');
+      s.push('Writing the answer'); return s;
+    }
+    if (/\d|[=+^√π]|\b(solve|equation|function|graph|slope|triangle|circle|angle|percent|ratio|probability|algebra|math|linear|quadratic|x|y)\b/.test(t)) return ['Reading your question', 'Working out the math', 'Checking the answer'];
+    if (/\b(comma|semicolon|colon|dash|punctuation|grammar|transition|boundar\w*|verbs?|pronouns?|tenses?|sentences?|passages?|read\w*|vocab\w*|words?|writ\w*|evidence|rhetoric\w*|inference\w*)\b/.test(t)) return ['Reading your question', 'Checking the rule', 'Finding a clear example'];
+    return ['Reading your question', 'Thinking it through', 'Writing the answer'];
+  }
+  // a fresh reply appears word by word (KaTeX and pictures count as one word), with the chat following along
+  function stream(el, done) {
+    if (!el || reduced) { if (done) done(); return; }
+    var units = [], msg = el.closest('.m-a');
+    (function walk(n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (k) {
+        if (k.nodeType === 3) {
+          var f = document.createDocumentFragment();
+          k.nodeValue.split(/(\s+)/).forEach(function (p) {
+            if (!p) return;
+            if (/^\s+$/.test(p)) { f.appendChild(document.createTextNode(p)); return; }
+            var s = document.createElement('span'); s.className = 'w'; s.textContent = p; f.appendChild(s); units.push(s);
+          });
+          k.parentNode.replaceChild(f, k);
+        } else if (k.nodeType === 1) {
+          if (k.classList.contains('katex') || k.classList.contains('katex-display') || k.tagName === 'IMG') { k.classList.add('w'); units.push(k); } else walk(k);
+        }
+      });
+    })(el);
+    el.classList.add('streaming'); if (msg) msg.classList.add('typing');
+    var gap = Math.max(14, Math.min(42, 1700 / Math.max(1, units.length))), i = 0;
+    (function tick() {
+      if (!el.isConnected) { if (done) done(); return; }
+      var step = gap < 20 ? 2 : 1;
+      for (var j = 0; j < step && i < units.length; j++) units[i++].classList.add('on');
+      if (i % 4 === 0 || i >= units.length) follow(units[i - 1], msg);
+      if (i < units.length) setTimeout(tick, gap);
+      else setTimeout(function () { el.classList.remove('streaming'); if (msg) msg.classList.remove('typing'); var tl = msg && msg.querySelector('.tl'); if (tl) follow(tl, msg); if (done) done(); }, 260);
+    })();
   }
   function wantsMock(t) { return /\b(mock|full (sat|test|exam)|practice (test|exam))\b/i.test(t) && /\b(make|build|give|create|start|want|need|generate|new|another)\b/i.test(t); }
   function wantsQuiz(t) { return /\b(quiz|drill|test me|practice questions?|give me (some |a few )?questions)\b/i.test(t); }
@@ -195,33 +324,52 @@
   }
   function ask(c, text, opt) {
     busy = true; setSend();
-    var typing = node('<div class="m-a"><div class="mark sm" aria-hidden="true">i</div><div class="dots3" role="status" aria-label="isatprep AI is typing"><b></b><b></b><b></b></div></div>');
-    $('#aiCol').appendChild(typing); toBottom();
+    var th = thinker(thinkSteps(c, text, opt)), canRetry = !(opt && opt.image);
     var hist = c.msgs.slice(0, -1).filter(function (m) { return (m.r === 'u' || m.r === 'a') && !m.err; }).slice(-8)
       .map(function (m) { return { role: m.r === 'u' ? 'user' : 'model', text: m.t }; });
     var body = { action: 'coach', user: userId(), deviceId: deviceId(), message: text, history: hist, profile: profileText() };
     if (c.q) body.question = c.q;                                                       // this chat is about one question
     if (opt && opt.image) body.image = { mime: opt.image.mime, data: opt.image.data };
     call(body).then(function (r) {
-      typing.remove(); busy = false; setSend();
       if (r.ok && r.reply) {
         if (r.left != null) left = r.left;
-        push(c, { r: 'a', t: r.reply }); quota();
-        if (r.build) runBuild(c);
-        else if (r.quiz) startQuiz(c, { sk: typeof r.quiz === 'string' ? r.quiz : '', quiet: true });
-        else if (r.plan) makePlan(c, r.plan, true);
+        th.done().then(function (t) {
+          var el = push(c, { r: 'a', id: uid(6), t: r.reply, th: t, rt: canRetry }, { replace: th.el, fresh: true }); quota();
+          stream(el.querySelector('.txt'), function () {
+            busy = false; setSend();
+            if (r.build) runBuild(c);
+            else if (r.quiz) startQuiz(c, { sk: typeof r.quiz === 'string' ? r.quiz : '', quiet: true });
+            else if (r.plan) makePlan(c, r.plan, true);
+          });
+        });
         return;
       }
+      th.remove(); busy = false; setSend();
       if (r.error === 'limit') left = 0;
       if (r.error !== 'limit' && !(opt && opt.image)) {   // these don't need the AI
         if (wantsMock(text)) { push(c, { r: 'a', t: 'I’ll build your mock now.' }); runBuild(c); return; }
         if (wantsQuiz(text)) { startQuiz(c, {}); return; }
         if (wantsPlan(text)) { makePlan(c, weeksIn(text)); return; }
       }
-      push(c, { r: 'a', err: true, t: r.error === 'limit' ? 'That’s all the AI messages for today. Mocks and Practice still work, and I’m back tomorrow.' :
+      push(c, { r: 'a', err: true, rt: canRetry && r.error !== 'limit', t: r.error === 'limit' ? 'That’s all the AI messages for today. Mocks and Practice still work, and I’m back tomorrow.' :
         r.error === 'rate' ? 'That was fast. Wait a few seconds and send it again.' : 'I can’t answer right now. Try again in a minute.' });
       quota();
     });
+  }
+  // "Try again": drop the last answer and ask the same thing again
+  function retry() {
+    var c = cur(); if (!c || busy) return;
+    var a = c.msgs[c.msgs.length - 1], u = c.msgs[c.msgs.length - 2];
+    if (!a || a.r !== 'a' || !u || u.r !== 'u' || !u.t || u.img) return;
+    c.msgs.pop(); save();
+    var col = $('#aiCol'); if (col.lastElementChild) col.lastElementChild.remove();
+    ask(c, u.t, {});
+  }
+  function copy(id, btn) {
+    var m = msgById(id); if (!m) return;
+    var ok = function () { btn.innerHTML = I.check; btn.classList.add('done'); setTimeout(function () { btn.innerHTML = I.copy; btn.classList.remove('done'); }, 1500); };
+    var old = function () { var ta = document.createElement('textarea'); ta.value = m.t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { } ta.remove(); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(m.t).then(ok, old); else old();
   }
 
   /* ------------------------------------------------------------------ what this device knows about the student */
@@ -580,9 +728,8 @@
   function startQuiz(c, opt) {
     opt = opt || {};
     busy = true; setSend();
-    var w = node('<div class="m-a"><div class="mark sm" aria-hidden="true">i</div><div class="dots3" role="status" aria-label="Getting your questions"><b></b><b></b><b></b></div></div>');
-    $('#aiCol').appendChild(w); toBottom();
-    banks().then(function () {
+    var w = thinker(['Finding questions you haven’t seen', 'Picking ' + QUIZ_N + ' for you']);
+    banks().then(function () { return w.done(); }).then(function () {
       var t = quizTarget(opt), items = pickQuiz(t);
       w.remove(); busy = false; setSend();
       if (!items.length) { push(c, { r: 'a', t: 'You’ve answered every ' + (t.sk || t.dom || '') + ' question I have. Try another skill, or ask me for a full mock.' }); return; }
@@ -814,7 +961,7 @@
   /* ------------------------------------------------------------------ events */
   function bind() {
     $app.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-a],[data-s],[data-c],[data-qa],[data-qcheck],[data-qn],[data-qw],[data-qm],[data-pk],[data-pgo]'); if (!t) return;
+      var t = e.target.closest('[data-a],[data-s],[data-c],[data-cp],[data-rt],[data-qa],[data-qcheck],[data-qn],[data-qw],[data-qm],[data-pk],[data-pgo]'); if (!t) return;
       var a = t.getAttribute('data-a'), ai = $('#ai');
       var qz = t.closest('[data-qz]'), qm = qz && msgById(qz.getAttribute('data-qz'));
       if (qm) {
@@ -831,7 +978,9 @@
       if (a === 'menu') { ai.classList.add('open'); return; }
       if (a === 'close') { ai.classList.remove('open'); return; }
       if (a === 'new') { if (busy) return; A.cur = null; save(); ai.classList.remove('open'); paint(); $('#aiIn').focus(); return; }
-      if (t.hasAttribute('data-s')) { var s = SUGG[+t.getAttribute('data-s')]; if (s.kind === 'photo') { if (!busy) $('#aiFile').click(); } else send(s.label, s.kind); return; }
+      if (t.hasAttribute('data-s')) { var s = IDEAS[+t.getAttribute('data-s')]; if (s) send(s.t, s.k); return; }
+      if (t.hasAttribute('data-cp')) { copy(t.getAttribute('data-cp'), t); return; }
+      if (t.hasAttribute('data-rt')) { retry(); return; }
       if (t.hasAttribute('data-c')) { if (busy) return; A.cur = t.getAttribute('data-c'); save(); ai.classList.remove('open'); paint(); }
     });
     $('#aiForm').addEventListener('submit', function (e) {
