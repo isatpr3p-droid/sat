@@ -149,7 +149,7 @@
     var pill = dock.querySelector('.isat-dock-pill'), list = dmInbox() || [];
     pill.setAttribute('aria-label', unread ? 'Messages, ' + unread + ' unread' : 'Messages');
     dock.querySelector('.isat-dock-avs').innerHTML = list.slice(0, 3).map(function (t) {
-      var o = t.other || {}, n = String(o.name || o.username || '?').trim();
+      var o = t.other || {}, n = String((t.group ? t.title : o.name || o.username) || '?').trim();
       return '<i' + (t.unread && !t.last_mine ? ' class="u"' : '') + '>' + esc((n.charAt(0) || '?').toUpperCase()) + '</i>';
     }).join('');
     var b = dock.querySelector('.isat-dock-pill .isat-badge');

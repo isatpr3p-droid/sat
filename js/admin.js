@@ -74,11 +74,18 @@
     if (list == null) return '';
     var who = function (a) { return a ? esc(a.name || '') + (a.username ? ' <small>@' + esc(a.username) + '</small>' : '') : '?'; };
     var items = list.map(function (r) {
-      var names = {}; names[r.a.id] = r.a; names[r.b.id] = r.b;
+      // A group report has no b: its people are everyone who wrote in it (supabase/messages_v6.sql).
+      var people = r.group != null ? (r.people || []) : [r.a, r.b];
+      var names = {}; people.forEach(function (p) { if (p && p.id != null) names[p.id] = p; });
       var msgs = (r.messages || []).map(function (m) { var a = names[m.from] || {}; return '<div class="ad-msg"><b>' + esc(a.name || a.username || '?') + '</b> <small>' + day(m.at) + '</small><div>' + esc(m.body) + '</div></div>'; }).join('');
       var reps = (r.reports || []).map(function (x) { return who(x.by) + (x.reason ? ': “' + esc(x.reason) + '”' : ''); }).join('<br>');
-      return '<details class="ad-dm"><summary><b>' + who(r.a) + '</b> ↔ <b>' + who(r.b) + '</b><small>Reported by ' + reps + '</small></summary><div class="ad-msgs">' + (msgs || '<p class="empty">No messages.</p>') + '</div>' +
-        '<div class="cm-row"><button class="mini" data-dmclose="' + r.thread + '">Close report</button><button class="mini" data-cmlift-ban="' + r.a.id + '">Ban ' + esc((r.a.name || '').split(' ')[0] || 'A') + ' 7 days</button><button class="mini" data-cmlift-ban="' + r.b.id + '">Ban ' + esc((r.b.name || '').split(' ')[0] || 'B') + ' 7 days</button></div></details>';
+      var head = r.group != null ? '<b>Group “' + esc(r.group) + '”</b> <small>' + people.length + (people.length === 1 ? ' person' : ' people') + ' wrote here</small>'
+        : '<b>' + who(r.a) + '</b> ↔ <b>' + who(r.b) + '</b>';
+      var bans = people.filter(function (p) { return p && p.id != null; }).map(function (p) {
+        return '<button class="mini" data-cmlift-ban="' + p.id + '">Ban ' + esc((p.name || p.username || '').split(' ')[0] || '#' + p.id) + ' 7 days</button>';
+      }).join('');
+      return '<details class="ad-dm"><summary>' + head + '<small>Reported by ' + reps + '</small></summary><div class="ad-msgs">' + (msgs || '<p class="empty">No messages.</p>') + '</div>' +
+        '<div class="cm-row"><button class="mini" data-dmclose="' + r.thread + '">Close report</button>' + bans + '</div></details>';
     }).join('');
     return '<div class="panel"><h3>Reported chats</h3>' + (items || '<p class="empty">No reported chats. Private chats stay private unless someone reports them.</p>') + '</div>';
   }
