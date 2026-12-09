@@ -200,7 +200,7 @@
         '<div class="t10-rq">' + (q.p ? '<div class="t10-pass">' + q.p + '</div>' : '') + '<div class="t10-stem">' + q.q + '</div>' +
         (q.t === 'mcq' ? '<ol class="t10-rch">' + q.c.map(function (c, k) { var L = 'ABCD'.charAt(k); return '<li class="' + (L === key ? 'key' : a.indexOf(L) >= 0 ? 'bad' : '') + '"><b>' + L + '</b><span>' + c + '</span></li>'; }).join('') + '</ol>' : '') +
         '<p class="t10-keyline">You: <b>' + mine + '</b> · Answer: <b>' + esc(key) + '</b></p>' +
-        (x ? '<div class="t10-x"><b>Explanation</b>' + x + '</div>' : '<p class="t10-small">No written explanation for this one. <a href="ai.html">Ask the AI Coach</a> to walk you through it.</p>') +
+        (x ? '<div class="t10-x"><b>Explanation</b>' + (window.IsatSolve ? IsatSolve.btn(x, { sec: q.sec, choices: q.t === 'mcq' ? q.c : null, title: q.sk }) : '') + x + '</div>' : '<p class="t10-small">No written explanation for this one. <a href="ai.html">Ask the AI Coach</a> to walk you through it.</p>') +
         '</div></details>';
     }).join('') + '</section>';
   }

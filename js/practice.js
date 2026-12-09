@@ -498,9 +498,12 @@
     if (u) {
       main = seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section><section class="pw-tile pw-deck" id="pwDeck" hidden></section>' + modes +
         (acct ? '' : '<p class="pw-fine">Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></p>');
-      side = '<section class="pw-tile" id="pwWeak"></section>' +
+      side = (window.IsatShorts ? '<button type="button" class="pw-tile pw-shorts" data-action="shorts"><span class="pw-sh-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg></span>' +
+          '<span class="pw-sh-t"><b>Shorts</b><span>Swipe through quick questions, solutions and words</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></button>' : '') +
+        '<section class="pw-tile" id="pwWeak"></section>' +
         '<div class="pw-links"><button type="button" class="pw-tile pw-link" data-action="skills">' + I.target + '<b>Choose skills</b><span>Practice only the ones you pick</span></button>' +
-        '<button type="button" class="pw-tile pw-link" data-action="report">' + I.chart + '<b>My report</b><span>Your accuracy, skill by skill</span></button></div>';
+        '<button type="button" class="pw-tile pw-link" data-action="report">' + I.chart + '<b>My report</b><span>Your accuracy, skill by skill</span></button>' +
+        (lsOn() ? '<button type="button" class="pw-tile pw-link pw-lessons" data-action="lessons">' + PLAY.replace('aria-hidden', 'class="pw-play" aria-hidden') + '<b>Lessons</b><span>Short videos for every skill</span></button>' : '') + '</div>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
       var rules = [
@@ -592,7 +595,7 @@
         '<p class="pw-none">Answer a few questions in ' + esc(SEC[sec].name) + ' and your three weakest skills show up here.</p>';
       else wk.innerHTML = head + '<button type="button" class="pw-a" data-action="pw-drill">Practice these</button></div>' + list.map(function (r) {
         var v = pct(r.ok, r.done);
-        return '<div class="pw-wk"><div><span>' + esc(r.sk) + '</span><b>' + v + '%</b></div><span class="pw-bar"><span style="width:' + v + '%"></span></span></div>';
+        return '<div class="pw-wk"><div><span>' + esc(r.sk) + '</span>' + lsChip(sec, r.sk) + '<b>' + v + '%</b></div><span class="pw-bar"><span style="width:' + v + '%"></span></span></div>';
       }).join('');
     }
     if (!have) loadBank(sec, function (okd) {
@@ -792,7 +795,7 @@
         (r.showX ? explainBox(q) : '') + '<div class="fb-actions">' + (r.showX ? '' : xBtn) + after + '</div>';
     } else if (revealed(r)) {
       h = '<div class="fb bad">' + I.cross + '<div><b>The correct answer is ' + esc(keyText(sec, q)) + '.</b><span>' + (q.x ? 'Read the explanation, then try a similar question.' : 'Ask the AI tutor why, then try a similar question.') + '</span></div></div>' +
-        explainBox(q) + '<div class="fb-actions">' + after + '</div>';
+        explainBox(q) + (lsHas(q.sk) ? '<button type="button" class="fb-ls" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(q.sk) + '">' + PLAY + 'Watch a short lesson on ' + esc(q.sk) + '</button>' : '') + '<div class="fb-actions">' + after + '</div>';
     } else {
       if (r.tout) h = '<div class="fb warn">' + I.clock + '<div><b>Time’s up!</b><span>Your streak starts again. You can keep trying without the clock, or show the answer.</span></div></div>';
       else if (r.last === 'bad') h = '<div class="fb bad">' + I.cross + '<div><b>Not quite.</b><span>Try another answer, or show the answer.</span></div></div>';
@@ -801,7 +804,86 @@
     }
     box.innerHTML = h; renderMath(box); paintCheckBtn();
   }
-  function explainBox(q) { return q.x ? '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>' : ''; }
+  function explainBox(q) { return q.x ? '<div class="explain"><b>' + I.spark + ' Explanation</b>' + svBtn(P.sec, q) + '<div>' + q.x + '</div></div>' : ''; }
+  // "Watch the solution" (js/solve.js): the explanation played as steps
+  function svBtn(sec, q) { return window.IsatSolve && q.x ? IsatSolve.btn(q.x, { sec: sec, steps: q.steps, choices: q.t === 'mcq' ? q.c : null, title: (q.sk || SEC[sec].name) }) : ''; }
+
+  /* =================================================================== lessons (js/lesson.js, js/lessons-data.js) */
+  // 1–3 short YouTube videos per skill, then "Practice this skill". Videos only load after a tap.
+  var PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  function lsOn() { return !!(window.IsatLessons && IsatLessons.any()); }
+  function lsHas(sk) { return lsOn() && IsatLessons.live(sk).length > 0; }
+  function lsChip(sec, sk) { return lsHas(sk) ? '<button type="button" class="pw-ls" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(sk) + '">' + PLAY + 'Lesson</button>' : ''; }
+  var lsCtx = null;
+  function openLesson(sec, sk) {
+    var L = window.IsatLessons, vids = L ? L.live(sk) : [];
+    if (!vids.length) { toast('There’s no lesson for this skill yet.', 'info'); return; }
+    sec = sec === 'math' ? 'math' : 'rw'; lsCtx = { sec: sec, sk: sk }; P.lw = P.lw || {};
+    var mins = L.minutes(vids);
+    modal({ title: esc(sk), cls: 'narrow ls-modal', body:
+      '<p class="ls-sub">' + (vids.length === 1 ? 'One short video' : vids.length + ' short videos') + (mins ? ', ' + mins + ' min' : '') + '. Then practice the skill.</p>' +
+      '<div class="ls-list">' + vids.map(function (v, i) {
+        return '<div class="ls-vid" data-id="' + esc(v.id) + '">' + L.thumbHTML(v, 'video ' + (i + 1)) +
+          '<div class="ls-cap"><b>Video ' + (i + 1) + '</b>' + (P.lw[v.id] ? '<span>' + I.check + ' Watched</span>' : '') + '</div></div>';
+      }).join('') + '</div><p class="ls-fine">Videos play in YouTube’s player.</p>',
+      actions: [{ label: 'Practice this skill', action: 'ls-practice', kind: 'primary' }] });
+    vids.forEach(function (v) {
+      L.check(v.id, function (st) {
+        if (st !== 'dead') return;
+        var el = $('.ls-vid[data-id="' + v.id + '"]'); if (el) el.parentNode.removeChild(el);
+        var box = $('.ls-list'); if (box && !$('.ls-vid', box)) box.innerHTML = '<p class="ls-none">This lesson is being updated. Practice the skill in the meantime.</p>';
+      });
+    });
+  }
+  function lsPractice() {
+    var c = lsCtx; if (!c) return;
+    closeLayer();
+    loadBank(c.sec, function (ok) {
+      if (ok && qs(c.sec).some(function (q) { return q.sk === c.sk; })) startDrill(c.sec, [c.sk]);
+      else toast('No practice questions for this skill yet. It comes up in the mocks.', 'info', 4200);
+    });
+  }
+  function openLessons(sec) {
+    if (!lsOn()) return;
+    sec = sec === 'math' ? 'math' : 'rw';
+    var L = IsatLessons, tab = BANK[sec] ? skillTable(sec) : [], at = {};
+    tab.forEach(function (r, i) { r.i = i; at[r.sk] = r; });
+    var list = L.skills().filter(function (sk) { return L.sec(sk) === sec && L.live(sk).length; }).sort(function (a, b) {
+      var ra = at[a], rb = at[b], wa = ra && ra.done >= 3 ? ra.p : 2, wb = rb && rb.done >= 3 ? rb.p : 2;
+      return wa - wb || (ra ? ra.i : 999) - (rb ? rb.i : 999);
+    });
+    var seg = '<div class="ls-seg" role="tablist" aria-label="Section">' + ['rw', 'math'].map(function (s) {
+      return '<button type="button" role="tab" data-action="ls-sec" data-sec="' + s + '" aria-selected="' + (s === sec) + '">' + SEC[s].name + '</button>';
+    }).join('') + '</div>';
+    var lw = P.lw || {};
+    modal({ title: 'Lessons', cls: 'narrow ls-modal', body: seg + '<p class="ls-sub">Short videos for every skill, weakest first.</p><div class="ls-rows">' + list.map(function (sk) {
+      var v = L.live(sk), r = at[sk], seen = v.every(function (x) { return lw[x.id]; }), m = L.minutes(v);
+      return '<button type="button" class="ls-row" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(sk) + '"><span class="ls-ic">' + (seen ? I.check : PLAY) + '</span>' +
+        '<span class="ls-t"><b>' + esc(sk) + '</b><small>' + v.length + (v.length === 1 ? ' video' : ' videos') + (m ? ' · ' + m + ' min' : '') + (seen ? ' · watched' : '') + '</small></span>' +
+        (r && r.done >= 3 ? '<em class="' + (r.weak ? 'weak' : '') + '">' + pct(r.ok, r.done) + '%</em>' : '') + '</button>';
+    }).join('') + '</div>' });
+    if (!BANK[sec]) loadBank(sec, function (ok) { if (ok && $('.ls-rows')) openLessons(sec); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#layer [data-lv]'); if (!b || !window.IsatLessons) return;
+    var id = IsatLessons.play(b); P.lw = P.lw || {}; P.lw[id] = tday(); P.sync.dirty = true; save();
+  });
+
+  /* =================================================================== Shorts (js/shorts.js) */
+  // The full-screen swipe feed. It reads and writes the same progress as Practice through this small API.
+  var SHORTS_API = {
+    P: function () { return P; }, save: save, rec: rec, status: status, isRight: isRight, keyText: keyText, loadBank: loadBank, qs: qs, qAt: qAt,
+    skillTable: skillTable, isDue: isDue, dueKeys: dueKeys, deckAfter: deckAfter, tday: tday, renderMath: renderMath, esc: esc, toast: toast,
+    maybeSync: maybeSync, SEC: SEC, DIFF: DIFF,
+    drill: function (sec, sk) { startDrill(sec, [sk]); },
+    closed: function () { if ($('#pwResume') || $('#pwWeak')) paintPw(); }
+  };
+  function openShorts() {
+    closeLayer();
+    if (!P.user) return screenWelcome();
+    if (!window.IsatShorts) { toast('Shorts didn’t load. Check your connection and try again.', 'warn'); return; }
+    IsatShorts.open(SHORTS_API);
+  }
   function showExplanation() { var r = rec(P.sec, curQ().n, true); r.showX = true; save(); paintFeedback(); }
   function paintCheckBtn() { var b = $('#checkBtn'); if (b) b.disabled = !view.pendingAnswer; }
   // Question time stops once the question is finished; session time keeps going.
@@ -1405,6 +1487,11 @@
       case 'sk-start': if (skSel.on.length) startDrill(skSel.sec, skSel.on); break;
       case 'drill-end': P.f.sks = []; save(); paintMap(); paintBottom(); paintQuestion(); toast('Showing all questions again.', 'ok'); break;
       case 'deck': startDeck(t.getAttribute('data-sec') || P.sec); break;
+      case 'shorts': openShorts(); break;
+      case 'lessons': openLessons(P.sec); break;
+      case 'ls-sec': openLessons(t.getAttribute('data-sec')); break;
+      case 'lesson': closeLayer(); openLesson(t.getAttribute('data-sec'), t.getAttribute('data-sk')); break;
+      case 'ls-practice': lsPractice(); break;
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
       case 'dm-share': openSend(); break;
@@ -1560,6 +1647,12 @@
       var dsec = dueKeys(P.sec).length ? P.sec : dueKeys('rw').length ? 'rw' : dueKeys('math').length ? 'math' : '';
       if (dsec && P.user) return startDeck(dsec);
       screenWelcome(); toast(dsec ? 'Start practicing first, then open your mistake deck.' : 'Nothing due in your mistake deck today. Today’s misses come back tomorrow.', 'info', 4500);
+      return;
+    }
+    // practice.html?shorts=1 opens Shorts over the start screen.
+    if (/[?&]shorts=1(?:&|$)/.test(location.search)) {
+      try { history.replaceState(null, '', 'practice.html'); } catch (e) { }
+      screenWelcome(); if (P.user) openShorts();
       return;
     }
     // practice.html?sec=rw|math (links from Home's weak spots) opens that section.

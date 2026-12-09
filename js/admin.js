@@ -164,7 +164,7 @@
           metric('Community', num(t.posts) + ' posts', num(t.comments) + ' comments') +
           metric('New accounts', num(sum('joined')), 'in the last 7 days') +
         '</section>' +
-        dailyHTML(r[2]) + playHTML(r[3]) +
+        dailyHTML(r[2]) + playHTML(r[3]) + lessonsHTML() +
         '<div class="two">' +
           '<div class="panel"><h3>Active students per day</h3><div class="box">' + bars(days, 'active', dlabel) + '</div></div>' +
           '<div class="panel"><h3>Mocks finished per day</h3><div class="box">' + bars(days, 'mocks', dlabel) + '</div></div>' +
@@ -173,6 +173,7 @@
         '</div>' +
         (last ? '<div class="panel"><h3>Latest mock: ' + esc(mockName(last.test)) + ' <a class="tl" href="#mock=' + encodeURIComponent(last.test) + '">Open its results</a></h3>' + mocksTable([last]) + '</div>' : '') +
         '<p class="foot">Hover a bar to see its day and number.</p>', 'overview');
+      checkLessons(false);
     }, function (e) { failed(e, 'overview'); });
   }
 
@@ -185,6 +186,30 @@
         metric('Group challenges', num(x.gc_week), num(x.gc_plays_week) + ' finished plays this week') +
         metric('Friend streaks', num(x.fs_on), x.fs_best ? 'longest is ' + num(x.fs_best) + (x.fs_best === 1 ? ' day' : ' days') : 'none going yet') +
       '</section>';
+  }
+  // Lesson videos (js/lessons-data.js, from build/lessons/approved.json). Each one is checked with YouTube (js/lesson.js);
+  // students never see a video that was removed or can't be embedded any more, and this lists the ones to replace.
+  function lessonsHTML() { return window.IsatLessons && IsatLessons.any() ? '<h2 class="ad-h2">Lesson videos</h2><div class="panel" id="adLessons"><p class="sub">Checking the videos…</p></div>' : ''; }
+  function checkLessons(fresh) {
+    var box = document.getElementById('adLessons'); if (!box) return;
+    var L = IsatLessons, all = [], dead = [], unk = 0, at = 0, left;
+    L.skills().forEach(function (sk) { L.of(sk).forEach(function (v, i) { all.push({ sk: sk, i: i, id: v.id }); }); });
+    left = all.length;
+    var paint = function () {
+      var bad = {}; dead.forEach(function (d) { bad[d.sk] = 1; });
+      var n = Object.keys(bad).length;
+      box.innerHTML = (dead.length ? '<p><b>' + n + (n === 1 ? ' lesson needs' : ' lessons need') + ' a new video.</b></p><ul>' + dead.map(function (d) { return '<li>' + esc(d.sk) + ' · video ' + (d.i + 1) + ' (' + esc(d.id) + ')</li>'; }).join('') + '</ul>'
+          : '<p>All ' + all.length + ' videos in ' + L.skills().length + ' lessons play.</p>') +
+        (unk ? '<p class="sub">' + unk + ' couldn’t be checked: YouTube didn’t answer.</p>' : '') +
+        '<p class="sub">Students never see a video that was removed or can’t be embedded any more. <a href="#" class="tl" id="adLsAgain">Check again</a></p>';
+      document.getElementById('adLsAgain').onclick = function (e) { e.preventDefault(); box.innerHTML = '<p class="sub">Checking the videos…</p>'; checkLessons(true); };
+    };
+    var next = function () {
+      if (at >= all.length) return;
+      var v = all[at++];
+      L.check(v.id, function (st) { if (st === 'dead') dead.push(v); else if (!st) unk++; if (--left === 0) paint(); else next(); }, fresh);
+    };
+    for (var k = 0; k < 4; k++) next();
   }
   // Today's 10, streaks and reminders (supabase/daily.sql → ds_admin_stats). Empty until that file has been run.
   function dailyHTML(x) {

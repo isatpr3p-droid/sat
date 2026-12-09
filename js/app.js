@@ -1269,7 +1269,7 @@
     }
     var head = '<div class="rq-meta"><span class="status ' + (ok ? 'ok' : ans ? 'bad' : 'om') + '">' + (ok ? I.check + ' Correct' : ans ? I.cross + ' Incorrect' : '— Omitted') + '</span><span class="chip">' + esc(q.domain) + '</span>' + (q.skill ? '<span class="chip">' + esc(q.skill) + '</span>' : '') + '</div>';
     var body = head + (q.passage ? '<div class="passage boxed">' + q.passage + '</div>' : '') + '<div class="prompt">' + q.prompt + '</div>' + choices +
-      '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.explanation + '</div></div>' +
+      '<div class="explain"><b>' + I.spark + ' Explanation</b>' + (window.IsatSolve ? IsatSolve.btn(q.explanation, { sec: /^m/.test(st) ? 'math' : 'rw', choices: q.type === 'mcq' ? q.choices : null, title: q.skill || q.domain || '' }) : '') + '<div>' + q.explanation + '</div></div>' +
       (PREVIEW ? '' : '<div class="ask-ai"><button class="btn primary" data-action="ask-ai">' + I.spark + (ok ? ' Ask isatprep AI about this' : ' Ask isatprep AI why') + '</button></div>');
     modal({
       title: esc(info.short) + ' · Question ' + (i + 1),

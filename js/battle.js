@@ -299,6 +299,8 @@
     secs.forEach(function (s) { loadBank(s, function (ok) { okAll = okAll && ok; if (--left === 0) cb(okAll); }); });
   }
   function qOf(item) { return (BANK[item.sec] || [])[item.n - 1]; }
+  // "Watch the solution" (js/solve.js): the explanation played as steps
+  function svBtn(q, sec) { return window.IsatSolve && q && q.x ? IsatSolve.btn(q.x, { sec: sec, choices: q.t === 'mcq' ? q.c : null, title: q.sk || '' }) : ''; }
 
   /* =================================================================== player profile (this device for now; moves to the account later) */
   function cleanNick(s) {
@@ -1284,7 +1286,7 @@
       '<div class="rc-side' + (r.ok ? ' ok' : ' bad') + '">' + meFace(32) + '<div><small>You · ' + (r.a == null ? 'time ran out' : fmtS(r.ms)) + '</small>' + you + (r.combo >= 2 ? '<span class="rc-combo">🔥 ×' + r.combo + '</span>' : '') + '</div><b class="rc-pts">+' + r.pts + '</b></div>' +
       '<div class="rc-side opp' + (pend ? ' wait' : r.bot.ok ? ' ok' : ' bad') + '">' + oppFace(32) + '<div><small>' + on + (pend ? '' : ' · ' + (oppLate ? 'time ran out' : fmtS(r.bot.ms))) + '</small>' + bres + (r.bot.combo >= 2 ? '<span class="rc-combo">🔥 ×' + r.bot.combo + '</span>' : '') + '</div><b class="rc-pts">' + (pend ? '…' : '+' + r.bot.pts) + '</b></div>' +
       '</div>' +
-      (view.showX ? '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>' : '') +
+      (view.showX ? '<div class="explain"><b>' + I.spark + ' Explanation</b>' + svBtn(q, it.sec) + '<div>' + q.x + '</div></div>' : '') +
       '<div class="fb-actions">' + (view.showX ? '' : '<button class="btn ghost" data-action="show-x">' + I.spark + ' Show explanation</button>') +
       '<button class="gbtn" data-action="next-q">' + (last ? I.trophy + ' See results' : 'Next question ' + I.chevRight) + '</button></div>';
     renderMath(box);
@@ -1484,7 +1486,7 @@
     }).join('') + '</div>' : '<div class="spr-review"><div><small>Your answer</small><b class="' + (r.ok ? 'ok' : r.a ? 'bad' : 'om') + '">' + esc(r.a || '—') + '</b></div><div><small>Correct answer</small><b class="ok">' + esc(keyText(sec, q)) + '</b></div></div>';
     modal({ title: 'Question ' + (k + 1) + ' · ' + SEC[sec].short, cls: 'wide review-modal',
       body: '<div class="rq-meta"><span class="dtag ' + q.d.toLowerCase() + '"><i></i>' + DIFF[q.d] + '</span><span class="chip">' + esc(q.sk) + '</span></div>' + (q.p ? '<div class="passage boxed">' + q.p + '</div>' : '') + '<div class="prompt">' + q.q + '</div>' + ch +
-        '<div class="explain"><b>' + I.spark + ' Explanation</b><div>' + q.x + '</div></div>',
+        '<div class="explain"><b>' + I.spark + ' Explanation</b>' + svBtn(q, sec) + '<div>' + q.x + '</div></div>',
       actions: (sec === 'math' ? [{ label: I.calc + ' Desmos', action: 'rev-calc', kind: 'ghost calc-btn' }] : []).concat([{ label: 'Close', action: 'layer-close', kind: 'primary' }]) });
   }
   function resumeBattle() {
