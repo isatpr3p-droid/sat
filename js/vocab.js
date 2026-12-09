@@ -211,7 +211,8 @@
     return '<section class="bn-card pl-battle"><div class="bn-kick"><span class="bn-live"></span>Battle</div>' +
       '<h2>' + (n ? 'Ready for another round?' : 'Beat a student at SAT questions.') + '</h2>' +
       '<p>Quick Match pairs you with someone at your level, and wins push your rank up. Or send a friend a link.</p>' + chips +
-      '<a class="bn-btn" href="battle.html">' + (n ? 'Play a battle' : 'Start a battle') + ' <span aria-hidden="true">→</span></a></section>';
+      '<a class="bn-btn" href="battle.html">' + (n ? 'Play a battle' : 'Start a battle') + ' <span aria-hidden="true">→</span></a>' +
+      '<a class="pl-sun" href="sunday.html"><span class="pl-sun-i" aria-hidden="true">🏆</span><span class="pl-sun-t"><b>Sunday tournament</b><small>Every Sunday at 20:00 Tashkent. Sign up from Friday.</small></span><span aria-hidden="true">→</span></a></section>';
   }
 
   /* ------------------------------------------------------------ word list + saved words */

@@ -899,7 +899,7 @@
       if (r.s !== 'ok' && r.s !== 'okr') r.s = (r.wrongOnce || r.tout) ? 'okr' : 'ok';
       if (r.first == null) r.first = 'ok';
       r.last = 'ok'; r.rev = true; r.gave = false; r.showX = false; P.streak++; if (P.streak > P.best) P.best = P.streak;
-      if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, (r.wr || []).length ? 0 : 1);   // counts toward the day's streak (10 a day)
+      if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, (r.wr || []).length ? 0 : 1, 0, q.sk);   // counts toward the day's streak (10 a day) and the week's skills
       deckAfter(r, !(r.wr || []).length);
     } else {
       r.wrongOnce = true; if (r.first == null) r.first = 'bad';
@@ -918,7 +918,7 @@
   }
   function reveal() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, true);
-    if (!r.rev) if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0);
+    if (!r.rev) if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0, 0, q.sk);
     deckAfter(r, false);
     addTime(r); r.rev = true; r.gave = true; r.showX = true; if (!r.last) r.last = 'bad';
     if (r.s !== 'ok' && r.s !== 'okr' && r.s !== 'to') r.s = 'bad'; if (r.first == null) r.first = 'bad';
@@ -926,7 +926,7 @@
   }
   function timeUp() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, true); if (r.rev || r.tout) return;
-    addTime(r); r.tout = true; r.rl = 0; r.m = 'rush'; r.when = now(); if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0); deckAfter(r, false);
+    addTime(r); r.tout = true; r.rl = 0; r.m = 'rush'; r.when = now(); if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0, 0, q.sk); deckAfter(r, false);
     if (r.s !== 'ok' && r.s !== 'okr') r.s = 'to'; if (r.first == null) r.first = 'to';
     P.streak = 0; P.sync.dirty = true; save(); refresh(q);
     maybeSync(); checkSectionComplete(sec);

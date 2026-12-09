@@ -1,0 +1,72 @@
+/* isatprep · Sunday tournament (sunday.html, js/sunday.js). Builds on css/today.css (the question screen, grid, board and
+   review are the same as Today's 10) with the countdown, the podium, the cut line on the live board and the sprint's ghosts. */
+.sn .t10-grid.sn-n5 { grid-template-columns: repeat(5, 1fr); }
+.sn .t10-grid.sn-n15 { grid-template-columns: repeat(15, 1fr); }
+.sn .t10-grid.big.sn-n5 { max-width: 250px; }
+.sn .t10-grid.big.sn-n15 { max-width: 460px; gap: 5px; }
+.sn .t10-grid.big.sn-n15 i { border-radius: 6px; }
+.sn .t10-grid.bar.sn-n5 { max-width: 220px; }
+.sn .t10-grid.sm.sn-n5 { width: 62px; gap: 3px; }
+.sn .t10-grid.sm.sn-n15 { width: 120px; gap: 2px; }
+
+/* countdown */
+.sn-count { display: flex; flex-direction: column; gap: 2px; margin: 18px 0 4px; }
+.sn-count small { font-size: 13px; font-weight: 500; color: var(--soft); }
+.sn-count b { font-size: clamp(44px, 9vw, 64px); line-height: 1; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.sn-count.sm b { font-size: 34px; }
+.sn-hero .bn-chips { margin: 0; padding: 14px 0 18px; }
+.sn-hero .bn-btn { width: 100%; max-width: 420px; }
+.sn .t10-small b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* how it works */
+.sn-rules ul { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+.sn-rules li { position: relative; padding: 9px 0 9px 34px; border-top: 1px solid var(--hair); color: var(--soft); font-size: 14.5px; }
+.sn-rules li:first-child { border-top: 0; }
+.sn-rules li::before { counter-increment: r; content: counter(r); position: absolute; left: 0; top: 9px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--tile); color: var(--ink); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+/* podium */
+.sn-pod { list-style: none; margin: 16px 0 6px; padding: 0; display: grid; gap: 8px; }
+.sn-pod li { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--tile); }
+.sn-pod li b { grid-row: span 2; font-size: 30px; line-height: 1; text-align: center; }
+.sn-pod li span { font-weight: 700; font-size: 18px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-pod li small { color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sn-pod li.p1 { background: linear-gradient(135deg, #fbf1d2, #f3e2a6); }
+.sn-pod li.p2 { background: linear-gradient(135deg, #f1f2f4, #dfe2e7); }
+.sn-pod li.p3 { background: linear-gradient(135deg, #f7e6d8, #ebcfb6); }
+[data-theme="dark"] .sn-pod li.p1 { background: linear-gradient(135deg, #3a3118, #4a3d17); }
+[data-theme="dark"] .sn-pod li.p2 { background: linear-gradient(135deg, #2a2c30, #363940); }
+[data-theme="dark"] .sn-pod li.p3 { background: linear-gradient(135deg, #3a2b20, #47331f); }
+.sn-pod li.mine { box-shadow: 0 0 0 2px var(--acc); }
+.sn-pod.sm { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; }
+.sn-pod.sm li { display: flex; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--tile); }
+.sn-pod.sm li b { font-size: 18px; }
+.sn-pod.sm li span { font-size: 14px; font-weight: 600; }
+.sn-you { margin: 12px 0 0 !important; color: var(--ink) !important; font-size: 15.5px; }
+.sn-you b { display: block; font-weight: 600; color: var(--acc); margin-top: 4px; }
+.sn-board li em.sn-r { width: auto; }
+
+/* the live board's cut line */
+.sn-board li.sn-cut { border-bottom: 1.5px dashed color-mix(in srgb, var(--red) 60%, transparent); }
+.sn-board li.sn-cut + li { border-top-color: transparent; }
+.sn-board li em { width: 62px; }
+
+/* ghost rematch */
+.sn-rematch h3 { margin: 6px 0 4px; font-size: 20px; letter-spacing: -.02em; }
+.sn-rematch .bn-btn { margin-top: 14px; max-width: 420px; }
+
+/* review headings per round */
+.sn-rh { margin: 14px 0 2px !important; font-size: 13px; font-weight: 600; color: var(--acc) !important; }
+.sn-rh:first-of-type { margin-top: 0 !important; }
+
+/* playing: the round's clock counts down; the sprint shows its ghosts */
+.sn-clock { font-size: 17px; color: var(--ink); }
+.sn-clock.low { color: var(--red); }
+.sn-ghosts { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
+.sn-ghosts span { background: var(--tile); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
+.sn-ghosts span.ahead { background: var(--warnbg); color: var(--warn); }
+.sn-ghosts span.behind { background: var(--accbg); color: var(--acc); }
+
+/* phones: the bottom tabs sit under the page, so the answer bar rides above them (as on Today's 10) */
+@media (max-width: 899px) { body.hub[data-page="sunday"] .t10-foot { bottom: calc(64px + env(safe-area-inset-bottom)); padding-bottom: 12px; } }
+.sn-count.sm { margin-bottom: 18px; }

@@ -149,7 +149,8 @@
   /* ------------------------------------------------------------------ Overview */
   function overview() {
     loading('overview');
-    Promise.all([rpc('ad_overview'), rpc('ad_mocks'), rpc('ds_admin_stats').then(null, function () { return null; }), rpc('ph_admin_stats').then(null, function () { return null; })]).then(function (r) {
+    Promise.all([rpc('ad_overview'), rpc('ad_mocks'), rpc('ds_admin_stats').then(null, function () { return null; }), rpc('ph_admin_stats').then(null, function () { return null; }),
+      rpc('tn_admin_stats').then(null, function () { return null; })]).then(function (r) {
       var o = r[0], t = o.totals, days = o.days || [], mocks = r[1] || [];
       var last = mocks.slice().sort(function (a, b) { return (mockOf(b.test) || {}).n - (mockOf(a.test) || {}).n; })[0];
       var sum = function (k) { return days.slice(-7).reduce(function (s, x) { return s + (+x[k] || 0); }, 0); };
@@ -164,7 +165,7 @@
           metric('Community', num(t.posts) + ' posts', num(t.comments) + ' comments') +
           metric('New accounts', num(sum('joined')), 'in the last 7 days') +
         '</section>' +
-        dailyHTML(r[2]) + playHTML(r[3]) + lessonsHTML() +
+        dailyHTML(r[2]) + playHTML(r[3]) + sundayHTML(r[4]) + lessonsHTML() +
         '<div class="two">' +
           '<div class="panel"><h3>Active students per day</h3><div class="box">' + bars(days, 'active', dlabel) + '</div></div>' +
           '<div class="panel"><h3>Mocks finished per day</h3><div class="box">' + bars(days, 'mocks', dlabel) + '</div></div>' +
@@ -185,6 +186,17 @@
         metric('Recorded runs', num(x.ghosts), 'ghosts to play against') +
         metric('Group challenges', num(x.gc_week), num(x.gc_plays_week) + ' finished plays this week') +
         metric('Friend streaks', num(x.fs_on), x.fs_best ? 'longest is ' + num(x.fs_best) + (x.fs_best === 1 ? ' day' : ' days') : 'none going yet') +
+      '</section>';
+  }
+  // The Sunday tournament (supabase/phase4.sql → tn_admin_stats). Hidden until that file has been run.
+  function sundayHTML(x) {
+    if (!x) return '';
+    var kind = function (k) { return k === 'sprint' ? 'a sprint' : k === 'cup' ? 'the full tournament' : 'nobody played'; };
+    return '<h2 class="ad-h2">Sunday tournament</h2><section class="metrics ad-m4">' +
+        metric('Signed up', num(x.signed), 'for Sunday ' + esc(x.next_day) + (x.status === 'live' ? ' · live now' : x.status === 'done' ? ' · over' : '')) +
+        metric('Last Sunday', x.last_day ? num(x.last_players) : '—', x.last_day ? esc(x.last_day) + ', ' + kind(x.last_kind) : 'none yet') +
+        metric('Champions', num(x.champs), 'different winners so far') +
+        metric('League this week', num(x.recap_week), 'players kept for Monday’s recap') +
       '</section>';
   }
   // Lesson videos (js/lessons-data.js, from build/lessons/approved.json). Each one is checked with YouTube (js/lesson.js);

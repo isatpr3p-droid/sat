@@ -362,14 +362,15 @@
     var mocks = '<section class="bn-card ring full"><div class="bn-head"><h3>Your mocks</h3><small>' + done.length + ' of ' + list.length + ' done</small><a href="mocks.html">See all</a></div>' +
       mockTable(list.slice().reverse().slice(0, 5)) + '</section>';
 
-    var t10 = t10Card();
+    var t10 = t10Card(), tn = tnCard() || '<div id="tnHome" hidden></div>', rcp = recapCard() || '<div id="wkHome" hidden></div>';
     var cards = gst
-      ? t10 + today + tiles + aiCard() + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
-      : t10 + today + tiles + aiCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
+      ? rcp + t10 + tn + today + tiles + aiCard() + unlockCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + (done.length ? hist + wk : '')
+      : rcp + t10 + tn + today + tiles + aiCard() + '<div id="rkHome"></div><div id="rkTalk"></div>' + hist + wk + mocks;
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('home') +
       '<h1 class="hello">' + greet() + (nm ? ', ' + esc(nm) : '') + '.<span>' + sub + '</span></h1>' +
       '<div class="bento">' + cards + '</div>' +
       '<p class="foot">' + (ACC() ? 'Your progress is saved to your account.' : 'Your progress is saved on this device.') + '</p></div>';
+    tnLoad(); recapLoad();
     if (window.IsatRanks) { IsatRanks.homeCard(document.getElementById('rkHome')); IsatRanks.talkCard(document.getElementById('rkTalk')); tour(); }
     carry();
   }
@@ -405,6 +406,58 @@
       '<span class="bn-t10-g" role="img" aria-label="' + (mine ? right + ' of 10 right' : played ? 'Played today' : 'Not played yet') + '">' + cells + '</span>' +
       '<span class="bn-btn sm">' + cta + ' <span aria-hidden="true">→</span></span></a>';
   }
+  // ---- Phase 4 (supabase/phase4.sql). The Sunday tournament card shows from Friday (signups open) to Sunday night (results);
+  // "Your week" (js/recap.js) shows on Mondays, or with home.html?week=1.
+  var TN = null, TNOFF = 0, tnAt = 0, RC = null, rcAt = 0;
+  function tzWeekday() { try { return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(new Date()); } catch (e) { return ''; } }
+  function ord(n) { var s = ['th', 'st', 'nd', 'rd'], x = n % 100; return n + (s[(x - 20) % 10] || s[x] || s[0]); }
+  function tnCard() {
+    var t = TN; if (!t || !ACC() || (t.status === 'open' && !t.join) || t.kind === 'none') return '';
+    var m = t.me || {}, h3, p, btn = '<span class="bn-btn sm">Open <span aria-hidden="true">→</span></span>', kick = 'Sunday tournament · ' + fmtDay(t.day) + ', 20:00';
+    if (t.status === 'open') {
+      h3 = 'Starts in <b class="mono" data-until="' + (Date.parse(t.starts) - TNOFF) + '">' + countdown(Date.parse(t.starts) - TNOFF - now()) + '</b>';
+      p = (t.signed ? 'You’re in. ' : '') + '3 rounds of 5 questions, the same for everyone. The bottom half drops out each round. ' + (t.n ? t.n + (t.n === 1 ? ' player' : ' players') + ' signed up.' : 'Be the first to sign up.');
+      btn = t.signed ? '<span class="bn-btn sm light">You’re in ✓</span>' : '<button class="bn-btn sm" type="button" data-tn="join">Sign me up</button>';
+    } else if (t.status === 'live') {
+      kick = 'Sunday tournament · live now';
+      var at = Date.parse(t.round_at) - TNOFF, ends = Date.parse(t.round_ends) - TNOFF, brk = t.kind !== 'sprint' && at > now();
+      h3 = t.kind === 'sprint' ? 'The Sunday sprint is on.' : brk ? (t.round === 3 ? 'The final' : 'Round ' + t.round) + ' starts in <b class="mono" data-until="' + at + '">' + countdown(at - now()) + '</b>'
+        : (t.round === 3 ? 'The final is on.' : 'Round ' + t.round + ' of 3 is on.') + '<b hidden data-until="' + ends + '"></b>';
+      p = t.kind === 'sprint' ? (t.signed ? 'Fewer than 4 signed up, so it’s a sprint: 15 questions against the clock and the ghosts.' : t.join ? 'Fewer than 4 signed up, so it’s a sprint. You can still join until 21:00.' : 'Fewer than 4 signed up, so it’s a sprint. Watch how it ends.')
+        : !t.signed ? 'Signups closed at 20:00. Watch who drops out.' : m.out ? 'You’re out, but you can watch the rest.' : 'You’re still in. Go!';
+      btn = '<span class="bn-btn sm">' + (t.signed && !m.out ? 'Play' : t.kind === 'sprint' && t.join ? 'Join' : 'Watch') + ' <span aria-hidden="true">→</span></span>';
+    } else {
+      h3 = m.place ? 'You finished ' + ord(m.place) + '.' : 'The results are in.';
+      p = m.award === 'champ' ? 'You’re the Sunday champion! 🏆' : m.award === 'top3' ? 'Top 3! The badge is on your profile.' : m.award === 'sprint' ? 'You won the sprint! ⚡' : 'See who won. The next one is next Sunday.';
+      btn = '<span class="bn-btn sm light">See the results</span>';
+    }
+    return '<a class="bn-card bn-sun full' + (t.status === 'live' ? ' live' : '') + '" id="tnHome" href="sunday.html"><div class="bn-sun-l"><div class="bn-kick">' + kick + '</div><h3>' + h3 + '</h3><p>' + p + '</p></div>' + btn + '</a>';
+  }
+  function tnPaint() { var el = document.getElementById('tnHome'); if (el) el.outerHTML = tnCard() || '<div id="tnHome" hidden></div>'; tickClocks(); }
+  function tnLoad() {
+    if (!ACC() || !IsatAccount.rpc || Date.now() - tnAt < 5000) return;
+    var wd = tzWeekday(); if (wd !== 'Fri' && wd !== 'Sat' && wd !== 'Sun') return;
+    tnAt = Date.now();
+    IsatAccount.rpc('tn_get', { p_lite: true }).then(function (d) { TN = d; TNOFF = Date.parse(d.now) - Date.now(); tnPaint(); }, function () { });
+  }
+  function recapCard() { return RC && window.IsatRecap ? IsatRecap.cardHTML(RC) : ''; }
+  function recapLoad() {
+    var force = /[?&]week=1(&|$)/.test(location.search);
+    if (!ACC() || !window.IsatRecap || (!force && tzWeekday() !== 'Mon') || Date.now() - rcAt < 60000) return;
+    rcAt = Date.now();
+    IsatRecap.get().then(function (d) {
+      if (!IsatRecap.worth(d)) return;
+      RC = d; var el = document.getElementById('wkHome'); if (el) el.outerHTML = recapCard();
+      if (force) IsatRecap.open(RC, 0);
+    }, function () { });
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-tn],#wkHome'); if (!b) return;
+    ev.preventDefault();
+    if (b.id === 'wkHome') { if (RC) IsatRecap.open(RC, 0); return; }
+    b.disabled = true; b.textContent = 'Signing you up…';
+    IsatAccount.rpc('tn_join').then(function (d) { TN = d; tnPaint(); }, function () { b.disabled = false; b.textContent = 'Sign me up'; location.href = 'sunday.html'; });
+  });
   // The streak tile: the server's count once it has answered (a day = Today's 10, 10 Practice answers, a battle or a mock)
   function streakTile() {
     var s = stNow(), sk = HS.sk, n = s ? s.streak : sk.n, txt;
@@ -563,6 +616,7 @@
         (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
         (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
       '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
+    if (ACC() && window.IsatNav && IsatNav.awards) IsatNav.awards(document.querySelector('.idrow'), null);
     // Profile and message settings (pf_settings in supabase/profiles.sql). data-invert: the switch shows the opposite of the stored value.
     var sws = document.querySelectorAll('[data-pf]');
     if (sws.length) {

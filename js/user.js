@@ -117,6 +117,7 @@
       document.title = (CFG.brand || 'isatprep') + ' · ' + (p.battle_only ? p.battle.nick : (p.name || '@' + p.username));
       $app.innerHTML = profileHTML(p);
       if (!p.self && !p.battle_only && p.id) friendStreak(p);
+      if (!p.battle_only && p.id && window.IsatNav && IsatNav.awards) IsatNav.awards(document.querySelector('.pp-head .idrow'), p.id);
     }, function (e) { $app.innerHTML = '<div class="wrap">' + header('community') + '<a class="cm-back" href="user.html">← People</a><p class="empty">' + esc(errText(e)) + '</p></div>'; });
   }
 

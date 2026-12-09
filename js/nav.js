@@ -15,7 +15,7 @@
   ];
   var RANKS_ICON = '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>';
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play',
+  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
   // This page is the chat dock's frame (messages.html?dock=1 inside another page): no tabs, no icons, no dock of its own.
@@ -332,7 +332,19 @@
     IsatAccount.rpc('act_me', {}).then(stSet, function () { });
   }
   var actQ = { n: 0, ok: 0, ms: 0 }, actT = 0;
-  function act(kind, n, ok, ms) {
+  // The week's skills for the Monday recap (js/recap.js): first-try right / answered, per skill, per Tashkent week (its Monday).
+  var WK = 'isatprep:practice:wk';
+  function wkMonday(day) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+  function tally(sk, ok) {
+    try {
+      var T = JSON.parse(localStorage.getItem(WK) || '{}') || {}, w = wkMonday(tzDay()), W = T[w] = T[w] || {}, x = W[sk] = W[sk] || [0, 0];
+      x[0] += ok ? 1 : 0; x[1]++;
+      Object.keys(T).sort().slice(0, -12).forEach(function (k) { delete T[k]; });
+      localStorage.setItem(WK, JSON.stringify(T));
+    } catch (e) { }
+  }
+  function act(kind, n, ok, ms, sk) {
+    if (kind === 'q' && sk) tally(String(sk).slice(0, 90), ok);
     if (!accountsOn() || !IsatAccount.rpc) return;
     if (kind === 'q') {
       actQ.n += n || 1; actQ.ok += ok || 0; actQ.ms += ms || 0; clearTimeout(actT);
@@ -445,7 +457,23 @@
   if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); }
 
+  // Sunday tournament badges and the week's gold / silver / bronze frame on a profile (supabase/phase4.sql → tn_awards_of).
+  // box: the profile's .idrow (avatar + name); tg: their Telegram id, or null for your own.
+  function awards(box, tg) {
+    if (!box || !accountsOn() || !IsatAccount.rpc) return;
+    IsatAccount.rpc('tn_awards_of', { p_id: tg == null ? null : tg }).then(function (a) {
+      if (!a || !box.isConnected) return;
+      var av = box.querySelector('.me.big'), chips = [];
+      if (av && a.frame) { av.classList.add('fr-' + a.frame); av.setAttribute('title', { gold: 'Sunday champion this week', silver: '2nd in this week’s Sunday tournament', bronze: '3rd in this week’s Sunday tournament' }[a.frame]); }
+      if (a.champ) chips.push('<span class="aw aw-champ">🏆 Sunday champion' + (a.champ > 1 ? ' ×' + a.champ : '') + '</span>');
+      if (a.top3) chips.push('<span class="aw aw-top3">🏅 Sunday top 3' + (a.top3 > 1 ? ' ×' + a.top3 : '') + '</span>');
+      if (a.sprint) chips.push('<span class="aw aw-sprint">⚡ Sprint winner' + (a.sprint > 1 ? ' ×' + a.sprint : '') + '</span>');
+      if (!chips.length || box.querySelector('.aw-row')) return;
+      var row = document.createElement('div'); row.className = 'aw-row'; row.innerHTML = chips.join('');
+      var h = box.querySelector('h1'); if (h) h.insertAdjacentElement('afterend', row); else box.appendChild(row);
+    }, function () { });
+  }
   window.IsatNav = { show: show, tabs: TABS, refreshBadge: refreshBadge, alert: alertMsg, chime: chime, soundOn: soundOn, setSound: setSound, place: placeIcon,
     places: places, paintRank: function () { if (!IN_DOCK) paintRk(true); },
-    act: act, streak: stNow, setStreak: stSet };
+    act: act, streak: stNow, setStreak: stSet, awards: awards, wkMonday: wkMonday, tzDay: tzDay };
 })();

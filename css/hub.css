@@ -326,3 +326,47 @@ a.bn-stat:hover { background: var(--fog); }
   .bn-t10 { grid-template-columns: minmax(0, 1fr) 240px auto; align-items: center; gap: 24px; }
   .bn-t10 .bn-btn { justify-self: end; }
 }
+
+/* ---------- Phase 4 (supabase/phase4.sql): the Sunday tournament card and "Your week" on Home, badges on profiles */
+.bn-sun { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; color: inherit; text-decoration: none; transition: box-shadow .2s, transform .15s; }
+.bn-sun:hover { box-shadow: var(--sh-panel), 0 0 0 1px var(--hair); }
+.bn-sun h3 { margin: 6px 0 2px; font-size: clamp(20px, 2.2vw, 24px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.bn-sun h3 b { font-variant-numeric: tabular-nums; }
+.bn-sun p { max-width: 58ch; }
+.bn-sun .bn-btn { justify-self: stretch; }
+.bn-sun.live .bn-kick::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: snPulse 1.4s ease-in-out infinite; }
+@keyframes snPulse { 50% { opacity: .3; } }
+.bn-wk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 18px; align-items: center; width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.bn-wk .bn-btn { grid-column: 1 / -1; }
+.bn-wk-pile { position: relative; width: 58px; height: 88px; margin: 4px 6px 4px 2px; }
+.bn-wk-pile i { position: absolute; inset: 0; border-radius: 12px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .35); }
+.bn-wk-pile i:nth-child(1) { background: #0d0d0c; transform: rotate(-9deg) translate(-4px, 2px); }
+.bn-wk-pile i:nth-child(2) { background: #fff3e6; transform: rotate(5deg) translate(4px, 0); }
+.bn-wk-pile i:nth-child(3) { background: #0f5c3e; }
+.bn-wk-pile i:nth-child(3)::after { content: ""; position: absolute; left: 10px; right: 18px; bottom: 14px; height: 18px; border-radius: 5px; background: rgba(255, 255, 255, .85); }
+.bn-wk-l { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bn-wk-h { font-size: clamp(19px, 2.2vw, 23px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.bn-wk-p { color: var(--soft); }
+@media (min-width: 760px) {
+  .bn-sun { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; }
+  .bn-sun .bn-btn { justify-self: end; }
+  .bn-wk { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .bn-wk .bn-btn { grid-column: auto; }
+}
+.aw-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.aw { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600; background: var(--tile); white-space: nowrap; }
+.aw-champ { background: #fbf1d2; color: #6f5200; }
+.aw-top3 { background: #eef0f3; color: #474d57; }
+.aw-sprint { background: var(--accbg); color: var(--acc); }
+[data-theme="dark"] .aw-champ { background: #3a3118; color: #f0d27a; }
+[data-theme="dark"] .aw-top3 { background: #2a2c30; color: #c9ced6; }
+.me.big.fr-gold { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #d6a823; }
+.me.big.fr-silver { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #a7aeb8; }
+.me.big.fr-bronze { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #c27c4a; }
+.pl-sun { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--tile); color: inherit; text-decoration: none; transition: background .15s; }
+.pl-sun:hover { background: var(--accbg); }
+.pl-sun-i { font-size: 22px; line-height: 1; }
+.pl-sun-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pl-sun-t b { font-size: 15px; font-weight: 650; }
+.pl-sun-t small { font-size: 13px; color: var(--soft); }
+@media (min-width: 900px) { .pl-sun { max-width: 520px; } }

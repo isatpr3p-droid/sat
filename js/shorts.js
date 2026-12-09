@@ -239,7 +239,7 @@
       r.last = 'bad'; r.wr = [L]; r.gave = true; r.showX = true; P.streak = 0;
     }
     A.deckAfter(r, ok);
-    if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, ok ? 1 : 0);      // counts toward the day's streak (10 a day)
+    if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, ok ? 1 : 0, 0, q.sk);      // counts toward the day's streak (10 a day) and the week's skills
     var S = sh(); S.n++; if (ok) S.ok++;
     P.sync.dirty = true; A.save(); A.maybeSync();
     markChoices(c, L, ok ? L : String(A.keyText(s, q)));
