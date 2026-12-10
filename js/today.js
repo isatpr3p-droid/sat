@@ -323,6 +323,13 @@
   function share() {
     var text = shareText();
     rpc('t10_shared').catch(function () { });
+    // the picture card (js/sharecard.js), with the text version one tap away inside it
+    if (window.IsatShareCard && !CH && view.data && view.data.day) {
+      var st = view.streak || view.data.streak || {};
+      IsatShareCard.open({ kind: 't10', day: view.data.day, marks: view.me.marks, ms: view.me.ms, rank: view.me.rank, n: view.me.n, streak: st.streak || 0,
+        secs: (view.qs || []).map(function (q) { return q.sec; }) }, text);
+      return;
+    }
     if (navigator.share) { navigator.share({ text: text }).catch(function () { }); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied. Paste it anywhere.'); }, function () { toast('Couldn’t copy. Use Send on Telegram.'); });
   }

@@ -391,6 +391,11 @@
     var mine = (v.results || []).filter(function (r) { return r.me; })[0]; if (!mine) return;
     var n = (v.results || []).length, url = location.href.replace(/[?#].*$/, '');
     var text = 'isatprep · Sunday ' + (v.kind === 'sprint' ? 'sprint' : 'tournament') + ' · ' + dayShort(v.day) + '\n' + (MEDAL[mine.place] || '🏁') + ' ' + ord(mine.place) + ' of ' + n + '\n' + url;
+    if (window.IsatShareCard) {      // the picture card (js/sharecard.js), with this text one tap away inside it
+      IsatShareCard.open({ kind: 'sunday', sprint: v.kind === 'sprint', day: v.day, place: mine.place, n: n, reached: mine.reached || 1, pts: mine.pts || 0, ms: mine.ms || 0,
+        marks: mine.marks || '' }, text);
+      return;
+    }
     if (navigator.share) { navigator.share({ text: text }).catch(function () { }); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied. Paste it anywhere.'); }, function () { toast('Couldn’t copy.'); });
   }
