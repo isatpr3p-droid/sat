@@ -258,7 +258,7 @@
     return '<div class="acct-wrap">' + head + '<main class="acct-card" aria-live="polite">' + body + '</main><p class="acct-foot">Unofficial practice. SAT® is a trademark of College Board, which is not affiliated with this site.</p></div>';
   }
   function showGate(state, info) {
-    if (state === 'login') { if (onWelcome()) { hideGate(); return; } return toWelcome(); }   // logging in starts on the landing page
+    if (state === 'login') { if (onWelcome() || guestOn) { hideGate(); return; } return toWelcome(); }   // logging in starts on the landing page (or stays on a guest page)
     if (!gateEl) {
       gateEl = document.createElement('div'); gateEl.className = 'acct-screen'; gateEl.setAttribute('role', 'dialog'); gateEl.setAttribute('aria-modal', 'true');
       document.body.appendChild(gateEl);
@@ -438,9 +438,9 @@
     var fast = canFast();
     if (fast) passGate();
     session().then(function (s) {
-      if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : toWelcome(); }
+      if (!s || (s.user && s.user.is_anonymous)) { remember(null); var pd = pending(); return pd ? waitFor(pd) : asGuest(); }
       return timeout(rpc('acct_me'), 8000).then(function (me) {
-        if (!me) { remember(null); return toWelcome(); }
+        if (!me) { remember(null); return asGuest(); }
         remember(me);
         if (claimDevice(me)) { location.reload(); return; }
         if (!me.member && !isGoogle(me) && needsMember()) return recheck();     // maybe joined since the last check
@@ -460,9 +460,14 @@
     });
   }
 
-  window.IsatGate = function (fn) {
+  // A page that lets signed-out visitors in (Today's 10: the first 3 questions) passes guestFn; it runs instead of the
+  // trip to the landing page. Signing in on that page later runs fn as usual.
+  var guestFn = null, guestOn = false;
+  function asGuest() { if (!guestFn) return toWelcome(); var g = guestFn; guestFn = null; guestOn = true; g(); }
+  window.IsatGate = function (fn, guest) {
     if (!ON) { fn(); return; }
     if (passed) { fn(); return; }
+    if (typeof guest === 'function') guestFn = guest;
     waiting.push(fn);
     if (waiting.length === 1) runGate();
   };

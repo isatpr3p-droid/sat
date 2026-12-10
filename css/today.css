@@ -149,3 +149,12 @@ body.t10-on .isat-dock-pill { display: none; }
 /* group challenges (today.html?c=…) */
 .gc-lead { margin: 10px 0 0; font-weight: 650; font-size: 15px; }
 .t10.gc .t10-board ol li b { min-width: 22px; }
+
+/* Signed out: the first 3 as a taste (js/today.js GUEST) */
+.top > .me.t10-in { width: auto; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; text-decoration: none; }
+@media (max-width: 520px) { .top > .me.t10-in { height: 36px; padding: 0 14px; } }
+.t10-guest h2 { margin: 22px 0 6px; }
+.t10-guest > p:not(.t10-small) { color: var(--soft); margin: 0 0 16px; }
+.t10-guest .t10-share { flex-direction: column; align-items: stretch; }
+.t10-guest .t10-share .bn-btn { width: 100%; justify-content: center; }
+.t10-intro .t10-grid.big + .bn-btn { margin-top: 18px; }

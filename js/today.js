@@ -3,7 +3,9 @@
    (supabase/daily.sql → t10_today); the explanations unlock after the last answer. Right on the first try = green,
    on the second try = yellow, wrong or skipped = red. The result is a shareable grid and a place on the day's board.
    today.html?c=<id> plays a group challenge from Messages the same way (supabase/phase2.sql → gc_*): 5 or 10 questions from
-   the Practice bank, checked on the server, 24 hours for everyone in the group, a board that the chat card mirrors. */
+   the Practice bank, checked on the server, 24 hours for everyone in the group, a board that the chat card mirrors.
+   Signed out, it's a taste: the first 3 questions, checked by t10_guest. The tries are kept on the device (GKEY), and once the
+   visitor signs in, Start plays them again for the account (t10_answer, in the same order), so the set goes on from question 4. */
 (function () {
   'use strict';
   var CFG = window.SAT_CONFIG || {};
@@ -13,6 +15,7 @@
   var view = { data: null, qs: null, xs: null, me: null, picked: null, tried: [], last: null, busy: false, board: null, open: {} };
   var SEC = { rw: 'Reading and Writing', math: 'Math' }, DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
   var TIMER = 0;
+  var GUEST = false, G_N = 3, GKEY = 'isatprep:t10:guest';
   if (!$app || document.body.getAttribute('data-page') !== 'today') return;
   var CH = +((location.search.match(/[?&]c=(\d{1,12})(?:&|$)/) || [])[1] || 0);      // a group challenge
   var BANK_VER = (document.querySelector('meta[name="bank-version"]') || {}).content || '1';
@@ -21,6 +24,10 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rpc(fn, args) { return IsatAccount.rpc(fn, args || {}); }
+  // a guest's tries on today's first 3: { day, log: [[first try, second try?], …], marks }
+  function gGet(day) { try { var g = JSON.parse(localStorage.getItem(GKEY) || 'null'); return g && g.day === day && g.log && g.log.length ? g : null; } catch (e) { return null; } }
+  function gSave() { try { localStorage.setItem(GKEY, JSON.stringify({ day: view.data.day, log: view.glog, marks: view.me.marks })); } catch (e) { } }
+  function gClear() { try { localStorage.removeItem(GKEY); } catch (e) { } }
   function clock(ms) { var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m + ':' + ('0' + (s % 60)).slice(-2); }
   function dayLong(d) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(d + 'T12:00:00Z')); } catch (e) { return d; } }
   function dayShort(d) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00:00Z')); } catch (e) { return d; } }
@@ -32,7 +39,7 @@
     var tabs = (window.IsatNav && IsatNav.tabs) || [], nm = ((window.IsatAccount && IsatAccount.me()) || {}).first_name || '?';
     return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
       '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'home' ? ' class="on"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
-      '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm.charAt(0).toUpperCase()) + '</a></header>';
+      (GUEST ? '<a class="me t10-in" href="welcome.html?next=today.html">Sign in</a>' : '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm.charAt(0).toUpperCase()) + '</a>') + '</header>';
   }
   function renderMath(el) {
     if (!el || !window.renderMathInElement) return;
@@ -81,13 +88,14 @@
     if (!d) body = '<p class="t10-wait">Loading today’s questions…</p>';
     else if (d.none) body = '<section class="bn-card t10-intro"><div class="bn-kick">Today’s 10</div><h2>Not ready yet.</h2><p>Today’s set isn’t out yet. Check back a little later.</p></section>';
     else if (me && me.done) body = doneHTML();
+    else if (GUEST && me && me.idx >= G_N) body = guestEndHTML();
     else if (me && view.qs) body = playHTML();
     else body = introHTML();
-    var playing = me && !me.done && view.qs;
+    var playing = me && !me.done && view.qs && !(GUEST && me.idx >= G_N);
     var hello = playing ? '' : '<h1 class="hello">Today’s 10.<span>' + (me && me.done ? 'Back tomorrow with ten new ones.' : 'The same ten for everyone.') + '</span></h1>';
     $app.innerHTML = '<div class="wrap t10' + (playing ? ' playing' : '') + '">' + header() + hello + body + '</div>';
     document.body.classList.toggle('t10-on', !!playing);
-    if (me && !me.done && view.qs) { renderMath($('.t10-q')); tick(); TIMER = setInterval(tick, 1000); var inp = $('#t10In'); if (inp && matchMedia('(pointer: fine)').matches) inp.focus(); }
+    if (playing) { renderMath($('.t10-q')); tick(); TIMER = setInterval(tick, 1000); var inp = $('#t10In'); if (inp && matchMedia('(pointer: fine)').matches) inp.focus(); }
     if (me && me.done) { renderMath($('.t10-review')); }
   }
   // ---- group challenge screens
@@ -132,14 +140,42 @@
   function introHTML() {
     var d = view.data, st = d.streak || {};
     var parts = d.items.reduce(function (a, it) { a[it.sec] = (a[it.sec] || 0) + 1; return a; }, {});
+    var kick = '<div class="bn-kick">Today’s 10 · ' + esc(dayLong(d.day)) + '</div>', btn = function (t) { return '<button class="bn-btn" type="button" data-act="start"' + (view.busy ? ' disabled' : '') + '>' + (view.busy ? 'Opening…' : t) + ' <span aria-hidden="true">→</span></button>'; };
+    if (GUEST) {
+      return '<section class="bn-card t10-intro">' + kick + '<h2>Try the first 3. No sign-in.</h2>' +
+        '<p>Today’s set: ' + (parts.rw || 0) + ' Reading and Writing, then ' + (parts.math || 0) + ' Math, easy to hard. Answer the first 3 now. Sign in to finish the other 7 and get your place on today’s board.</p>' +
+        cells('', 10, 'big') +
+        '<div class="bn-chips"><span>' + (d.played ? d.played + ' played today' : 'Be the first today') + '</span><span>About 3 minutes</span><span>Free</span></div>' +
+        btn('Try 3 questions') +
+        '<p class="t10-small">Right on the first try is green, on the second try yellow. Have an account? <a href="welcome.html?next=today.html">Sign in</a></p></section>';
+    }
+    var g = gGet(d.day);
+    if (g && !(view.me && (view.me.marks || view.me.done))) {
+      return '<section class="bn-card t10-intro">' + kick + '<h2>Carry on from question ' + (g.log.length + 1) + '.</h2>' +
+        '<p>Your first ' + g.log.length + ' answers are saved: ' + solved(g.marks || '') + ' of ' + g.log.length + ' right. The clock starts when you carry on, and the rest is ' + (10 - g.log.length) + ' questions.</p>' +
+        cells(g.marks || '', 10, 'big') + btn('Carry on') +
+        '<p class="t10-small">One go per day. The clock runs from here to your last answer.</p></section>';
+    }
     return '<section class="bn-card t10-intro"><div class="bn-kick">Today’s 10 · ' + esc(dayLong(d.day)) + '</div>' +
       '<h2>Ten questions. Same for everyone.</h2>' +
       '<p>' + (parts.rw || 0) + ' Reading and Writing, then ' + (parts.math || 0) + ' Math, easy to hard. Right on the first try is green, on the second try yellow.</p>' +
       cells('', 10, 'big') +
       '<div class="bn-chips"><span>' + (d.played ? d.played + ' played today' : 'Be the first today') + '</span><span>About 10 minutes</span>' +
       (st.streak ? '<span class="t10-fire">' + st.streak + '-day streak</span>' : '') + '</div>' +
-      '<button class="bn-btn" type="button" data-act="start"' + (view.busy ? ' disabled' : '') + '>' + (view.busy ? 'Opening…' : 'Start') + ' <span aria-hidden="true">→</span></button>' +
+      btn('Start') +
       '<p class="t10-small">One go per day. The clock runs from Start to your last answer.</p></section>';
+  }
+  // after the guest's third question
+  function guestEndHTML() {
+    var m = view.me.marks, got = solved(m), google = !!(window.IsatAccount && IsatAccount.google);
+    return '<section class="bn-card t10-res t10-guest"><div class="bn-kick">Today’s 10 · your first 3</div>' +
+      '<div class="t10-score"><b>' + got + '<small>/3</small></b><span>' + (got === 3 ? 'A perfect start' : got === 2 ? 'A good start' : 'Seven more to go') + '</span></div>' +
+      cells(m, 10, 'big') +
+      '<h2>Sign in to finish the other 7.</h2>' +
+      '<p>Your 3 answers come with you. Then you get your grid, your place on today’s board and the explanations, and a new set every day.</p>' +
+      '<div class="t10-share">' + (google ? '<button class="bn-btn" type="button" data-acct="google">Continue with Google</button>' : '') +
+      '<button class="bn-btn' + (google ? ' light' : '') + '" type="button" data-acct="login">Log in with Telegram</button></div>' +
+      '<p class="t10-small">Free forever. No card.</p></section>';
   }
   function playHTML() {
     var me = view.me, i = me.idx, q = view.qs[i], it = view.data.items[i], closed = !!view.last;
@@ -161,11 +197,11 @@
     if (closed) fb = { g: '<p class="t10-fb g">Right on the first try.</p>', y: '<p class="t10-fb y">Right on the second try.</p>', r: '<p class="t10-fb r">' + (view.picked ? 'Not this time.' : 'Skipped.') + ' The answer is ' + esc(view.last.key) + '.</p>' }[view.last.mark];
     else if (view.tried.length) fb = '<p class="t10-fb y">Not quite. One more try.</p>';
     var foot = closed
-      ? '<button class="bn-btn" type="button" data-act="next">' + (i === N() - 1 ? 'See my result' : 'Next') + ' <span aria-hidden="true">→</span></button>'
+      ? '<button class="bn-btn" type="button" data-act="next">' + (GUEST && i === G_N - 1 ? 'See how I did' : i === N() - 1 ? 'See my result' : 'Next') + ' <span aria-hidden="true">→</span></button>'
       : '<button class="t10-skip" type="button" data-act="skip"' + (view.busy ? ' disabled' : '') + '>Skip</button>' +
         '<button class="bn-btn" type="button" data-act="check"' + (view.busy || !view.picked ? ' disabled' : '') + '>' + (view.busy ? 'Checking…' : 'Check') + '</button>';
     return '<div class="t10-bar">' + cells(me.marks, N(), 'bar') + '<span class="t10-clock" id="t10Clock" aria-label="Time">0:00</span></div>' +
-      '<section class="t10-q ' + q.sec + '"><div class="t10-meta"><b>' + (i + 1) + ' of ' + N() + '</b><span>' + SEC[q.sec] + '</span><span class="d-' + q.d + '">' + DIFF[q.d] + '</span><span class="sk">' + esc(it.sk || q.sk || '') + '</span></div>' +
+      '<section class="t10-q ' + q.sec + '"><div class="t10-meta"><b>' + (i + 1) + ' of ' + (GUEST ? G_N + ' free' : N()) + '</b><span>' + SEC[q.sec] + '</span><span class="d-' + q.d + '">' + DIFF[q.d] + '</span><span class="sk">' + esc(it.sk || q.sk || '') + '</span></div>' +
       pass + '<div class="t10-stem">' + q.q + '</div>' + ans + '</section>' +
       '<div class="t10-foot">' + fb + '<div class="t10-btns">' + foot + '</div></div>';
   }
@@ -231,6 +267,8 @@
     return rpc('t10_today').then(function (d) {
       view.data = d; view.me = d.me; view.streak = d.streak;
       if (d.none) return paint();
+      var g = GUEST && gGet(d.day);
+      if (g) { view.glog = g.log; view.me = { marks: g.marks || '', idx: (g.marks || '').length, done: false, started: new Date().toISOString() }; }
       return unlock(d.file, d.key).then(function (f) {
         view.qs = f.qs; paint();
         if (view.me && view.me.done) finished();
@@ -291,6 +329,9 @@
     if (window.IsatNav && IsatNav.setStreak) IsatNav.setStreak(s);
   }
   function start() {
+    if (GUEST) { view.me = { marks: '', idx: 0, done: false, started: new Date().toISOString() }; view.glog = []; view.picked = null; view.tried = []; view.last = null; paint(); return; }
+    var g = !CH && view.data && gGet(view.data.day);
+    if (g) { if (view.me && (view.me.marks || view.me.done)) gClear(); else return replay(g); }
     view.busy = true; paint();
     (CH ? rpc('gc_start', { p_id: CH }) : rpc('t10_start')).then(function (me) { view.busy = false; view.me = me; view.picked = null; view.tried = []; view.last = null; paint(); if (me.done) finished(); },
       function (e) {
@@ -299,8 +340,42 @@
         paint(); toast('Couldn’t start. Check your connection and try again.');
       });
   }
+  // signed in after a guest taste: start, then send the guest's tries again in the same order (same marks), go on from there
+  function replay(g) {
+    view.busy = true; paint();
+    var steps = [], last = null;
+    g.log.forEach(function (tries, i) { tries.forEach(function (a) { steps.push([i, a]); }); });
+    rpc('t10_start').then(function (me) {
+      last = { me: me };
+      if (me.marks || me.done) return;          // played on another device already: keep that
+      return steps.reduce(function (p, st) {
+        return p.then(function () { return rpc('t10_answer', { p_idx: st[0], p_answer: st[1] }).then(function (r) { last = r; if (r.stale) throw new Error('stale'); }); });
+      }, Promise.resolve());
+    }).then(function () {
+      gClear(); view.busy = false; view.me = last.me; view.picked = null; view.tried = []; view.last = null; paint();
+      if (view.me.done) finished();
+    }, function () {
+      gClear(); view.busy = false; view.data = null; paint(); load();
+    });
+  }
+  function guestAnswer(a) {
+    var i = view.me.idx, t = view.tried.length + 1;
+    view.busy = true; paint();
+    rpc('t10_guest', { p_idx: i, p_answer: a, p_try: t }).then(function (r) {
+      view.busy = false;
+      var mark = r.ok ? (t === 1 ? 'g' : 'y') : (t >= 2 || a === '' ? 'r' : null);
+      if (!mark) { view.tried.push(a); view.picked = null; paint(); var q = $('.t10-q'); if (q) { q.classList.remove('shake'); void q.offsetWidth; q.classList.add('shake'); } return; }
+      view.glog[i] = view.tried.concat([a]);
+      var marks = view.me.marks + mark;
+      view.last = { mark: mark, key: r.key, idx: i };
+      view.full = Object.assign({}, view.me, { marks: marks, idx: i + 1 });
+      view.me = Object.assign({}, view.me, { marks: marks, idx: i });
+      gSave(); paint();
+    }, function () { view.busy = false; paint(); toast('Couldn’t check that. Try again.'); });
+  }
   function answer(a) {
     if (view.busy || view.last) return;
+    if (GUEST) return guestAnswer(a);
     var i = view.me.idx;
     view.busy = true; paint();
     (CH ? rpc('gc_answer', { p_id: CH, p_idx: i, p_answer: a }) : rpc('t10_answer', { p_idx: i, p_answer: a })).then(function (r) {
@@ -362,15 +437,18 @@
       if (view.last) { e.preventDefault(); next(); } else if (view.picked) { e.preventDefault(); answer(view.picked); }
       return;
     }
-    if (e.target.id === 't10In' || view.last) return;
+    if (e.target.id === 't10In' || view.last || (GUEST && view.me.idx >= G_N)) return;
     var q = view.qs[view.me.idx]; if (!q || q.t !== 'mcq') return;
     var L = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', a: 'A', b: 'B', c: 'C', d: 'D' }[e.key.toLowerCase()];
     if (L && view.tried.indexOf(L) < 0) { view.picked = L; paint(); }
   });
 
   (window.IsatGate || function (f) { f(); })(function () {
+    if (GUEST) {      // signed in on this page (Telegram): start over as the account, the guest's tries come along
+      GUEST = false; view.data = null; view.qs = null; view.me = null; view.full = null; view.picked = null; view.tried = []; view.last = null; view.busy = false;
+    }
     if (!window.IsatAccount || !IsatAccount.on()) { $app.innerHTML = '<div class="wrap t10">' + header() + '<p class="empty">' + (CH ? 'Group challenges need an account.' : 'Today’s 10 needs an account.') + '</p></div>'; return; }
     if (CH) { document.title = 'isatprep · Group challenge'; paint(); chLoad(); return; }
     paint(); load();
-  });
+  }, CH ? null : function () { GUEST = true; paint(); load(); });
 })();
