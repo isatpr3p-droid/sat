@@ -216,13 +216,15 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   // Score line for finished mocks (oldest to newest by mock number). Colours come from hub.css so night mode works.
-  function chart(done) {
-    var pts = done.slice().sort(function (a, b) { return a.e.n - b.e.n; }).slice(-10);
+  // W: the drawing's width; the Me page passes the card's own width so the labels stay readable on a phone
+  function chart(done, W) {
+    W = W || 640;
+    var pts = done.slice().sort(function (a, b) { return a.e.n - b.e.n; }).slice(-(W < 480 ? 6 : 10));
     if (pts.length < 2) return '<p class="empty">Finish two mocks to see your score line here.</p>';
     var sc = pts.map(function (m) { return m.score; });
     var lo = Math.floor((Math.min.apply(null, sc) - 20) / 50) * 50, hi = Math.ceil((Math.max.apply(null, sc) + 20) / 50) * 50;
     if (hi - lo < 100) hi = lo + 100;
-    var W = 640, H = 210, L = 46, R = 64, T = 18, B = 34;
+    var H = W < 480 ? 170 : 210, L = 46, R = 64, T = 18, B = 34;
     var x = function (i) { return L + 10 + i * (W - L - R - 10) / (pts.length - 1); };
     var y = function (s) { return T + (hi - s) / (hi - lo) * (H - T - B); };
     var grid = '', ax = '';
@@ -475,6 +477,8 @@
     carried = true;
     IsatAccount.rpc('st_carry', { p_days: HS.sk.n, p_today: !!HS.sk.today }).then(function (v) { IsatNav.setStreak(v); }, function () { carried = false; });
   }
+  // the Me page's streak cell follows the server's streak once it arrives
+  window.addEventListener('isatprep:streak', function () { if (READY && PAGE === 'me' && !(document.activeElement && document.activeElement.id === 'nameIn')) renderMe(); });
   window.addEventListener('isatprep:streak', function () {
     if (!HS) return;
     var t = document.getElementById('tStreak'), c = document.getElementById('t10Home');
@@ -588,34 +592,131 @@
   }
 
   /* ------------------------------------------------------------ Me */
+  // "Next step first": one task on top (the weakest skill's lesson, then practice on it), then the score trend,
+  // the mistake deck and the other weak skills. The skills come from Practice's summary (P.sum in js/practice.js),
+  // which follows the account; until Practice has made one, the weakest area of the finished mocks stands in.
+  var MX = 0;     // which weak skill the card shows ("Another skill")
+  function skillRows() {
+    var P = json('isatprep:practice:v1'), out = [];
+    ['rw', 'math'].forEach(function (sec) {
+      var s = P && P.sum && P.sum[sec];
+      if (s && Array.isArray(s.r)) s.r.forEach(function (x) {
+        if (Array.isArray(x) && x[2] > 0) out.push({ sec: sec, sk: String(x[0]), dom: x[1], done: x[2], ok: Math.min(x[3] || 0, x[2]), p: Math.min(x[3] || 0, x[2]) / x[2] });
+      });
+    });
+    return out.filter(function (r) { return r.done >= 3; }).sort(function (a, b) { return a.p - b.p || b.done - a.done; });
+  }
+  function secName(sec) { return sec === 'math' ? 'Math' : 'Reading and Writing'; }
+  function lessonOf(sk) { var L = window.IsatLessons, v = L ? L.live(sk) : []; return v.length ? { n: v.length, min: L.minutes(v) } : null; }
+  function skillHref(r, go) { return 'practice.html?sec=' + r.sec + '&sk=' + encodeURIComponent(r.sk) + '&go=' + go; }
+  function nextSteps() {
+    var rows = skillRows(), weak = rows.filter(function (r) { return r.p < 0.75; }).slice(0, 4);
+    return weak.length ? { kind: 'weak', list: weak } : rows.length ? { kind: 'sharp', list: rows.slice(0, 1) } : { kind: 'none', list: [] };
+  }
+  function nextCard(ns, list, pr) {
+    var kick, h2, p, acts, more = '';
+    var btn = function (href, label, cls) { return '<a class="mx-btn' + (cls ? ' ' + cls : '') + '" href="' + href + '">' + label + ' <span aria-hidden="true">→</span></a>'; };
+    if (ns.list.length) {
+      var r = ns.list[MX % ns.list.length], ls = lessonOf(r.sk), score = r.ok + ' of ' + r.done + ' right on the first try. ';
+      kick = 'Your next step · ' + secName(r.sec);
+      h2 = (ns.kind === 'weak' ? 'Fix ' : 'Keep sharp: ') + esc(r.sk);
+      p = score + (ns.kind === 'sharp' ? 'It’s your lowest skill, and every skill is above 75%. ' : '') +
+        (ls ? 'Watch the lesson (' + (ls.n === 1 ? 'one video' : ls.n + ' short videos') + (ls.min ? ', ' + ls.min + ' min' : '') + '), then practice it.' : 'Practice just this skill.');
+      acts = btn(skillHref(r, ls ? 'lesson' : 'drill'), ls ? 'Watch the lesson' : 'Practice it', 'go') +
+        (ls ? btn(skillHref(r, 'drill'), 'Practice it', 'alt') : '');
+      if (ns.list.length > 1) more = '<button type="button" class="mx-more" data-mx="next">Another skill</button>';
+    } else {
+      var wa = weakAreas(list)[0];
+      kick = 'Your next step';
+      if (wa) {
+        h2 = 'Work on ' + esc(DOMAIN_SHORT[wa.d] || wa.d);
+        p = 'Your weakest area in the mocks: ' + wa.c + ' of ' + wa.t + ' right. Practice it, and your weakest skills show up here.';
+        acts = btn('practice.html?sec=' + (wa.sec === 'math' ? 'math' : 'rw'), 'Practice it', 'go');
+      } else if (pr.answered) {
+        h2 = 'Answer a few more';
+        p = 'After three answers in a skill, your weakest ones show up here with a lesson for each.';
+        acts = btn('practice.html', 'Open Practice', 'go');
+      } else {
+        h2 = 'Find your weak spots';
+        p = 'Answer some questions and this card tells you which skill to fix first, with a short lesson for it.';
+        acts = (ACC() && !guest() ? btn('today.html', 'Play Today’s 10', 'go') + btn('practice.html', 'Open Practice', 'alt') : btn('practice.html', 'Open Practice', 'go'));
+      }
+    }
+    return '<section class="mx-next" id="mxNext" aria-live="polite"><div class="mx-top"><span class="mx-kick">' + kick + '</span>' + more + '</div><h2>' + h2 + '</h2><p>' + p + '</p><div class="mx-acts">' + acts + '</div></section>';
+  }
+  function trendCard(done) {
+    if (!done.length) return guest() ? '' : '<section class="mx-card mx-deck"><div><h3>Score trend</h3><p>Your first mock gives you a starting score.</p></div>' +
+      '<a class="bn-btn sm light" href="mocks.html">Open mocks</a></section>';
+    var s = done.slice().sort(function (a, b) { return a.e.n - b.e.n; }), last = s[s.length - 1], prev = s[s.length - 2], d = prev ? last.score - prev.score : null;
+    return '<section class="mx-card"><div class="mx-head"><h3>Score trend</h3><a class="mx-link" href="mocks.html">All mocks</a></div>' +
+      '<div class="mx-big">' + last.score + (d != null ? '<span class="delta' + (d < 0 ? ' neg' : '') + '">' + (d < 0 ? '−' : '+') + Math.abs(d) + '</span>' : '') + '</div>' +
+      '<p class="cap">Mock #' + last.e.n + ' · R&amp;W ' + last.rw + ' · Math ' + last.math + (prev ? '' : ' · your first mock') + '</p>' +
+      (s.length >= 2 ? '<div class="mx-chart">' + chart(done) + '</div>' : '') + '</section>';
+  }
+  function deckCard() {
+    var P = json('isatprep:practice:v1'), all = 0, due = deckDue();
+    if (P && P.at) Object.keys(P.at).forEach(function (k) { if (P.at[k] && P.at[k].md) all++; });
+    var h = due ? due + (due === 1 ? ' mistake' : ' mistakes') + ' due' : all ? 'No mistakes due today' : 'Your mistake deck';
+    var p = due ? 'Questions you missed, back for another try.' : all ? all + (all === 1 ? ' card waits' : ' cards wait') + ' in your deck. Each comes back on its day.' : 'Questions you miss come back here to try again.';
+    return '<section class="mx-card mx-deck"><div><h3>' + h + '</h3><p>' + p + '</p></div>' + (due ? '<a class="bn-btn sm" href="practice.html?deck=1">Review</a>' : '') + '</section>';
+  }
+  function weakCard(ns) {
+    var rest = ns.kind === 'weak' ? ns.list.filter(function (r, i) { return i !== MX % ns.list.length; }) : [];
+    if (!rest.length) return '';
+    return '<section class="mx-card"><div class="mx-head"><h3>Also weak</h3><a class="mx-link" href="practice.html">Practice</a></div>' + rest.map(function (r) {
+      var v = Math.round(r.p * 100);
+      return '<a class="mx-wk" href="' + skillHref(r, lessonOf(r.sk) ? 'lesson' : 'drill') + '"><span><b>' + esc(r.sk) + '</b><small>' + secName(r.sec) + ' · ' + r.ok + ' of ' + r.done + '</small></span>' +
+        '<em>' + v + '%</em><i class="mx-bar"><i style="width:' + Math.max(4, v) + '%"></i></i></a>';
+    }).join('') + '</section>';
+  }
+  function paintMx() {
+    var el = document.getElementById('mxTop'); if (!el) return;
+    var list = allMocks(), done = list.filter(function (m) { return m.st === 'done'; }), ns = nextSteps();
+    var side = '<div class="mx-side">' + deckCard() + weakCard(ns) + '</div>';      // no mocks yet: the trend's empty row goes last
+    el.innerHTML = nextCard(ns, list, practice()) + (done.length ? trendCard(done) + side : side + trendCard(done));
+    var c = el.querySelector('.mx-chart'); if (c && c.clientWidth) { mxW = c.clientWidth; c.innerHTML = chart(done, Math.max(300, Math.round(c.clientWidth))); }
+  }
+  var mxW = 0;
+  window.addEventListener('resize', function () {
+    var c = document.querySelector('.mx-chart'); if (!c || Math.abs(c.clientWidth - mxW) < 40) return;
+    mxW = c.clientWidth; clearTimeout(window.__mxT); window.__mxT = setTimeout(paintMx, 150);
+  });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-mx="next"]'); if (!b) return;
+    MX++; paintMx();
+    var n = document.getElementById('mxNext'), f = n && n.querySelector('[data-mx="next"]'); if (f) f.focus();
+  });
   function renderMe() {
-    var list = allMocks(), pr = practice(), bt = battle(), seen = activeDays(list, pr, bt), sk = streakOf(seen), nm = name();
+    var list = allMocks(), pr = practice(), bt = battle(), seen = activeDays(list, pr, bt), sk = streakOf(seen), nm = name(), st = stNow();
     var done = list.filter(function (m) { return m.st === 'done'; });
     var best = done.reduce(function (b, m) { return Math.max(b, m.score); }, 0);
     var sub = function (t) { return '<p class="sub">' + t + '</p>'; };
+    var stN = st ? st.streak : sk.n, stToday = st ? st.done : sk.today;
     var rows = done.slice().reverse().map(function (m) {
       return '<tr><td class="mono">' + pad2(m.e.n) + '</td><td><a class="rl" href="' + m.href + '">' + esc(m.e.label) + '</a></td><td class="hm">' + fmtDay(m.e.date) + '</td>' +
         '<td class="num mono hm">' + m.rw + '</td><td class="num mono hm">' + m.math + '</td><td class="num mono">' + m.score + '</td><td class="act"><a href="' + m.href + '">Review</a></td></tr>';
     }).join('');
     var table = done.length ? '<table class="tbl"><thead><tr><th>No.</th><th>Mock</th><th class="hm">Date</th><th class="num hm">R&amp;W</th><th class="num hm">Math</th><th class="num">Total</th><th class="act"><span class="sr">Action</span></th></tr></thead><tbody>' + rows + '</tbody></table>'
-      : '<p class="empty">No finished mocks on this device yet.</p>';
+      : '<p class="empty">No finished mocks yet.</p>';
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('me') +
-      '<div class="idrow"><span class="me big" aria-hidden="true">' + esc((nm || '?').charAt(0).toUpperCase()) + '</span><div><div class="cap">Your profile</div><h1>' + esc(nm || 'You') + '</h1>' +
-      '<form class="namefm" id="nameFm"><label class="sr" for="nameIn">Your name</label><input id="nameIn" maxlength="40" autocomplete="name" placeholder="Your name" value="' + esc(get('isatprep:name') || '') + '"><button class="mini" type="submit">Save</button></form></div></div>' +
+      '<div class="idrow"><span class="me big" aria-hidden="true">' + esc((nm || '?').charAt(0).toUpperCase()) + '</span><div><div class="cap">Your profile</div><h1>' + esc(nm || 'You') + '</h1></div></div>' +
+      '<div class="mx" id="mxTop"></div>' +
       '<section class="metrics">' +
-        cell('Best score', best || '—', sub(done.length + ' of ' + list.length + ' mocks done')) +
-        cell('Streak', sk.n + (sk.n === 1 ? ' day' : ' days'), sub(sk.today ? 'Active today' : 'Not yet today')) +
+        cell('Streak', stN + (stN === 1 ? ' day' : ' days'), sub(stToday ? 'Active today' : 'Not yet today')) +
         cell('Practice', pr.answered, sub(pr.answered ? Math.round(pr.ok / pr.answered * 100) + '% right' : 'Questions answered')) +
+        cell('Best score', best || '—', sub(done.length + ' of ' + list.length + ' mocks done')) +
         cell('Battle', bt && bt.rank ? esc(bt.rank.name) : bt && bt.battles ? 'Level ' + bt.level : '—', sub(bt && bt.battles ? bt.w + 'W · ' + bt.l + 'L · ' + bt.d + 'D' : 'No battles yet')) +
       '</section>' +
-      '<div class="two"><div class="panel"><h3>Score history</h3><div class="box">' + chart(done) + '</div></div>' +
-      '<div class="panel"><h3>Finished mocks</h3>' + table + '</div></div>' +
+      (done.length ? '<div class="panel"><h3>Finished mocks</h3>' + table + '</div>' : '') +
       '<div class="panel"><h3>Settings</h3><div class="setbox">' +
+        '<div class="setrow"><span><b>Your name</b><small>How Home and this page greet you.</small>' +
+          '<form class="namefm" id="nameFm"><label class="sr" for="nameIn">Your name</label><input id="nameIn" maxlength="40" autocomplete="name" placeholder="Your name" value="' + esc(get('isatprep:name') || '') + '"><button class="mini" type="submit">Save</button></form></span></div>' +
         '<div class="setrow"><span><b>Night mode</b><small>Same setting as the mocks, Practice and Battle.</small></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
         (window.IsatXmas && IsatXmas.season ? '<div class="setrow"><span><b>Winter look</b><small>Snow and music until 10 January.</small></span><button class="switch" role="switch" id="xmasSw" aria-checked="' + IsatXmas.on() + '" aria-label="Christmas decorations"></button></div>' : '') +
         (CFG.telegram ? '<div class="setrow"><span><b>Telegram channel</b><small>New mocks are posted there every day.</small></span><a class="mini" href="' + esc(CFG.telegram) + '" target="_blank" rel="noopener">Open ↗</a></div>' : '') +
         (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
       '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
+    paintMx();
     if (ACC() && window.IsatNav && IsatNav.awards) IsatNav.awards(document.querySelector('.idrow'), null);
     // Profile and message settings (pf_settings in supabase/profiles.sql). data-invert: the switch shows the opposite of the stored value.
     var sws = document.querySelectorAll('[data-pf]');

@@ -127,6 +127,10 @@
     });
     var out = JSON.parse(JSON.stringify(local)); out.at = at;
     if (!out.user && remote.user) out.user = remote.user;
+    // the per-skill summary Practice keeps for the Me page (P.sum in js/practice.js): the newer one of each section
+    var rs = remote.sum || {}, os = out.sum || {};
+    ['rw', 'math'].forEach(function (s) { if (rs[s] && rs[s].r && (!os[s] || (rs[s].at || 0) > (os[s].at || 0))) os[s] = rs[s]; });
+    if (os.rw || os.math) out.sum = os;
     return out;
   }
   var syncing = null;

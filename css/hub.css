@@ -370,3 +370,50 @@ a.bn-stat:hover { background: var(--fog); }
 .pl-sun-t b { font-size: 15px; font-weight: 650; }
 .pl-sun-t small { font-size: 13px; color: var(--soft); }
 @media (min-width: 900px) { .pl-sun { max-width: 520px; } }
+
+/* ---------------------------------------------------------------- Me · next step first (js/hub.js renderMe)
+   One task on top (the weakest skill: its lesson, then practice), the score trend, the mistake deck, the other weak skills. */
+.mx { display: grid; gap: 14px; margin: 18px 0 8px; }
+.mx-next { background: #0f5c3e; color: #fbfbfa; border-radius: 28px; padding: 22px; min-width: 0; }
+.mx-kick { font: 600 13px/1.4 var(--font); color: rgba(251, 251, 250, .78); }
+.mx-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; }
+.mx-more { flex: none; border: 0; background: rgba(255, 255, 255, .14); color: #fbfbfa; border-radius: 999px; padding: 5px 12px; font: 600 13px var(--font); cursor: pointer; }
+.mx-more:hover { background: rgba(255, 255, 255, .22); }
+.mx-more:focus-visible { outline-color: #fbfbfa; }
+.mx-next h2 { font-size: clamp(26px, 3.2vw, 36px); font-weight: 700; letter-spacing: -.03em; line-height: 1.08; margin: 6px 0 8px; overflow-wrap: anywhere; }
+.mx-next p { margin: 0; color: rgba(251, 251, 250, .84); max-width: 560px; }
+.mx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.mx-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 14px; font: 600 15px var(--font);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .15s, transform .15s; }
+.mx-btn.go { background: #fbfbfa; color: #0f5c3e !important; }
+.mx-btn.alt { background: rgba(255, 255, 255, .14); color: #fbfbfa !important; }
+.mx-btn.alt span { display: none; }
+.mx-btn:hover { opacity: .92; }
+.mx-btn:active { transform: scale(.985); }
+.mx-btn:focus-visible { outline-color: #fbfbfa; }
+.mx-card { background: var(--paper); border-radius: 24px; padding: 18px; box-shadow: 0 0 0 1px var(--hair); min-width: 0; align-self: start; }
+.mx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.mx-card h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+.mx-card p { color: var(--soft); margin: 4px 0 0; }
+.mx-link { font-size: 14px; font-weight: 600; color: var(--acc) !important; white-space: nowrap; }
+.mx-card .empty { margin: 8px 0 12px; }
+.mx-big { font-size: clamp(32px, 4vw, 40px); font-weight: 700; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.mx-big .delta { font-size: 13px; }
+.mx-chart { margin-top: 10px; }
+.mx-chart .chart { width: 100%; height: auto; display: block; }
+.mx-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.mx-deck { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.mx-deck .bn-btn { flex: none; }
+.mx-wk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--hair); }
+.mx-wk:first-of-type { border-top: 0; }
+.mx-wk b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.mx-wk small { color: var(--soft); font-size: 13px; }
+.mx-wk em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mx-bar { grid-column: 1 / -1; display: block; height: 5px; border-radius: 3px; background: var(--fog); margin-top: 6px; }
+.mx-bar i { display: block; height: 100%; border-radius: 3px; background: var(--red); }
+.mx-wk:hover b { color: var(--acc); }
+@media (min-width: 900px) {
+  .mx { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; }
+  .mx-next { grid-column: 1 / -1; padding: 30px; }
+  .mx-card { padding: 22px; }
+}

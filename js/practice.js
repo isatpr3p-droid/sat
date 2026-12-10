@@ -246,7 +246,7 @@
     if (window.IsatAccount && IsatAccount.protected()) {     // locked bank: unlocked with this member's key
       var fin = function (ok) {
         if (ok) migrate(sec);
-        var go = function () { if (ok) { addMocks(sec); addPacks(sec); } var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
+        var go = function () { if (ok) { addMocks(sec); addPacks(sec); if (sumSkills(sec)) save(); } var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(ok); }); };
         if (ok) loadMocks(function () { loadPacks(sec, go); }); else go();
       };
       IsatAccount.loadContent('practice/bank-' + sec, BANK_VER).then(function (b) { if (Array.isArray(b)) BANK[sec] = b; fin(!!BANK[sec]); }, function () { fin(false); });
@@ -254,7 +254,7 @@
     }
     var s = document.createElement('script');
     s.src = 'practice/bank-' + sec + '.js?v=' + BANK_VER;
-    s.onload = function () { if (BANK[sec]) migrate(sec); var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(!!BANK[sec]); }); };
+    s.onload = function () { if (BANK[sec]) { migrate(sec); if (sumSkills(sec)) save(); } var w = loading[sec]; loading[sec] = null; w.forEach(function (f) { f(!!BANK[sec]); }); };
     s.onerror = function () { var w = loading[sec]; loading[sec] = null; s.parentNode.removeChild(s); w.forEach(function (f) { f(false); }); };
     document.head.appendChild(s);
   }
@@ -419,6 +419,17 @@
     list.filter(function (r) { return r.done >= 3 && r.p < 0.75; }).sort(function (a, b) { return a.p - b.p || b.done - a.done; })
       .slice(0, 3).forEach(function (r) { r.weak = true; });
     return list;
+  }
+  // The Me page (js/hub.js) can't open the locked bank, so Practice keeps a short summary of the table above for it:
+  // P.sum[sec] = { at, r: [[skill, domain, answered, right on the first try], …] }. It travels with the rest of the
+  // practice progress to the account (js/account.js keeps the newer one). True when it changed.
+  function sumSkills(sec) {
+    if (!BANK[sec] || !P) return false;
+    var r = skillTable(sec).filter(function (x) { return x.done > 0; }).map(function (x) { return [x.sk, x.dom || '', x.done, x.ok]; });
+    var old = P.sum && P.sum[sec];
+    if (old && JSON.stringify(old.r) === JSON.stringify(r)) return false;
+    P.sum = P.sum || {}; P.sum[sec] = { at: now(), r: r };
+    return true;
   }
   var skSel = { sec: '', on: [] };
   function screenSkills(sec) {
@@ -907,7 +918,7 @@
       r.last = 'bad'; r.wr = (r.wr || []).concat([a]); P.streak = 0;
       view.pendingAnswer = null; deckAfter(r, false);
     }
-    P.sync.dirty = true; save(); refresh(q);
+    sumSkills(sec); P.sync.dirty = true; save(); refresh(q);
     maybeSync(); checkSectionComplete(sec); deckDone(sec);
   }
   function deckDone(sec) {
@@ -922,13 +933,13 @@
     deckAfter(r, false);
     addTime(r); r.rev = true; r.gave = true; r.showX = true; if (!r.last) r.last = 'bad';
     if (r.s !== 'ok' && r.s !== 'okr' && r.s !== 'to') r.s = 'bad'; if (r.first == null) r.first = 'bad';
-    P.streak = 0; P.sync.dirty = true; save(); refresh(q); maybeSync(); checkSectionComplete(sec);
+    P.streak = 0; sumSkills(sec); P.sync.dirty = true; save(); refresh(q); maybeSync(); checkSectionComplete(sec);
   }
   function timeUp() {
     var sec = P.sec, q = curQ(), r = rec(sec, q.n, true); if (r.rev || r.tout) return;
     addTime(r); r.tout = true; r.rl = 0; r.m = 'rush'; r.when = now(); if (window.IsatNav && IsatNav.act) IsatNav.act('q', 1, 0, 0, q.sk); deckAfter(r, false);
     if (r.s !== 'ok' && r.s !== 'okr') r.s = 'to'; if (r.first == null) r.first = 'to';
-    P.streak = 0; P.sync.dirty = true; save(); refresh(q);
+    P.streak = 0; sumSkills(sec); P.sync.dirty = true; save(); refresh(q);
     maybeSync(); checkSectionComplete(sec);
   }
   function retry() {
@@ -1657,6 +1668,19 @@
     }
     // practice.html?sec=rw|math (links from Home's weak spots) opens that section.
     var QSEC = (location.search.match(/[?&]sec=(rw|math)(?:&|$)/) || [])[1]; if (QSEC && P.sec !== QSEC) { P.sec = QSEC; save(); }
+    // practice.html?sec=…&sk=<skill>&go=lesson|drill (the Me page's next step): the skill's lesson videos, whose
+    // "Practice this skill" starts the drill, or the drill straight away. First-timers fill the short form first.
+    var QS = new URLSearchParams(location.search), QSK = (QS.get('sk') || '').slice(0, 90), QGO = QS.get('go');
+    if (QSK && QSEC) {
+      try { history.replaceState(null, '', 'practice.html'); } catch (e) { }
+      screenWelcome();
+      if (!P.user) return;
+      if (QGO === 'lesson' && lsHas(QSK)) { openLesson(QSEC, QSK); return; }
+      return loadBank(QSEC, function (ok) {
+        if (ok && qs(QSEC).some(function (q) { return q.sk === QSK; })) startDrill(QSEC, [QSK]);
+        else toast(ok ? 'That skill isn’t in the bank any more.' : 'Couldn’t load the questions. Check your connection.', 'warn');
+      });
+    }
     // practice.html?sec=…&q=<question id> (a question card from Messages) opens that question.
     var QID = (location.search.match(/[?&]q=([A-Za-z0-9_-]{4,40})(?:&|$)/) || [])[1];
     if (QID && QSEC) {
