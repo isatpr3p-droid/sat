@@ -502,12 +502,33 @@
     var seg = '<div class="pw-seg" role="tablist" aria-label="Section">' + ['rw', 'math'].map(function (s) {
       return '<button type="button" role="tab" data-action="pw-sec" data-sec="' + s + '" aria-selected="' + (s === sec) + '">' + SEC[s].name + '</button>';
     }).join('') + '</div>';
+    // Today's 10 today: this device's result (isatprep:t10:last, kept by js/today.js) or "played" from the server's streak
+    // (js/nav.js, which loads after this file, so it is asked only if it is there). Same rule as the Home card (js/hub.js t10Card).
+    function t10Today() {
+      var day, last = null, st = null;
+      try { day = new Intl.DateTimeFormat('en-CA', { timeZone: (window.SAT_CONFIG || {}).timeZone || 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+      catch (e) { day = new Date().toISOString().slice(0, 10); }
+      try { last = JSON.parse(localStorage.getItem('isatprep:t10:last') || 'null'); } catch (e) { }
+      try { st = window.IsatNav && IsatNav.streak ? IsatNav.streak() : null; } catch (e) { }
+      var mine = last && last.day === day && typeof last.marks === 'string' && last.marks ? last : null, d = day.split('-');
+      return { label: (+d[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d[1] - 1], mine: mine, played: !!(mine || (st && st.t10)) };
+    }
+    // Today's 10 one tap from Practice (it used to be only on Home): a slim row with today's grid
+    function t10Row() {
+      var t = t10Today(); if (!t) return '';
+      var cells = '', right = t.mine ? (t.mine.marks.match(/[gy]/g) || []).length : 0;
+      for (var i = 0; i < 10; i++) { var m = t.mine ? t.mine.marks.charAt(i) : ''; cells += '<i' + (/^[gyr]$/.test(m) ? ' class="m-' + m + '"' : '') + '></i>'; }
+      var sub = t.mine ? right + '/10 today' + (t.mine.rank ? ' · #' + t.mine.rank + (t.mine.n ? ' of ' + t.mine.n : '') : ' · new set at midnight')
+        : t.played ? 'Done for today · new set at midnight' : 'Ten questions, same for everyone';
+      return '<a class="pw-tile pw-t10' + (t.played ? ' done' : '') + '" href="today.html"><span class="pw-t10-g" role="img" aria-label="' + (t.mine ? right + ' of 10 right' : t.played ? 'Played today' : 'Not played yet') + '">' + cells + '</span>' +
+        '<span class="pw-sh-t"><b>Today’s 10 · ' + esc(t.label) + '</b><span>' + esc(sub) + '</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></a>';
+    }
     var modes = '<div class="mode-pick pw-modes" role="radiogroup" aria-label="Practice mode">' +
       modeCard('untimed', I.leaf, 'Untimed', 'No clock. A stopwatch shows your pace.') +
       modeCard('rush', I.bolt, 'Rush', 'A countdown on every question.') + '</div>';
     var main, side;
     if (u) {
-      main = seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section><section class="pw-tile pw-deck" id="pwDeck" hidden></section>' + modes +
+      main = t10Row() + seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section><section class="pw-tile pw-deck" id="pwDeck" hidden></section>' + modes +
         (acct ? '' : '<p class="pw-fine">Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></p>');
       side = (window.IsatShorts ? '<button type="button" class="pw-tile pw-shorts" data-action="shorts"><span class="pw-sh-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg></span>' +
           '<span class="pw-sh-t"><b>Shorts</b><span>Swipe through quick questions, solutions and words</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></button>' : '') +

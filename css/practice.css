@@ -544,6 +544,22 @@ body.has-tabbar .sk-bar { bottom: calc(70px + env(safe-area-inset-bottom)); padd
 .pw-sh-t span { font-size: 13px; opacity: .72; line-height: 1.4; }
 .pw-sh-go svg { width: 20px; height: 20px; opacity: .7; }
 @media (min-width: 900px) { .app.stk .pw-shorts { margin-bottom: 16px; } }
+/* Today's 10 shortcut at the top of the start screen (js/practice.js t10Row): today's grid, title, one line */
+.app.stk .pw-t10 { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 14px; border-radius: 20px; text-decoration: none; color: var(--l-ink);
+  border: 1px solid var(--l-hair, #e4e4df); background: var(--l-paper, #fff); transition: border-color .15s, transform .15s; }
+.app.stk .pw-t10:hover { border-color: var(--l-ink); }
+.app.stk .pw-t10:active { transform: scale(.99); }
+.app.stk .pw-t10 .pw-sh-t b { font-size: 16px; }
+.app.stk .pw-t10 .pw-sh-t span { opacity: 1; color: var(--l-soft); }
+.app.stk .pw-t10 .pw-sh-go svg { opacity: .5; }
+.pw-t10-g { flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--l-accbg, #e6f0eb); display: grid; grid-template-columns: repeat(5, 6px);
+  grid-auto-rows: 6px; gap: 3px; align-content: center; justify-content: center; }
+.pw-t10-g i { border-radius: 2px; background: rgba(15, 92, 62, .22); }
+.pw-t10-g i.m-g { background: #2f9e62; } .pw-t10-g i.m-y { background: #d9a425; } .pw-t10-g i.m-r { background: #cf5a3f; }
+html[data-theme="dark"] .pw-t10-g { background: rgba(67, 185, 122, .14); }
+html[data-theme="dark"] .pw-t10-g i { background: rgba(67, 185, 122, .3); }
+html[data-theme="dark"] .pw-t10-g i.m-g { background: #43b97a; } html[data-theme="dark"] .pw-t10-g i.m-y { background: #e0b23f; } html[data-theme="dark"] .pw-t10-g i.m-r { background: #e06c52; }
+@media (min-width: 900px) { .app.stk .pw-t10 { margin-bottom: 16px; } }
 .app.stk .pw-links > .pw-lessons:nth-child(3) { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
 .app.stk .pw-link svg.pw-play { grid-row: span 2; width: 40px; height: 40px; margin: 0; padding: 12px 11px 12px 13px; box-sizing: border-box; border-radius: 50%; background: var(--l-paper); }
 .app.stk .pw-wk > div { align-items: center; }
