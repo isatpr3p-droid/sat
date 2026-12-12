@@ -89,7 +89,7 @@
   function displayName(me) { me = me || ME; return me ? ((me.first_name || '') + (me.last_name ? ' ' + me.last_name : '')).trim() : ''; }
 
   // A device used by someone else before: clear their progress before this person's comes in.
-  var PERSONAL = /^isatprep:(attempt:|practice:|days$|name$|tg$|battle:|import|ck:|unlock:)/;
+  var PERSONAL = /^isatprep:(attempt:|practice:|days$|name$|tg$|battle:|import|ck:|unlock:|lessons$)/;
   function clearPersonal() {
     var ks = []; try { for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); } catch (e) { }
     ks.forEach(function (k) { if (k && PERSONAL.test(k)) del(k); });

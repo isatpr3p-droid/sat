@@ -15,7 +15,7 @@
   ];
   var RANKS_ICON = '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>';
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
+  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'lessons.html': 'practice', 'lesson.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
   // This page is the chat dock's frame (messages.html?dock=1 inside another page): no tabs, no icons, no dock of its own.
@@ -90,7 +90,8 @@
   }
 
   if (IN_DOCK) { /* the page around the dock has the tabs */ }
-  else if (isHub) show(true);
+  // The lesson player (lesson.html, body.notabs) keeps the phone screen for the video and its question: no bottom tabs.
+  else if (isHub) show(!document.body.classList.contains('notabs'));
   else {
     // Show only while the page's own brand header is on screen (start / results / hub screens).
     var app = document.getElementById('app');

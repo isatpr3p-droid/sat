@@ -514,7 +514,7 @@
         '<section class="pw-tile" id="pwWeak"></section>' +
         '<div class="pw-links"><button type="button" class="pw-tile pw-link" data-action="skills">' + I.target + '<b>Choose skills</b><span>Practice only the ones you pick</span></button>' +
         '<button type="button" class="pw-tile pw-link" data-action="report">' + I.chart + '<b>My report</b><span>Your accuracy, skill by skill</span></button>' +
-        (lsOn() ? '<button type="button" class="pw-tile pw-link pw-lessons" data-action="lessons">' + PLAY.replace('aria-hidden', 'class="pw-play" aria-hidden') + '<b>Lessons</b><span>Short videos for every skill</span></button>' : '') + '</div>';
+        (lsOn() ? '<a class="pw-tile pw-link pw-lessons" href="lessons.html?sec=' + (P.sec === 'math' ? 'math' : 'rw') + '">' + PLAY.replace('aria-hidden', 'class="pw-play" aria-hidden') + '<b>Lessons</b><span>Videos that stop to ask you</span></a>' : '') + '</div>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
       var rules = [
@@ -820,65 +820,23 @@
   function svBtn(sec, q) { return window.IsatSolve && q.x ? IsatSolve.btn(q.x, { sec: sec, steps: q.steps, choices: q.t === 'mcq' ? q.c : null, title: (q.sk || SEC[sec].name) }) : ''; }
 
   /* =================================================================== lessons (js/lesson.js, js/lessons-data.js) */
-  // 1–3 short YouTube videos per skill, then "Practice this skill". Videos only load after a tap.
+  // Two short YouTube videos per skill, played on their own page (lesson.html) with stops that ask questions.
   var PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
   function lsOn() { return !!(window.IsatLessons && IsatLessons.any()); }
   function lsHas(sk) { return lsOn() && IsatLessons.live(sk).length > 0; }
   function lsChip(sec, sk) { return lsHas(sk) ? '<button type="button" class="pw-ls" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(sk) + '">' + PLAY + 'Lesson</button>' : ''; }
-  var lsCtx = null;
-  function openLesson(sec, sk) {
-    var L = window.IsatLessons, vids = L ? L.live(sk) : [];
-    if (!vids.length) { toast('There’s no lesson for this skill yet.', 'info'); return; }
-    sec = sec === 'math' ? 'math' : 'rw'; lsCtx = { sec: sec, sk: sk }; P.lw = P.lw || {};
-    var mins = L.minutes(vids);
-    modal({ title: esc(sk), cls: 'narrow ls-modal', body:
-      '<p class="ls-sub">' + (vids.length === 1 ? 'One short video' : vids.length + ' short videos') + (mins ? ', ' + mins + ' min' : '') + '. Then practice the skill.</p>' +
-      '<div class="ls-list">' + vids.map(function (v, i) {
-        return '<div class="ls-vid" data-id="' + esc(v.id) + '">' + L.thumbHTML(v, 'video ' + (i + 1)) +
-          '<div class="ls-cap"><b>Video ' + (i + 1) + '</b>' + (P.lw[v.id] ? '<span>' + I.check + ' Watched</span>' : '') + '</div></div>';
-      }).join('') + '</div><p class="ls-fine">Videos play in YouTube’s player.</p>',
-      actions: [{ label: 'Practice this skill', action: 'ls-practice', kind: 'primary' }] });
-    vids.forEach(function (v) {
-      L.check(v.id, function (st) {
-        if (st !== 'dead') return;
-        var el = $('.ls-vid[data-id="' + v.id + '"]'); if (el) el.parentNode.removeChild(el);
-        var box = $('.ls-list'); if (box && !$('.ls-vid', box)) box.innerHTML = '<p class="ls-none">This lesson is being updated. Practice the skill in the meantime.</p>';
-      });
-    });
+  // A skill's lesson opens the lesson player (lesson.html) on its first video not yet watched to the end; the
+  // Lessons tile opens lessons.html. Both pages keep the Practice tab lit.
+  function lessonHref(sk) {
+    var L = window.IsatLessons, vids = L ? L.live(sk) : [], S = L && L.store ? L.store() : { v: {} };
+    var v = vids.filter(function (x) { return !(S.v[x.id] && S.v[x.id].fin); })[0] || vids[0];
+    return v ? 'lesson.html?v=' + encodeURIComponent(v.id) + '&sk=' + encodeURIComponent(sk) : '';
   }
-  function lsPractice() {
-    var c = lsCtx; if (!c) return;
-    closeLayer();
-    loadBank(c.sec, function (ok) {
-      if (ok && qs(c.sec).some(function (q) { return q.sk === c.sk; })) startDrill(c.sec, [c.sk]);
-      else toast('No practice questions for this skill yet. It comes up in the mocks.', 'info', 4200);
-    });
+  function openLesson(sec, sk, swap) {
+    var h = lessonHref(sk);
+    if (!h) { toast('There’s no lesson for this skill yet.', 'info'); return; }
+    if (swap) location.replace(h); else location.href = h;
   }
-  function openLessons(sec) {
-    if (!lsOn()) return;
-    sec = sec === 'math' ? 'math' : 'rw';
-    var L = IsatLessons, tab = BANK[sec] ? skillTable(sec) : [], at = {};
-    tab.forEach(function (r, i) { r.i = i; at[r.sk] = r; });
-    var list = L.skills().filter(function (sk) { return L.sec(sk) === sec && L.live(sk).length; }).sort(function (a, b) {
-      var ra = at[a], rb = at[b], wa = ra && ra.done >= 3 ? ra.p : 2, wb = rb && rb.done >= 3 ? rb.p : 2;
-      return wa - wb || (ra ? ra.i : 999) - (rb ? rb.i : 999);
-    });
-    var seg = '<div class="ls-seg" role="tablist" aria-label="Section">' + ['rw', 'math'].map(function (s) {
-      return '<button type="button" role="tab" data-action="ls-sec" data-sec="' + s + '" aria-selected="' + (s === sec) + '">' + SEC[s].name + '</button>';
-    }).join('') + '</div>';
-    var lw = P.lw || {};
-    modal({ title: 'Lessons', cls: 'narrow ls-modal', body: seg + '<p class="ls-sub">Short videos for every skill, weakest first.</p><div class="ls-rows">' + list.map(function (sk) {
-      var v = L.live(sk), r = at[sk], seen = v.every(function (x) { return lw[x.id]; }), m = L.minutes(v);
-      return '<button type="button" class="ls-row" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(sk) + '"><span class="ls-ic">' + (seen ? I.check : PLAY) + '</span>' +
-        '<span class="ls-t"><b>' + esc(sk) + '</b><small>' + v.length + (v.length === 1 ? ' video' : ' videos') + (m ? ' · ' + m + ' min' : '') + (seen ? ' · watched' : '') + '</small></span>' +
-        (r && r.done >= 3 ? '<em class="' + (r.weak ? 'weak' : '') + '">' + pct(r.ok, r.done) + '%</em>' : '') + '</button>';
-    }).join('') + '</div>' });
-    if (!BANK[sec]) loadBank(sec, function (ok) { if (ok && $('.ls-rows')) openLessons(sec); });
-  }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#layer [data-lv]'); if (!b || !window.IsatLessons) return;
-    var id = IsatLessons.play(b); P.lw = P.lw || {}; P.lw[id] = tday(); P.sync.dirty = true; save();
-  });
 
   /* =================================================================== Shorts (js/shorts.js) */
   // The full-screen swipe feed. It reads and writes the same progress as Practice through this small API.
@@ -1499,10 +1457,7 @@
       case 'drill-end': P.f.sks = []; save(); paintMap(); paintBottom(); paintQuestion(); toast('Showing all questions again.', 'ok'); break;
       case 'deck': startDeck(t.getAttribute('data-sec') || P.sec); break;
       case 'shorts': openShorts(); break;
-      case 'lessons': openLessons(P.sec); break;
-      case 'ls-sec': openLessons(t.getAttribute('data-sec')); break;
       case 'lesson': closeLayer(); openLesson(t.getAttribute('data-sec'), t.getAttribute('data-sk')); break;
-      case 'ls-practice': lsPractice(); break;
       case 'redo-mistakes': P.sec = t.getAttribute('data-sec'); P.f = { d: { E: 1, M: 1, H: 1 }, st: 'wrong', sk: '' }; firstInList(); save(); startPractice(); break;
       case 'share': shareCard(); break;
       case 'dm-share': openSend(); break;
@@ -1675,7 +1630,7 @@
       try { history.replaceState(null, '', 'practice.html'); } catch (e) { }
       screenWelcome();
       if (!P.user) return;
-      if (QGO === 'lesson' && lsHas(QSK)) { openLesson(QSEC, QSK); return; }
+      if (QGO === 'lesson' && lsHas(QSK)) { openLesson(QSEC, QSK, true); return; }
       return loadBank(QSEC, function (ok) {
         if (ok && qs(QSEC).some(function (q) { return q.sk === QSK; })) startDrill(QSEC, [QSK]);
         else toast(ok ? 'That skill isn’t in the bank any more.' : 'Couldn’t load the questions. Check your connection.', 'warn');

@@ -58,5 +58,30 @@
   var RW = ['Central Ideas and Details', 'Command of Evidence', 'Inferences', 'Words in Context', 'Text Structure and Purpose', 'Cross-Text Connections',
     'Rhetorical Synthesis', 'Transitions', 'Boundaries', 'Form, Structure, and Sense'];
   function sec(sk) { return RW.indexOf(sk) >= 0 ? 'rw' : 'math'; }
-  window.IsatLessons = { sec: sec, of: of, any: any, skills: skills, live: live, check: check, cached: cached, minutes: minutes, thumb: thumb, thumbHTML: thumbHTML, play: play, frame: frame };
+  // The lesson pages (lessons.html, lesson.html): where each video was left and how its stops went, on this device.
+  // { v: { <video id>: { at: seconds, s: { <stop time>: 1 right | 2 wrong | 3 skipped | 4 seen }, fin: 1 } }, last: { id, sk } }
+  // Long official skill names, shortened for rows and headings.
+  var SHORT = { 'Systems of two linear equations in two variables': 'Systems of linear equations', 'Linear inequalities in one or two variables': 'Linear inequalities',
+    'Nonlinear equations in one variable and systems of equations in two variables': 'Nonlinear equations', 'Ratios, rates, proportional relationships, and units': 'Ratios, rates and units',
+    'One-variable data: Distributions and measures of center and spread': 'One-variable data', 'Two-variable data: Models and scatterplots': 'Two-variable data',
+    'Probability and conditional probability': 'Probability', 'Inference from sample statistics and margin of error': 'Margin of error',
+    'Evaluating statistical claims: Observational studies and experiments': 'Studies and experiments' };
+  function short(sk) { return SHORT[sk] || sk; }
+  var PKEY = 'isatprep:lessons';
+  function store() { try { var s = JSON.parse(localStorage.getItem(PKEY) || 'null'); if (s && s.v) return s; } catch (e) { } return { v: {} }; }
+  function keep(s) { try { localStorage.setItem(PKEY, JSON.stringify(s)); } catch (e) { } }
+  // A video and the skill it is listed under (the given skill first: two skills can share a video).
+  function find(id, sk) {
+    var d = data(), list = sk && d[sk] ? [sk].concat(Object.keys(d)) : Object.keys(d);
+    for (var i = 0; i < list.length; i++) { var v = (d[list[i]] || []).filter(function (x) { return x.id === id; })[0]; if (v) return { v: v, sk: list[i] }; }
+    return null;
+  }
+  // How far a video has got: stops answered (any way) out of its stops, and whether it was watched to the end.
+  function progress(v, S) {
+    var p = (S || store()).v[v.id] || {}, st = v.st || [], seen = st.filter(function (s) { return p.s && p.s[s.t]; }).length;
+    return { seen: seen, of: st.length, right: st.filter(function (s) { return p.s && p.s[s.t] === 1; }).length,
+      graded: st.filter(function (s) { return p.s && (p.s[s.t] === 1 || p.s[s.t] === 2); }).length, fin: !!p.fin, at: p.at || 0 };
+  }
+  window.IsatLessons = { sec: sec, of: of, any: any, skills: skills, live: live, check: check, cached: cached, minutes: minutes, thumb: thumb, thumbHTML: thumbHTML, play: play, frame: frame,
+    store: store, keep: keep, find: find, progress: progress, short: short, pack: function () { return (window.ISAT_LESSONS && window.ISAT_LESSONS.pack) || '1'; } };
 })();
