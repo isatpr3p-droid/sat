@@ -310,6 +310,14 @@ body.aip { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 v
   .ti { flex-direction: column; align-items: flex-start; gap: 14px; padding: 16px; min-height: 124px; background: var(--tile); border-radius: 20px; }
   .ti-go { display: none; }
 }
+/* phones: AI is a tab, so the bottom tabs stay under the chat (js/nav.js); they step aside while you type or the chats are open */
+body.aip.has-tabbar { padding-bottom: 0; }
+@media (max-width: 899px) {
+  body.aip.has-tabbar .ai { height: calc(var(--vvh, 100dvh) - var(--tbh, 56px) - env(safe-area-inset-bottom)); }
+  body.aip.has-tabbar .ai-comp { padding-bottom: 10px; }
+  body.aip:has(#aiIn:focus) .isat-tabbar, body.aip:has(.ai.open) .isat-tabbar { display: none; }
+  body.aip.has-tabbar:has(#aiIn:focus) .ai { height: var(--vvh, 100dvh); }
+}
 /* wide screens: the chats stay open on the left */
 @media (min-width: 1024px) {
   .ai { flex-direction: row; }

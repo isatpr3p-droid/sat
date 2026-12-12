@@ -3,21 +3,28 @@
    start/results screens (the ones with the brand header), never during a test, a practice set or a battle. */
 (function () {
   'use strict';
-  // The five sections. Phones: the bottom bar. Wide screens (900px+): links in the page header instead, on every page.
+  // The sections. Phones: the bottom bar (Home, Practice, AI in the middle, Mocks, Play); Community is a round icon in the
+  // header there (wide: true). Wide screens (900px+): all six as links in the page header instead, on every page.
   // Ranks, Messages, Music and you are round icons at the right of the header at every width.
+  var AI_ICON = '<path d="M12 3.5l1.8 4.9 4.9 1.8-4.9 1.8L12 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>';
+  var CM_ICON = '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.5 3.5 5.2"/>';
   var TABS = [
     { id: 'home', href: 'home.html', label: 'Home', icon: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
     { id: 'practice', href: 'practice.html', label: 'Practice', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>' },
+    // isatprep AI: the green button in the middle of the bottom bar, one tap from every page
+    { id: 'ai', href: 'ai.html', label: 'AI', mid: true, icon: AI_ICON },
     { id: 'mocks', href: 'mocks.html', label: 'Mocks', icon: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
     // Play: Battle and the word games (vocab.html is the Play page)
     { id: 'play', href: 'vocab.html', label: 'Play', icon: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.5 12h4M8.5 10v4"/><path d="M15.5 11.5h.01M18 13.5h.01" stroke-width="2.6"/>' },
-    { id: 'community', href: 'community.html', label: 'Community', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.5 3.5 5.2"/>' }
+    { id: 'community', href: 'community.html', label: 'Community', wide: true, icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.5 3.5 5.2"/>' }
   ];
   var RANKS_ICON = '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>';
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'lessons.html': 'practice', 'lesson.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
+  var ACTIVE = { 'ai.html': 'ai', 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'lessons.html': 'practice', 'lesson.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
+  var isAI = page === 'ai.html' || !!(document.body && document.body.getAttribute('data-page') === 'ai');   // ai.html: <body data-page="ai">
+  if (isAI) ACTIVE = 'ai';
   // This page is the chat dock's frame (messages.html?dock=1 inside another page): no tabs, no icons, no dock of its own.
   var IN_DOCK = window.parent !== window && /[?&]dock=1(?:&|$)/.test(location.search);
   if (IN_DOCK) document.documentElement.classList.add('in-dock');
@@ -25,8 +32,9 @@
   function el() {
     var n = document.createElement('nav');
     n.className = 'isat-tabbar'; n.setAttribute('aria-label', 'Main');
-    n.innerHTML = TABS.map(function (t) {
-      return '<a href="' + t.href + '"' + (t.id === ACTIVE ? ' class="on" aria-current="page"' : '') + '>' +
+    n.innerHTML = TABS.filter(function (t) { return !t.wide; }).map(function (t) {
+      var cls = (t.mid ? 'mid' : '') + (t.id === ACTIVE ? (t.mid ? ' ' : '') + 'on' : '');
+      return '<a href="' + t.href + '"' + (cls ? ' class="' + cls + '"' : '') + (t.id === ACTIVE ? ' aria-current="page"' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t.icon + '</svg>' + t.label + '</a>';
     }).join('');
     return n;
@@ -90,6 +98,8 @@
   }
 
   if (IN_DOCK) { /* the page around the dock has the tabs */ }
+  // isatprep AI is a tab of its own: its chat keeps the bottom tabs on phones (css/ai.css hides them while you type)
+  else if (isAI) show(true);
   // The lesson player (lesson.html, body.notabs) keeps the phone screen for the video and its question: no bottom tabs.
   else if (isHub) show(!document.body.classList.contains('notabs'));
   else {
@@ -123,7 +133,7 @@
   function headerEl() { return document.querySelector('#app .top') || document.querySelector('#app.stk .brandbar'); }
   // The header icons always come in this order, whatever order the scripts add them in: Ranks, Messages, Music (js/xmas.js),
   // then you. On the mock, Practice and Battle brand bars they go before the page's own buttons (.rb-actions).
-  var ORDER = ['isat-fire', 'isat-rk', 'isat-dm', 'isat-mu', 'isat-me', 'me'];
+  var ORDER = ['isat-fire', 'isat-rk', 'isat-cm', 'isat-dm', 'isat-mu', 'isat-me', 'me'];
   function rankOf(n) { for (var i = 0; i < ORDER.length; i++) if (n.classList && n.classList.contains(ORDER[i])) return i; return -1; }
   function placeIcon(host, el) {
     var r = rankOf(el), before = null, kids = host.children;
@@ -194,7 +204,7 @@
     else { refreshBadge(); if (document.activeElement && dock.contains(document.activeElement) || document.activeElement === dockFrame) pill.focus({ preventScroll: true }); }
   }
   function buildDock() {
-    if (dock || IN_DOCK || page === 'messages.html' || !accountsOn() || quietHost() || !document.body) return;
+    if (dock || IN_DOCK || page === 'messages.html' || isAI || !accountsOn() || quietHost() || !document.body) return;
     dock = document.createElement('div'); dock.className = 'isat-dock';
     dock.innerHTML = '<button type="button" class="isat-dock-pill" aria-expanded="false" aria-controls="isatDockPanel">' + DM_ICON +
         '<span class="isat-dock-t">Messages</span><span class="isat-dock-avs" aria-hidden="true"></span><span class="isat-badge" hidden></span></button>' +
@@ -433,6 +443,15 @@
     var a = document.createElement('a'); a.className = 'isat-me'; a.href = 'profile.html'; a.setAttribute('aria-label', 'Your profile'); a.textContent = initial();
     placeIcon(top, a);
   }
+  // Community on phones: a round people icon in the header, after Ranks (wide screens have it in the header links)
+  function paintCm() {
+    var top = headerEl();
+    if (!top || top.querySelector('.isat-cm')) return;
+    var a = document.createElement('a'); a.className = 'isat-cm' + (ACTIVE === 'community' ? ' on' : ''); a.href = 'community.html';
+    a.setAttribute('aria-label', 'Community'); if (ACTIVE === 'community') a.setAttribute('aria-current', 'page');
+    a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + CM_ICON + '</svg>';
+    placeIcon(top, a);
+  }
   // The section links in the brand bar of the mock, Practice and Battle screens (shown from 900px, like the hub pages' .dnav)
   function dnavHtml() {
     return TABS.map(function (t) { return '<a href="' + t.href + '"' + (t.id === ACTIVE ? ' class="on" aria-current="page"' : '') + '>' + t.label + '</a>'; }).join('');
@@ -455,8 +474,8 @@
     catch (er) { window.open(u.href, '_parent'); }
   });
   var appR = document.getElementById('app');
-  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintMe(); paintHl(false); }
+  if (appR && window.MutationObserver) new MutationObserver(function () { if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintCm(); paintMe(); paintHl(false); } }).observe(appR, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  if (!IN_DOCK) { paintNav(); paintFire(); paintRk(); paintCm(); paintMe(); paintHl(false); }
 
   // Sunday tournament badges and the week's gold / silver / bronze frame on a profile (supabase/phase4.sql → tn_awards_of).
   // box: the profile's .idrow (avatar + name); tg: their Telegram id, or null for your own.

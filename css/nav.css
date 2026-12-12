@@ -1,5 +1,5 @@
-/* isatprep · navigation, drawn by js/nav.js. Phones: five tabs at the bottom (Home, Practice, Mocks, Play, Community).
-   Wide screens (900px+): the same five as links in the page header, on every page, and no bottom bar.
+/* isatprep · navigation, drawn by js/nav.js. Phones: five tabs at the bottom (Home, Practice, AI in the middle, Mocks, Play)
+   and Community as a round icon in the header. Wide screens (900px+): all six as links in the page header, and no bottom bar.
    Ranks, Music and you are round icons at the right of the header at every width; Messages is the chat dock (end of file). */
 .isat-tabbar {
   --tb-ink: #0d0d0c; --tb-soft: #6b6b66; --tb-paper: #fff; --tb-hair: #e4e4df;
@@ -17,6 +17,13 @@
 .isat-tabbar a.on { color: var(--tb-ink); border-top-color: var(--tb-ink); font-weight: 600; }
 .isat-tabbar:has(> .isat-hl) > a.on { border-top-color: transparent; }
 .isat-tabbar a:focus-visible { outline: 2px solid #0f5c3e; outline-offset: -2px; }
+.isat-tabbar a.mid { padding-top: 1px; gap: 1px; }                                  /* the 30px green circle; labels stay on one line with the others */
+.isat-tabbar a.mid svg { width: 18px; height: 18px; padding: 6px; border-radius: 50%; background: #0f5c3e; color: #fff; box-sizing: content-box;
+  box-shadow: 0 4px 10px -4px rgba(15, 92, 62, .7); transition: transform .15s; }
+.isat-tabbar a.mid:active svg { transform: scale(.92); }
+.isat-tabbar a.mid.on { border-top-color: transparent; }
+.isat-tabbar > a.mid.on ~ .isat-hl, .isat-tabbar:has(> a.mid.on) > .isat-hl { opacity: 0 !important; }   /* the green button is its own mark */
+[data-theme="dark"] .isat-tabbar a.mid svg { background: #1f8a5c; }
 [data-theme="dark"] .isat-tabbar { --tb-ink: #f2f2ef; --tb-soft: #9d9d96; --tb-paper: #161615; --tb-hair: #2b2b29; }
 body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 @media (min-width: 900px) {
@@ -78,6 +85,14 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 @media (max-width: 560px) { .brandbar > .rb-actions { width: 100%; } }      /* phones: logo + icons on top, the page's buttons below */
 .brandbar .isat-dm { color: var(--l-ink, #141414) !important; border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
 
+/* Community on phones: a round people icon after Ranks (js/nav.js paintCm); wide screens have it in the header links */
+.isat-cm { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; box-sizing: border-box;
+  color: var(--ink, #141414) !important; border: 1px solid var(--hair, #dcdcd6); background: var(--paper, #fff); text-decoration: none; }
+.isat-cm svg { width: 18px; height: 18px; }
+.isat-cm:hover, .isat-cm.on { border-color: var(--ink, #141414); }
+.brandbar .isat-cm { display: grid; margin-left: 0; color: var(--l-ink, #141414) !important; border-color: var(--l-hair, #dcdcd6); background: var(--l-paper, #fff); }
+@media (min-width: 900px) { .isat-cm, .brandbar .isat-cm { display: none; } }
+
 /* ---- one header on every page: the logo on the left; on the right, 8px apart and always in this order:
    [Battle: sound] Ranks, Messages, Music (in season, js/xmas.js), you. js/nav.js places them. */
 .isat-mu, .isat-me { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; box-sizing: border-box; margin-left: 8px; }
@@ -98,15 +113,15 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .app.stk .brandbar > .snd-pill span { display: none; }
 .top { column-gap: 0; }
 .top:has(.me) > .logo { margin-right: auto; }                 /* not the admin page, which has its own label there */
-.top > .isat-rk, .top > .isat-dm, .top > .isat-mu, .top > .me { margin-left: 8px !important; }
+.top > .isat-rk, .top > .isat-cm, .top > .isat-dm, .top > .isat-mu, .top > .me { margin-left: 8px !important; }
 .isat-mu + .me { margin-left: 8px; }
 /* Studio Light inside: 40px round icons (36px on small phones, where Battle shows five) and a plain avatar */
-.isat-rk, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 40px; height: 40px; }
-.isat-rk svg, .isat-dm svg, .isat-mu svg { width: 18px; height: 18px; }
+.isat-rk, .isat-cm, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 40px; height: 40px; }
+.isat-rk svg, .isat-cm svg, .isat-dm svg, .isat-mu svg { width: 18px; height: 18px; }
 .isat-me { border: 0; }
 @media (max-width: 400px) {
-  .isat-rk, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 36px; height: 36px; }
-  .top > .isat-rk, .top > .isat-dm, .top > .isat-mu, .top > .me, .brandbar > :not(.wordmark) { margin-left: 6px !important; }
+  .isat-rk, .isat-cm, .isat-dm, .isat-mu, .isat-me, .top > .me, .app.stk .brandbar > .snd-pill { width: 36px; height: 36px; }
+  .top > .isat-rk, .top > .isat-cm, .top > .isat-dm, .top > .isat-mu, .top > .me, .brandbar > :not(.wordmark) { margin-left: 6px !important; }
 }
 
 /* ---- quiet page transitions (browsers with cross-page View Transitions; others just switch pages as before)
@@ -252,10 +267,18 @@ html.isat-dock-lock, html.isat-dock-lock body { overflow: hidden; }
 .brandbar .isat-fire.risk { color: #c2570c; border-color: #f1c9a5; background: #fff4ea; }
 .brandbar .isat-fire.done { color: #fff; border-color: #e8650f; background: #e8650f; }
 @media (max-width: 400px) {
-  .isat-fire { height: 36px; min-width: 36px; }
+  .isat-fire { width: 36px; height: 36px; min-width: 36px; }
   .isat-fire.has-n { padding: 0 10px 0 8px; }
   .top > .isat-fire { margin-left: 6px !important; }
-  .app.stk .brandbar:has(> .snd-pill) > .isat-fire { display: none; }   /* Battle already shows five icons there */
+  .app.stk .brandbar:has(> .snd-pill) > .isat-fire, .app.stk .brandbar:has(> .snd-pill) > .isat-cm { display: none; }   /* Battle already shows five icons there */
+}
+/* small phones (360px): logo, flame, the ranks pill, Community, Music and you still fit on one line */
+@media (max-width: 380px) {
+  .top > .isat-fire, .top > .isat-rk, .top > .isat-cm, .top > .isat-dm, .top > .isat-mu, .top > .me, .brandbar > :not(.wordmark) { margin-left: 4px !important; }
+  .isat-rk.has-pos, .brandbar .isat-rk.has-pos, .top > .isat-rk.has-pos { padding: 0 10px 0 8px; gap: 4px; }
+  /* with a streak number and a place both showing, the logo keeps only its green mark */
+  .top:has(> .isat-fire.has-n):has(> .isat-rk.has-pos):has(> .isat-mu) > .logo { font-size: 0; gap: 0; }
+  .brandbar:has(> .isat-fire.has-n):has(> .isat-rk.has-pos):has(> .isat-mu) > .wordmark > :not(.wm-mark) { display: none; }
 }
 .isat-fpop { position: fixed; z-index: 90; box-sizing: border-box; background: var(--paper, #fff); color: var(--ink, #141414); border-radius: 20px; padding: 18px;
   box-shadow: 0 0 0 1px var(--hair, #e4e4df), 0 24px 48px -16px rgba(15, 15, 10, .3); font: 400 14px/1.45 "Geist", system-ui, -apple-system, sans-serif; animation: fpIn .16s ease-out; }
