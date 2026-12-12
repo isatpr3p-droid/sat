@@ -62,9 +62,9 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .isat-rk svg { width: 18px; height: 18px; }
 .isat-rk.on, .isat-rk:hover { border-color: #b8901f; }
 /* with your best place: a gold pill, "🏆 #12" */
-.isat-rk.has-pos { width: auto !important; padding: 0 12px 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px;
+.isat-rk.has-pos, .brandbar .isat-rk.has-pos, .top > .isat-rk.has-pos { width: auto !important; min-width: 0; padding: 0 12px 0 10px; border-radius: 999px; display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
   font: 700 14px/1 "Geist", system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; text-decoration: none; }
-.isat-rk.has-pos svg { width: 16px; height: 16px; }
+.isat-rk.has-pos svg, .brandbar .isat-rk.has-pos svg { width: 16px; height: 16px; flex: none; }
 .isat-dm.on { border-color: var(--ink, #141414); }
 [data-theme="dark"] .isat-rk { color: #f0d27a !important; border-color: #5a4a18; background: #2e2810; }
 .isat-rk + .isat-dm, .isat-rk + .me { margin-left: 8px; }
@@ -72,6 +72,7 @@ body.has-tabbar { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 /* Mock, Practice and Battle screens: the bottom tab bar has no Messages or Ranks tab, so both icons sit in the brand bar
    (before the Night/Light button) on every screen width. */
 .brandbar .isat-rk, .brandbar .isat-dm { display: grid; margin-left: 0; }
+.brandbar .isat-rk.has-pos { display: inline-flex; }                         /* the "🏆 #6" pill stays one row here too */
 .brandbar > .isat-rk { margin-left: auto; }                                   /* pushes the icons and the Night button right */
 .brandbar .isat-rk ~ .theme-pill, .brandbar .isat-dm ~ .theme-pill { margin-left: 0; }
 @media (max-width: 560px) { .brandbar > .rb-actions { width: 100%; } }      /* phones: logo + icons on top, the page's buttons below */
