@@ -708,7 +708,7 @@
         cell('Battle', bt && bt.rank ? esc(bt.rank.name) : bt && bt.battles ? 'Level ' + bt.level : '—', sub(bt && bt.battles ? bt.w + 'W · ' + bt.l + 'L · ' + bt.d + 'D' : 'No battles yet')) +
       '</section>' +
       (done.length ? '<div class="panel"><h3>Finished mocks</h3>' + table + '</div>' : '') +
-      '<div class="panel"><h3>Settings</h3><div class="setbox">' +
+      '<div class="panel"><h3>Settings</h3><div class="setbox">' + (window.IsatInstall ? IsatInstall.rowsHTML() : '') +
         '<div class="setrow"><span><b>Your name</b><small>How Home and this page greet you.</small>' +
           '<form class="namefm" id="nameFm"><label class="sr" for="nameIn">Your name</label><input id="nameIn" maxlength="40" autocomplete="name" placeholder="Your name" value="' + esc(get('isatprep:name') || '') + '"><button class="mini" type="submit">Save</button></form></span></div>' +
         '<div class="setrow"><span><b>Night mode</b><small>Same setting as the mocks, Practice and Battle.</small></span><button class="switch" role="switch" id="themeSw" aria-checked="' + (theme() === 'dark') + '" aria-label="Night mode"></button></div>' +
@@ -717,6 +717,7 @@
         (ACC() ? '' : '<div class="setrow"><span><b>Where your progress lives</b><small>On this device and browser only.</small></span></div>') +
       '</div></div>' + accountPanel() + '<p class="foot">isatprep</p></div>';
     paintMx();
+    if (window.IsatInstall) IsatInstall.wire();
     if (ACC() && window.IsatNav && IsatNav.awards) IsatNav.awards(document.querySelector('.idrow'), null);
     // Profile and message settings (pf_settings in supabase/profiles.sql). data-invert: the switch shows the opposite of the stored value.
     var sws = document.querySelectorAll('[data-pf]');

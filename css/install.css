@@ -1,0 +1,48 @@
+/* isatprep · the phone app sheets (js/install.js): "Add to home screen", the iPhone how-to, "Turn on streak reminders?"
+   and the Me page rows. Colours come from css/hub.css (light and night). Phones: a sheet from the bottom; 900px+: a box in the middle. */
+.ia-layer { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: flex-end; justify-content: center; font-family: var(--font, "Geist", system-ui, sans-serif); }
+.ia-dim { position: absolute; inset: 0; background: rgba(13, 13, 12, .42); opacity: 0; transition: opacity .22s ease; }
+.ia-sheet { position: relative; width: 100%; max-height: 92dvh; overflow: auto; background: var(--paper); color: var(--ink); border-radius: 28px 28px 0 0;
+  padding: 12px 22px calc(26px + env(safe-area-inset-bottom)); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, .3);
+  transform: translateY(100%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); overscroll-behavior: contain; }
+.ia-layer.in .ia-dim { opacity: 1; }
+.ia-layer.in .ia-sheet { transform: none; }
+.ia-grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--hair); margin: 0 auto 20px; }
+.ia-sheet h2 { font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.15; margin: 8px 0 8px; }
+.ia-sheet p { color: var(--soft); margin: 0 0 20px; line-height: 1.5; font-size: 16px; }
+.ia-sheet .bn-btn { width: 100%; }
+.ia-later { display: block; width: 100%; min-height: 50px; margin-top: 4px; background: none; border: 0; font: 600 15px var(--font, inherit); color: var(--soft); cursor: pointer; border-radius: 14px; }
+.ia-later:hover { color: var(--ink); }
+.ia-badge { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ia-flame { height: 52px; min-width: 52px; padding: 0 14px; border-radius: 16px; background: #fff1e6; color: #c2410c; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 22px; }
+[data-theme="dark"] .ia-flame { background: #3a2417; color: #ffb37a; }
+.ia-kick { font-size: 13px; font-weight: 600; color: var(--soft); }
+.ia-ico { width: 52px; height: 52px; border-radius: 14px; overflow: hidden; flex: none; display: block; }
+.ia-steps { list-style: none; margin: 6px 0 22px; padding: 0; display: grid; gap: 10px; }
+.ia-steps li { display: flex; align-items: center; gap: 14px; background: var(--tile); border-radius: 18px; padding: 12px 14px; font-weight: 500; line-height: 1.35; }
+.ia-steps li small { display: block; color: var(--soft); font-weight: 400; font-size: 13.5px; margin-top: 2px; }
+.ia-steps .n { width: 44px; height: 44px; border-radius: 12px; background: var(--paper); display: grid; place-items: center; flex: none; box-shadow: 0 0 0 1px var(--hair); }
+.ia-steps .n svg { width: 24px; height: 24px; }
+.ia-steps .n img { width: 44px; height: 44px; border-radius: 12px; display: block; }
+.ia-steps .n.app { box-shadow: none; background: none; }
+.ia-bell { width: 52px; height: 52px; border-radius: 16px; background: var(--accbg); color: var(--acc); display: grid; place-items: center; margin-bottom: 14px; }
+.ia-bell svg { width: 26px; height: 26px; }
+.ia-note { font-size: 13.5px !important; margin: 12px 0 0 !important; text-align: center; }
+@media (min-width: 900px) {
+  .ia-layer { align-items: center; }
+  .ia-sheet { width: 470px; border-radius: 28px; padding: 30px; transform: translateY(14px) scale(.98); opacity: 0; transition: transform .22s ease, opacity .22s ease; }
+  .ia-layer.in .ia-sheet { opacity: 1; }
+  .ia-grab { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ia-dim, .ia-sheet { transition: none; } }
+
+/* the short message under the sheet's buttons ("Reminders are on") */
+.ia-toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px); z-index: 10060; max-width: min(92vw, 420px);
+  background: var(--ink); color: var(--bg); border-radius: 14px; padding: 12px 16px; font: 500 14.5px/1.4 var(--font, inherit); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; text-align: center; }
+.ia-toast.in { opacity: 1; transform: translate(-50%, 0); }
+
+/* Me page: the app row and the phone reminders switch (inside .setbox) */
+.setrow.ia-row { align-items: center; gap: 12px; }
+.setrow.ia-row[hidden] { display: none; }
+.setrow.ia-row .ia-ico { width: 44px; height: 44px; border-radius: 12px; }
+.setrow.ia-row > span:not(.ia-ico) { flex: 1; min-width: 0; }

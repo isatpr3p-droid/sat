@@ -393,7 +393,11 @@
   function next() {
     view.me = view.full || view.me; view.full = null; view.picked = null; view.tried = []; view.last = null;
     paint(); window.scrollTo(0, 0);
-    if (view.me.done) finished();
+    if (view.me.done) {
+      finished();
+      // the phone app ask (js/install.js): only for the daily set, at the moment it's finished
+      if (!CH && !GUEST && window.IsatInstall) IsatInstall.afterWin({ streak: (view.streak || view.data && view.data.streak || {}).streak || 0, score: solved(view.me.marks) });
+    }
   }
   function share() {
     var text = shareText();

@@ -65,5 +65,9 @@ window.SAT_CONFIG = {
   telegramGroup: 'https://t.me/+UkhwPAN_HRA0MDIy',          // the group's public invite link, shown on the login screen (e.g. 'https://t.me/+AbCd…')
 
   // Score estimate (the real SAT uses an unpublished scoring model).
-  scoring: { hardSpan: 600, easySpan: 430, easyCap: 630 }
+  scoring: { hardSpan: 600, easySpan: 430, easyCap: 630 },
+
+  // Streak reminders on phones (js/install.js): the PUBLIC half of the push key. Public by design; the private half is a
+  // Supabase secret only. build/push/make-keys.mjs fills this in. '' = the reminder switch and question stay hidden.
+  pushKey: ''
 };

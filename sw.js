@@ -5,6 +5,8 @@
    fetched fresh, and the older copy of it is dropped.
    Everything else goes to the network exactly as before: the pages themselves (HTML), the mock tests (tests/), the
    server (Supabase), music, pictures and other sites.
+   It also shows the streak reminders sent by the "push" edge function (js/install.js turns them on) and opens the
+   page a reminder points to when it is tapped.
    To switch it off for everyone: replace this file's code with
      self.addEventListener('install', function () { self.skipWaiting(); });
      self.addEventListener('activate', function () { self.registration.unregister(); caches.delete('isat-files-1'); });
@@ -49,4 +51,30 @@ self.addEventListener('fetch', function (e) {
       });
     });
   }).catch(function () { return fetch(req); }));
+});
+
+// A reminder from the "push" edge function: { title, body, url, tag }. Each one must show a notification.
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'isatprep', {
+    body: d.body || '', tag: d.tag || 'isatprep', icon: BASE + 'img/app-192.png', badge: BASE + 'img/badge-96.png',
+    data: { url: d.url || 'today.html' }
+  }));
+});
+// Tapping it: our own pages only. An open isatprep window is reused; otherwise a new one opens.
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var scope = self.registration.scope, url;
+  try { url = new URL((e.notification.data && e.notification.data.url) || 'today.html', scope).href; } catch (x) { url = scope + 'today.html'; }
+  if (url.indexOf(scope) !== 0) url = scope + 'home.html';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.url.indexOf(scope) === 0 && 'focus' in c) {
+        return c.focus().then(function (w) { return w && 'navigate' in w ? w.navigate(url) : w; }).catch(function () { return self.clients.openWindow(url); });
+      }
+    }
+    return self.clients.openWindow(url);
+  }));
 });
