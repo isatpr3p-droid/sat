@@ -2,6 +2,7 @@
    ranks.html: daily mock boards, the marathon board (average of 3+ mocks), and the Battle league (this week / all-time).
    Also used by Home (IsatRanks.homeCard) for the "Leaderboard" and "Talk to other students" cards.
    Data comes from rk_mock / rk_overall (supabase/ranks.sql) and bm_leaderboard (supabase/battle.sql), members only.
+   Home's card also has this week's Word Run board (wr_board, supabase/wordrun.sql); the tab hides itself if that fails.
    Views (address hash):  #mock=<test id>  ·  #overall  ·  #week  ·  #all
    Boards are kept on the device (localStorage, per account) so Ranks and Home's card show at once and refresh behind.
    "Your places" (latest mock, marathon, this week's league) are saved too; js/nav.js shows the best one in the header. */
@@ -23,7 +24,7 @@
     try { var c = JSON.parse(localStorage.getItem(lsKey(key)) || 'null'); return c ? c.data : null; } catch (e) { return null; }
   }
   // Only the boards you see first are kept on the device: the latest mock, the marathon and the two Battle boards.
-  var KEEP = { overall: 1, 'b:week': 1, 'b:all': 1 };
+  var KEEP = { overall: 1, 'b:week': 1, 'b:all': 1, 'w:week': 1 };
   function load(key, fn, args) {
     var c = cache[key];
     if (c && Date.now() - c.at < 60000) return Promise.resolve(c.data);
@@ -78,14 +79,15 @@
     if (!shown(x.name)) return x.name ? (x.id ? '<a class="rk-hidden" href="user.html?id=' + encodeURIComponent(x.id) + '">Student</a>' : '<span class="rk-hidden">Student</span>') : '<span class="rk-hidden">Hidden student</span>';
     return x.id ? '<a href="user.html?id=' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a>' : esc(x.name);
   }
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function battleWho(x) { return x.nick ? '<a href="user.html?nick=' + encodeURIComponent(x.nick) + '">' + esc(x.nick) + '</a>' : '—'; }
   function pos(p) { return '<span class="rk-pos' + (p <= 3 ? ' ' + MEDAL[p - 1] : '') + '">' + p + '</span>'; }
 
   /* ------------------------------------------------------------------ Home cards */
   function mini(rows, kind) {
-    if (!rows || !rows.length) return '<p class="rk-none">' + (kind === 'b' ? 'No Quick Match wins yet this week. Be the first.' : 'Nobody has finished it yet.') + '</p>';
+    if (!rows || !rows.length) return '<p class="rk-none">' + (kind === 'b' ? 'No Quick Match wins yet this week. Be the first.' : kind === 'w' ? 'No runs yet this week. Be the first.' : 'Nobody has finished it yet.') + '</p>';
     return '<ol class="rk-mini">' + rows.slice(0, 3).map(function (x) {
-      return '<li' + (x.me ? ' class="is-me"' : '') + '>' + pos(x.pos) + '<span class="rk-n">' + (kind === 'b' ? battleWho(x) : who(x)) + '</span><b>' + (kind === 'b' ? x.pts + ' pts' : x.total) + '</b></li>';
+      return '<li' + (x.me ? ' class="is-me"' : '') + '>' + pos(x.pos) + '<span class="rk-n">' + (kind === 'b' ? battleWho(x) : who(x)) + '</span><b>' + (kind === 'b' ? x.pts + ' pts' : kind === 'w' ? num(x.score) : x.total) + '</b></li>';
     }).join('') + '</ol>';
   }
   // Home's "Leaderboard" tile: the latest mock board and this week's Battle league, one at a time (a two-way switch).
@@ -94,8 +96,10 @@
     if (!signedIn()) { el.innerHTML = ''; return; }
     el.innerHTML = '<section class="bn-tile rk-card"><div class="bn-head"><h3>Leaderboard</h3><a href="ranks.html">See all</a></div>' +
       '<div class="rk-seg" role="tablist" aria-label="Board"><button type="button" role="tab" id="rkTabM" aria-selected="true" aria-controls="rkM" data-b="rkM">Latest mock</button>' +
-      '<button type="button" role="tab" aria-selected="false" aria-controls="rkB" data-b="rkB">Battle this week</button></div>' +
-      '<div class="rk-col" id="rkM" role="tabpanel"><p class="rk-none">Loading…</p></div><div class="rk-col" id="rkB" role="tabpanel" hidden><p class="rk-none">Loading…</p></div></section>';
+      '<button type="button" role="tab" aria-selected="false" aria-controls="rkB" data-b="rkB">Battle</button>' +
+      '<button type="button" role="tab" aria-selected="false" aria-controls="rkW" data-b="rkW" id="rkTabW">Word Run</button></div>' +
+      '<div class="rk-col" id="rkM" role="tabpanel"><p class="rk-none">Loading…</p></div><div class="rk-col" id="rkB" role="tabpanel" hidden><p class="rk-none">Loading…</p></div>' +
+      '<div class="rk-col" id="rkW" role="tabpanel" hidden><p class="rk-none">Loading…</p></div></section>';
     el.querySelector('.rk-seg').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-b]'); if (!b) return;
       el.querySelectorAll('.rk-seg [data-b]').forEach(function (x) {
@@ -122,6 +126,19 @@
           : '<p class="rk-you">Win a Quick Match to get on the board. <a class="tl" href="battle.html">Play</a></p>') +
         '<p class="rk-you">Resets in ' + weekLeft() + '.</p>';
     }
+    // Word Run: this week's best runs (a copy from before this week started is not shown)
+    function paintW(b) {
+      var c = document.getElementById('rkW'); if (!c || !b) return;
+      var me = b.me;
+      c.innerHTML = mini(b.top, 'w') +
+        (me ? '<a class="rk-mebar" href="word-run.html"><span>#' + me.pos + '</span><b>You, of ' + b.n + ' this week</b><b>' + num(me.score) + '</b></a>'
+          : '<p class="rk-you">Play a run to get on the board. <a class="tl" href="word-run.html">Play Word Run</a></p>') +
+        '<p class="rk-you">Resets in ' + weekLeft() + '.</p>';
+    }
+    function noRun() { ['rkTabW', 'rkW'].forEach(function (id) { var x = document.getElementById(id); if (x) x.remove(); }); }
+    var sw = null; try { sw = JSON.parse(localStorage.getItem(lsKey('w:week')) || 'null'); } catch (e) { }
+    if (sw && sw.at > weekEnd() - 7 * 864e5) paintW(sw.data);
+    load('w:week', 'wr_board', {}).then(paintW, function () { if (!sw) noRun(); });
     var pm = places().mock, sm = pm && got('m:' + pm.id), sb = got('b:week');
     if (sm) paintM({ id: pm.id, data: sm });
     if (sb && (places().week || {}).until > Date.now()) paintB(sb);

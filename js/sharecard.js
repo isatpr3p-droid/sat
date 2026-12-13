@@ -1,6 +1,7 @@
 /* isatprep · share cards. A result as a 1080×1920 picture (the size of a Telegram story), drawn on a canvas in the
    site's deep green with the Geist font, then a sheet to share it, save it or copy the old text version.
-   IsatShareCard.open(d, text): d.kind 't10' (Today's 10, js/today.js) or 'sunday' (the tournament, js/sunday.js).
+   IsatShareCard.open(d, text): d.kind 't10' (Today's 10, js/today.js), 'sunday' (the tournament, js/sunday.js) or 'run'
+   (Word Run, js/word-run.js: a picture of the game behind a white score card).
    Phones get the system share sheet with the picture; elsewhere "Save image", or press and hold the picture. */
 (function () {
   'use strict';
@@ -149,10 +150,48 @@
     block(c, rows, y + 110, sprint ? 112 : 140, sprint ? 20 : 24, ch);
     cta(c, sprint ? 'Race me next Sunday' : 'Beat me next Sunday', 'Every Sunday at 20:00 Tashkent · free to enter');
   }
+  // Word Run: the start of the run (d.shot, an <img> of the game) above a white card with the score and this week's place.
+  function drawRun(c, d) {
+    var INK = '#0d0d0c', SOFT = '#6b665c', TOP = 1120, CH = 680, img = d.shot, FLOOR = '#efe9dd';
+    c.fillStyle = FLOOR; c.fillRect(0, 0, W, H);
+    if (img && img.naturalWidth) {
+      // the runner (d.box: feet and head as parts of the picture) stands tall in the middle of the space above the card
+      var iw = img.naturalWidth, ih = img.naturalHeight, area = TOP + 200, b = d.box || { x: 0.5, top: 0.15, bottom: 0.55 };
+      var least = Math.max(W / iw, area / ih), s = Math.min(least * 2.4, Math.max(least, 780 / (Math.max(0.05, b.bottom - b.top) * ih)));
+      var dw = iw * s, dh = ih * s, x = Math.min(0, Math.max(W - dw, W / 2 - b.x * dw)), y = Math.min(0, Math.max(area - dh, 565 - (b.top + b.bottom) / 2 * dh));
+      c.drawImage(img, x, y, dw, dh);
+      var g = c.createLinearGradient(0, area - 240, 0, area); g.addColorStop(0, 'rgba(239, 233, 221, 0)'); g.addColorStop(1, FLOOR);
+      c.fillStyle = g; c.fillRect(0, area - 240, W, 240); c.fillStyle = FLOOR; c.fillRect(0, area, W, H - area);
+    } else back(c);
+    rr(c, 60, 70, 300, 96, 48); c.fillStyle = 'rgba(255, 253, 248, 0.94)'; c.fill();
+    rr(c, 86, 98, 40, 40, 11); c.fillStyle = GREEN; c.fill();
+    text(c, 'isatprep', 144, 135, font(700, 44), INK);
+    c.save(); c.shadowColor = 'rgba(60, 40, 10, 0.32)'; c.shadowBlur = 70; c.shadowOffsetY = 24;
+    rr(c, 60, TOP, W - 120, CH, 56); c.fillStyle = '#fffdf8'; c.fill(); c.restore();
+    text(c, d.pos ? 'Word Run · this week' : 'Word Run', 120, TOP + 96, font(500, 40), SOFT);
+    var num = String(d.score).replace(/\B(?=(\d{3})+(?!\d))/g, ','), px = 230;
+    c.font = font(700, px); while (c.measureText(num).width > W - 240 && px > 120) { px -= 10; c.font = font(700, px); }
+    text(c, num, 112, TOP + 300, font(700, px), INK);
+    var pills = [];
+    if (d.pos) pills.push([('#' + d.pos + ' of ' + d.n), '#f6e3a1', '#6a4b00']);
+    pills.push([d.right + (d.right === 1 ? ' word right' : ' words right'), '#e3efe7', GREEN]);
+    if (d.streak >= 2) pills.push([d.streak + ' in a row', '#e3efe7', GREEN]);
+    c.font = font(600, 34);
+    var x0 = 120, used = 0, ws = pills.map(function (p) { return c.measureText(p[0]).width + 56; });
+    pills.forEach(function (p, i) {
+      if (used + ws[i] > W - 240) return;
+      rr(c, x0 + used, TOP + 360, ws[i], 72, 36); c.fillStyle = p[1]; c.fill();
+      text(c, p[0], x0 + used + ws[i] / 2, TOP + 408, font(600, 34), p[2], 'center'); used += ws[i] + 16;
+    });
+    c.fillStyle = '#ebe4d4'; c.fillRect(120, TOP + 480, W - 240, 3);
+    text(c, 'Can you beat it?', 120, TOP + 572, font(700, 50), INK);
+    text(c, 'Free SAT vocab game', W - 120, TOP + 572, font(500, 36), SOFT, 'right');
+    text(c, site(), W / 2, TOP + CH + 76, font(500, 32), SOFT, 'center');
+  }
   function draw(d) {
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var c = cv.getContext('2d');
-    if (d.kind === 'sunday') drawSunday(c, d); else drawT10(c, d);
+    if (d.kind === 'sunday') drawSunday(c, d); else if (d.kind === 'run') drawRun(c, d); else drawT10(c, d);
     return cv;
   }
 
@@ -188,7 +227,7 @@
       else if (a === 'share') shareFile();
       else if (a === 'copy') (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Copied. Paste it anywhere.'); }, function () { toast('Couldn’t copy here.'); });
     });
-    var file = null, name = d.kind === 'sunday' ? 'isatprep-sunday-' + d.day + '.png' : 'isatprep-todays-10-' + d.day + '.png';
+    var file = null, name = d.kind === 'run' ? 'isatprep-word-run.png' : d.kind === 'sunday' ? 'isatprep-sunday-' + d.day + '.png' : 'isatprep-todays-10-' + d.day + '.png';
     function shareFile() {
       if (!file) return;
       navigator.share({ files: [file], text: txt }).catch(function (e) { if (!e || e.name !== 'AbortError') toast('Couldn’t open sharing here. Save the image instead.'); });

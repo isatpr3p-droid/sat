@@ -1,10 +1,16 @@
 /* isatprep · Word Run. A 3D runner (three.js, vendor/three) through "Paper City": a notebook-paper road on a giant book,
    with stacked books, pencils and paper planes around it. A card at the top shows a meaning; three gates ahead show three
    words. Run through the right one. Everything is modelled in code (no downloaded models). Words and progress come from
-   window.IsatVocab (js/vocab.js). */
+   window.IsatVocab (js/vocab.js).
+   Signed in: every run goes on this week's board (wr_submit / wr_board in supabase/wordrun.sql) and can be shared as a
+   picture (js/sharecard.js). Signed out: guests play Easy words; their best run of the week waits on the device and goes
+   on the board once after they log in. Losing the last heart gives one last chance per run: a word to answer in 6 seconds. */
 import * as THREE from '../vendor/three/three.module.js';
 
-const V = window.IsatVocab, WORDS = (V && V.words) || [];
+const V = window.IsatVocab, WORDS = (V && V.words) || [], ACC = window.IsatAccount;
+const PTS = [0, 100, 150, 200];                      // points per right word on Easy, Medium, Hard (times the streak bonus)
+const GKEY = 'isatprep:run:guest';                   // a guest's best run this week, sent once after they log in
+let GUEST = false, BOARD = null, LAST = null;
 const app = document.getElementById('app');
 const LANE = 2.4, TW = LANE * 3, SEG = 40, NSEG = 7, SLAB = 0.68, GROUND = -0.8;
 const GATE_GAP = 84, PROMPT_AT = 110, START_SPEED = 13, MAX_SPEED = 21;
@@ -20,6 +26,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+function del(k) { try { localStorage.removeItem(k); } catch (e) { } }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function short(m) {
@@ -523,7 +530,10 @@ function buildDeck() {
 }
 function pickRow() {
   if (deck.length < 3) buildDeck();
-  const target = deck.shift(), m = short(target.m).toLowerCase(), pool = V.byLevel(S.lv), out = [target];
+  return choices(deck.shift());
+}
+function choices(target) {
+  const pool = V.byLevel(S.lv), out = [target];
   while (out.length < 3) {
     const w = pool[Math.floor(Math.random() * pool.length)];
     if (out.some(o => o.i === w.i || o.w.toLowerCase() === w.w.toLowerCase() || short(o.m).toLowerCase() === short(w.m).toLowerCase())) continue;
@@ -545,7 +555,7 @@ function placeRow(row, z) {
 }
 function resetWorld() {
   Object.assign(S, { z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, score: 0, coins: 0, right: 0, wrong: 0,
-    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0 });
+    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0, chance: false, lastMissed: -1 });
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
   coins.forEach(c => { c.visible = false; c.userData.on = false; });
   OBS.forEach(o => { o.visible = false; o.userData.on = false; }); heartP.visible = false; heartP.userData.on = false;
@@ -574,6 +584,11 @@ function slide() {
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
+  if (S.mode === 'chance') {
+    const m = { 1: 0, 2: 1, 3: 2, ArrowLeft: 0, ArrowUp: 1, ArrowDown: 1, ArrowRight: 2 }[k];
+    if (m != null) { e.preventDefault(); if (CH && performance.now() - CH.at > 450) endChance(m); }
+    return;
+  }
   if (k === 'ArrowLeft' || k === 'a' || k === 'A') { move(-1); e.preventDefault(); }
   else if (k === 'ArrowRight' || k === 'd' || k === 'D') { move(1); e.preventDefault(); }
   else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') { if (S.mode === 'run') { jump(); e.preventDefault(); } }
@@ -598,12 +613,15 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" class="f"><path d="M7 4.5v15l12-7.5z"/></svg>',
   heart: '<svg viewBox="0 0 24 24" class="f"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>',
   snd: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
-  mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'
+  mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>'
 };
+const home = () => GUEST ? 'welcome.html' : 'vocab.html';
+const signedIn = () => !GUEST && !!(ACC && ACC.on() && ACC.me());
 const LVN = ['', 'Easy', 'Medium', 'Hard'];
 function hudHtml() {
   return '<div class="wr-hud" id="hud">' +
-    '<div class="wr-top"><a class="wr-ic" href="vocab.html" aria-label="Back to Vocabulary">' + ICON.close + '</a>' +
+    '<div class="wr-top"><a class="wr-ic" id="closeBtn" href="' + home() + '" aria-label="' + (GUEST ? 'Back to isatprep' : 'Back to Vocabulary') + '">' + ICON.close + '</a>' +
     '<div class="wr-hearts" id="hearts">' + ICON.heart.repeat(3) + '</div>' +
     '<div class="wr-score"><span class="cap">Score</span><b class="mono" id="score">0</b></div>' +
     '<div class="wr-coin"><i></i><b class="mono" id="coins">0</b></div>' +
@@ -614,17 +632,25 @@ function hudHtml() {
     '<div class="wr-pops" id="pops"></div><div class="wr-count" id="count"></div>';
 }
 function startHtml() {
-  V.load(); S.lv = V.level();
+  V.load(); S.lv = GUEST ? 1 : V.level();
   const best = V.best('run');
+  const lv = l => { const lock = GUEST && l > 1;
+    return '<button role="radio" data-lv="' + l + '" aria-checked="' + (l === S.lv) + '"' + (lock ? ' aria-disabled="true" class="is-lock"' : '') + '>' + LVN[l] +
+      (lock ? '<small>Log in</small>' : '<small class="mono">' + fmt(V.byLevel(l).length) + '</small>') + '</button>'; };
   return '<div class="wr-sheet" id="startSheet"><div class="wr-sheet-in">' +
     '<span class="cap">Vocabulary · game</span><h1>Word Run</h1>' +
-    '<p>A meaning appears at the top. Three gates, three words. Run through the right one.</p>' +
-    '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(l => '<button role="radio" data-lv="' + l + '" aria-checked="' + (l === S.lv) + '">' + LVN[l] + '<small class="mono">' + fmt(V.byLevel(l).length) + '</small></button>').join('') + '</div>' +
+    '<p>A meaning appears at the top. Three gates, three words. Run through the right one. Harder words score more.</p>' +
+    '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(lv).join('') + '</div>' +
+    (GUEST ? '<p class="wr-lvnote" id="lvNote" hidden>Medium and Hard words open after you log in. <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a></p>' : '') +
     '<div class="wr-keys"><span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> slide</span><span class="wr-touch">or swipe</span></div>' +
     '<button class="wr-go" id="goBtn">' + ICON.play + 'Run</button>' +
-    '<div class="wr-foot"><span>' + (best ? 'Best <b class="mono">' + fmt(best) + '</b>' : 'No best yet') + '</span>' +
+    '<div class="wr-foot"><span id="wrBest">' + footText(best) + '</span>' +
     '<button class="wr-snd" id="sndBtn" aria-pressed="' + soundOn() + '">' + (soundOn() ? ICON.snd : ICON.mute) + '<span>Sound</span></button></div>' +
     '</div></div>';
+}
+function footText(best) {
+  const me = BOARD && BOARD.me; if (me) best = Math.max(best, me.score);      // a new phone still shows this week's run
+  return (best ? 'Best <b class="mono">' + fmt(best) + '</b>' : 'No best yet') + (me ? ' · <b class="mono">#' + me.pos + '</b> this week' : '');
 }
 function render() {
   app.innerHTML = hudHtml() + startHtml();
@@ -644,12 +670,12 @@ function pause(on) {
   if (on && S.mode === 'run') {
     S.mode = 'paused'; app.classList.add('is-paused');
     const ov = document.createElement('div'); ov.className = 'wr-pause'; ov.id = 'pauseOv';
-    ov.innerHTML = '<div><h2>Paused</h2><button class="wr-go" id="resumeBtn">' + ICON.play + 'Resume</button><a class="wr-link" href="vocab.html">Quit</a></div>';
+    ov.innerHTML = '<div><h2>Paused</h2><button class="wr-go" id="resumeBtn">' + ICON.play + 'Resume</button><a class="wr-link" href="' + home() + '">Quit</a></div>';
     app.appendChild(ov);
   } else if (!on && S.mode === 'paused') { S.mode = 'run'; app.classList.remove('is-paused'); const ov = $('pauseOv'); if (ov) ov.remove(); }
 }
 function start() {
-  resetWorld(); V.load();
+  resetWorld(); V.load(); snapWant = true;
   app.className = 'wr is-count'; const sh = $('startSheet'); if (sh) sh.remove();
   const end = $('endSheet'); if (end) end.remove();
   hud(); S.mode = 'count';
@@ -663,21 +689,146 @@ function start() {
 function finish() {
   if (S.mode === 'over') return;
   S.mode = 'over'; V.save(); SFX.end();
-  const score = Math.floor(S.score), nb = V.setBest('run', score) && score > 0;
-  const missed = Object.keys(S.missed).map(i => WORDS[+i]);
-  app.className = 'wr is-over';
+  const r = { score: Math.floor(S.score), right: S.right, dist: Math.floor(-S.z), coins: S.coins, streak: S.bestStreak, lv: S.lv };
+  r.nb = V.setBest('run', r.score) && r.score > 0;
+  r.missed = Object.keys(S.missed).map(i => WORDS[+i]).filter(Boolean);
+  LAST = r; app.className = 'wr is-over';
+  if (GUEST) keepGuest(r);
+  endCard(r);
+}
+// The end card. Signed in: the run goes on this week's board (sent: it already went, after logging in on this page).
+// Guests: where it would land, and the way to log in.
+function endCard(r, sent) {
+  const old = $('endSheet'); if (old) old.remove();
+  const board = signedIn(), miss = board || GUEST ? r.missed.slice(0, 3) : r.missed;
   const el = document.createElement('div'); el.className = 'wr-sheet wr-end'; el.id = 'endSheet';
-  el.innerHTML = '<div class="wr-sheet-in"><span class="cap">' + LVN[S.lv] + ' words · run over</span>' +
-    '<div class="wr-big mono">' + fmt(score) + '</div>' + (nb ? '<span class="wr-nb">New best!</span>' : '<span class="wr-pb mono">Best ' + fmt(V.best('run')) + '</span>') +
-    '<div class="wr-stats"><div><b class="mono">' + S.right + '</b><span>right words</span></div><div><b class="mono">' + S.bestStreak + '</b><span>best streak</span></div>' +
-    '<div><b class="mono">' + S.coins + '</b><span>coins</span></div><div><b class="mono">' + Math.floor(-S.z) + ' m</b><span>distance</span></div></div>' +
-    (missed.length ? '<div class="wr-miss"><span class="cap">Words to review</span>' + missed.map(w => '<p><b>' + esc(w.w) + '</b> ' + esc(short(w.m)) + '</p>').join('') + '</div>' : '') +
-    '<button class="wr-go" id="againBtn">' + ICON.play + 'Run again</button><a class="wr-link" href="vocab.html">Back to Vocabulary</a></div>';
+  el.innerHTML = '<div class="wr-sheet-in"><span class="cap">' + LVN[r.lv] + ' words · run over</span>' +
+    '<div class="wr-big mono">' + fmt(r.score) + '</div>' + (r.nb ? '<span class="wr-nb">New best!</span>' : '<span class="wr-pb mono">Best ' + fmt(V.best('run')) + '</span>') +
+    '<div class="wr-stats"><div><b class="mono">' + r.right + '</b><span>right words</span></div><div><b class="mono">' + r.streak + '</b><span>best streak</span></div>' +
+    '<div><b class="mono">' + r.coins + '</b><span>coins</span></div><div><b class="mono">' + fmt(r.dist) + ' m</b><span>distance</span></div></div>' +
+    (board ? '<div class="wr-week" id="wrWeek"><div class="wr-wh"><b>This week</b><span id="wrWeekPos"></span></div><p class="wr-wait">Putting your run on the board…</p></div>' : '') +
+    (GUEST ? '<p class="wr-guest" id="wrGuest">Log in to keep your score and join this week’s board.</p>' +
+      (ACC && ACC.google ? '<button class="wr-gb dark" type="button" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>' : '') +
+      '<button class="wr-gb light" type="button" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>' : '') +
+    (miss.length ? '<div class="wr-miss"><span class="cap">Words to review</span>' + miss.map(w => '<p><b>' + esc(w.w) + '</b> ' + esc(short(w.m)) + '</p>').join('') +
+      (r.missed.length > miss.length ? '<p class="wr-more">and ' + (r.missed.length - miss.length) + ' more</p>' : '') + '</div>' : '') +
+    (GUEST ? '<button class="wr-link wr-again" type="button" id="againBtn">Run again as a guest</button>'
+      : '<div class="wr-btns"><button class="wr-go" id="againBtn">' + ICON.play + 'Run again</button>' +
+        (board ? '<button class="wr-share" type="button" id="shareBtn">' + ICON.share + 'Share</button>' : '') + '</div>' +
+        '<a class="wr-link" href="vocab.html">Back to Vocabulary</a>') + '</div>';
   app.appendChild(el);
+  if (board) {
+    const prev = BOARD && BOARD.me ? BOARD.me.pos : 0;
+    (sent ? Promise.resolve(BOARD) : sendRun(r)).then(b => paintWeek(r, b, prev), () => { const w = $('wrWeek'); if (w) w.remove(); });
+  }
+  if (GUEST && r.score > 0) rpc('wr_place', { p_score: r.score }).then(p => {
+    const g = $('wrGuest'); if (g && p && p.pos) g.innerHTML = 'That would be <b>#' + p.pos + ' this week</b>. Log in to keep your score and join the board.';
+  }, () => { });
+}
+function paintWeek(r, b, prev) {
+  const w = $('wrWeek'); if (!w) return;
+  const me = b && b.me; if (!me) { w.remove(); return; }
+  const head = '#' + me.pos + ' of ' + b.n + (prev && me.pos < prev ? ' · up ' + (prev - me.pos) : '');
+  const rows = (b.top || []).slice(0, 3);
+  if (!rows.some(x => x.me)) rows.push({ pos: me.pos, score: me.score, me: true });
+  const first = n => esc(String(n).split(' ')[0]);
+  let note = r.score < me.score ? 'Your best this week is ' + fmt(me.score) + '. ' : '';
+  note += b.above ? fmt(b.above.score - me.score + 1) + ' more to pass ' + (b.above.name ? first(b.above.name) : 'the next student') + '. ' : 'You’re first this week. ';
+  w.innerHTML = '<div class="wr-wh"><b>This week</b><span>' + head + '</span></div><ol>' + rows.map(x =>
+    '<li' + (x.me ? ' class="is-me"' : '') + '><span class="wr-p' + (x.pos <= 3 ? ' p' + x.pos : '') + '">' + x.pos + '</span><span class="wr-n">' +
+    (x.me ? 'You' : x.name ? esc(x.name) : 'Hidden student') + '</span><b class="mono">' + fmt(x.score) + '</b></li>').join('') + '</ol>' +
+    '<small>' + note + 'The board starts over on Monday.</small>';
+}
+
+/* ------------------------------------------------------------ this week's board */
+function rpc(fn, args) { return ACC && ACC.rpc ? ACC.rpc(fn, args || {}) : Promise.reject(new Error('offline')); }
+function sendRun(r) {
+  return rpc('wr_submit', { p_score: r.score, p_right: r.right, p_dist: r.dist, p_coins: r.coins, p_streak: r.streak, p_lv: r.lv }).then(b => { BOARD = b; return b; });
+}
+function loadBoard() {
+  if (!signedIn()) return Promise.resolve(null);
+  return rpc('wr_board').then(b => { BOARD = b; const f = $('wrBest'); if (f) f.innerHTML = footText(V.best('run')); return b; }, () => null);
+}
+// Monday 00:00 Tashkent: when the board starts over (the same week as the Battle league)
+function weekEnd() {
+  const t = new Date(Date.now() + 5 * 3600e3), day = (t.getUTCDay() + 6) % 7;
+  return Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - day + 7) - 5 * 3600e3;
+}
+function guestBest() { try { const g = JSON.parse(get(GKEY) || 'null'); return g && g.until > Date.now() ? g : null; } catch (e) { return null; } }
+function keepGuest(r) {
+  const g = guestBest(); if (r.score <= 0 || (g && g.score >= r.score)) return;
+  set(GKEY, JSON.stringify({ score: r.score, right: r.right, dist: r.dist, coins: r.coins, streak: r.streak, lv: r.lv, until: weekEnd() }));
+}
+// Just logged in: the guest's best run of this week goes on the board, once.
+function sendGuest() {
+  const g = guestBest(); if (!g) { del(GKEY); return Promise.resolve(null); }
+  return sendRun(g).then(b => { del(GKEY); return b; }, e => { if (/bad_run|too_soon|too_many/.test((e && e.message) || '')) del(GKEY); return null; });
+}
+// Logged in with Telegram on this page: the levels open, and the end card shows the board.
+function afterLogin() {
+  const c = $('closeBtn'); if (c) { c.href = home(); c.setAttribute('aria-label', 'Back to Vocabulary'); }
+  if (S.mode === 'idle') { const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml(); }
+  else if (S.mode === 'over' && LAST) endCard(LAST, true);
+}
+function shareRun() {
+  const r = LAST; if (!r || !window.IsatShareCard) return;
+  const me = BOARD && BOARD.me, top = !!(me && me.score === r.score);
+  const d = { kind: 'run', score: r.score, right: r.right, streak: r.streak, lv: r.lv, pos: top ? me.pos : 0, n: top ? BOARD.n : 0, shot: S.shot, box: S.shotBox };
+  const url = location.href.replace(/[?#].*$/, '');
+  IsatShareCard.open(d, 'I scored ' + fmt(r.score) + ' in Word Run' + (d.pos ? ' (#' + d.pos + ' of ' + d.n + ' this week)' : '') + '. Can you beat it? ' + url);
+}
+
+/* ------------------------------------------------------------ the last chance: one word, 6 seconds, once per run */
+let CH = null;
+function lastChance() {
+  if (S.mode !== 'run') return;
+  if (S.chance) { die(); return; }
+  S.chance = true; S.mode = 'chance';
+  // a word missed earlier in this run comes back (not the one just missed: its answer is still on screen)
+  const ids = Object.keys(S.missed).map(Number).filter(i => i !== S.lastMissed && WORDS[i]);
+  let target = ids.length ? WORDS[ids[Math.floor(Math.random() * ids.length)]] : null;
+  if (!target) { if (!deck.length) buildDeck(); target = deck.shift(); }
+  const c = choices(target), now = performance.now();
+  CH = { target, answer: c.answer, left: 6000, last: now, at: now, done: false };
+  const ov = document.createElement('div'); ov.className = 'wr-chance'; ov.id = 'chanceOv';
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'ccH');
+  ov.innerHTML = '<div class="wr-cc"><div class="wr-cc-hearts" aria-hidden="true">' + ICON.heart.repeat(3) + '</div><h2 id="ccH">Last chance</h2>' +
+    '<p>Get this word right and keep running with one heart.</p>' +
+    '<div class="wr-cc-q"><span class="cap">Find the word</span><b>' + esc(short(target.m)) + '</b></div>' +
+    '<div class="wr-cc-w">' + c.words.map((w, k) => '<button type="button" data-ch="' + k + '"><kbd>' + (k + 1) + '</kbd>' + esc(w.w) + '</button>').join('') + '</div>' +
+    '<span class="wr-cc-t" aria-hidden="true"><i id="ccBar"></i></span><small>Once per run · 6 seconds to choose</small>' +
+    '<button class="wr-link" type="button" id="ccEnd">End the run</button></div>';
+  app.appendChild(ov); app.classList.add('is-chance');
+  CH.iv = setInterval(tickChance, 50);
+}
+function tickChance() {
+  if (!CH || CH.done) return;
+  const now = performance.now(); if (!document.hidden) CH.left -= Math.min(now - CH.last, 200); CH.last = now;   // a hidden tab stops the clock
+  const b = $('ccBar'); if (b) b.style.transform = 'scaleX(' + Math.max(0, CH.left / 6000).toFixed(3) + ')';
+  if (CH.left <= 0) endChance(-1);
+}
+// k: the word picked; -1 time ran out; -2 "End the run"
+function endChance(k) {
+  if (!CH || CH.done) return;
+  CH.done = true; clearInterval(CH.iv);
+  const ok = k === CH.answer, t = CH.target;
+  if (k >= 0) V.record(t.i, ok);
+  if (!ok && k !== -2) S.missed[t.i] = 1;
+  if (k !== -2) document.querySelectorAll('#chanceOv [data-ch]').forEach((b, i) => { b.disabled = true; if (i === CH.answer) b.classList.add('ok'); else if (i === k) b.classList.add('no'); });
+  if (ok) SFX.right(); else if (k !== -2) SFX.wrong();
+  setTimeout(() => {
+    const ov = $('chanceOv'); if (ov) ov.remove(); app.classList.remove('is-chance'); CH = null;
+    S.mode = 'run';
+    if (ok) { S.hearts = 1; S.inv = 2; hud(); SFX.heart(); pop('Saved! Keep going', 'heart'); } else die();
+  }, k === -2 ? 0 : ok ? 500 : 1200);
 }
 app.addEventListener('click', e => {
   const t = e.target, b = t.closest('[data-lv]');
-  if (b) { S.lv = +b.dataset.lv; V.setLevel(S.lv); app.querySelectorAll('[data-lv]').forEach(x => x.setAttribute('aria-checked', x === b)); return; }
+  if (b && b.classList.contains('is-lock')) { const n = $('lvNote'); if (n) n.hidden = false; return; }
+  if (b) { S.lv = +b.dataset.lv; if (!GUEST) V.setLevel(S.lv); app.querySelectorAll('[data-lv]').forEach(x => x.setAttribute('aria-checked', x === b)); return; }
+  const ch = t.closest('[data-ch]');
+  if (ch || t.closest('#ccEnd')) { if (CH && performance.now() - CH.at > 450) endChance(ch ? +ch.dataset.ch : -2); return; }
+  if (t.closest('#shareBtn')) { shareRun(); return; }
   if (t.closest('#goBtn') || t.closest('#againBtn')) { start(); return; }
   if (t.closest('#pauseBtn')) { pause(true); return; }
   if (t.closest('#resumeBtn')) { pause(false); return; }
@@ -695,16 +846,16 @@ function judge(row) {
   V.record(ud.target.i, ok);
   if (ok) {
     S.right++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak);
-    const pts = 100 * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
+    const pts = PTS[S.lv] * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
     g.t = 0; g.kind = 'right'; SFX.right(); pop('+' + pts, 'good');
     burst(g.pivot.position.x, 1.6, S.z - 1.5, 80, ['#0f5c3e', '#2fb37a', '#e7c15a', '#ffffff', '#2f6fb5']);
   } else {
-    S.wrong++; S.streak = 0; S.hearts--; S.missed[ud.target.i] = 1; S.shake = 1;
+    S.wrong++; S.streak = 0; S.hearts--; S.missed[ud.target.i] = 1; S.lastMissed = ud.target.i; S.shake = 1;
     g.t = 0; g.kind = 'wrong'; right.t = 0; right.kind = 'show'; SFX.wrong(); pop(ud.target.w + ' was the word', 'bad');
     try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { }
   }
   hud();
-  if (S.hearts <= 0) die();
+  if (S.hearts <= 0) lastChance();
 }
 const TIPKEY = 'isatprep:run:tips', TOUCH = window.matchMedia && matchMedia('(hover: none)').matches;
 const TIPS = { low: TOUCH ? 'Swipe up to jump' : 'Press ↑ to jump', bar: TOUCH ? 'Swipe down to slide' : 'Press ↓ to slide', tall: TOUCH ? 'Swipe left or right to dodge' : 'Press ← or → to dodge' };
@@ -729,8 +880,8 @@ function crash(o) {
   puff(o.position.x, 0.3, o.position.z + 0.6, 14, { speed: 3, up: 2, size: 1.4, life: 0.8, spread: 1.6 });
   S.hearts--; S.inv = 1.6; S.shake = 1.2; R.trip = 1; S.speed = Math.max(START_SPEED * 0.8, S.speed * 0.7);
   SFX.crash(); pop('Ouch!', 'bad'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { }
-  hud();
-  if (S.hearts <= 0) die();
+  S.lastMissed = -1; hud();
+  if (S.hearts <= 0) lastChance();
 }
 function collide() {
   const sliding = S.slide > 0 && S.y < 0.05;
@@ -959,19 +1110,38 @@ function quality(raw) {
   const fps = Q.n / Q.t; Q.n = 0; Q.t = 0;
   if (fps < 48 && Q.lv < 3) { Q.lv++; renderer.setPixelRatio(Math.max(1, Q.base * [1, 0.8, 0.65, 0.5][Q.lv])); if (Q.lv === 3) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
 }
+let snapWant = false;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; quality(raw);
   if (S.mode !== 'paused') step(dt);
   renderer.render(scene, camera);
+  if (snapWant) {           // where the runner stands in the picture (feet and head), so the share card can frame it
+    snapWant = false;
+    try {
+      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, 2.05, S.z).project(camera), im = new Image();
+      im.src = canvas.toDataURL('image/jpeg', 0.86); S.shot = im; S.shotBox = { x: (f.x + 1) / 2, top: (1 - h.y) / 2, bottom: (1 - f.y) / 2 };
+    } catch (e) { }
+  }
 }
 
 // a test hook (used only in local checks): step the game by hand when the page has no animation frames
-window.__wr = { S, rows, OBS, heartP, segs, camera, Q, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide };
+window.__wr = { S, rows, OBS, heartP, segs, camera, Q, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide,
+  board: () => BOARD, guest: () => GUEST, chance: () => CH };
 
 if (!V || !WORDS.length) app.innerHTML = '<p class="wr-err">Couldn’t load the words. Check your connection and reload.</p>';
-else (window.IsatGate || (f => f()))(() => {
-  resize(); render(); resetWorld();
-  camera.position.set(0, 3, 5.4); look.set(0, 1.6, -10);
-  (document.fonts ? document.fonts.load('600 80px Geist') : Promise.resolve()).catch(() => { }).then(() => { fontReady = true; });
-  renderer.setAnimationLoop(frame);
-});
+else {
+  let booted = false;
+  const boot = () => {
+    booted = true; resize(); render(); resetWorld();
+    camera.position.set(0, 3, 5.4); look.set(0, 1.6, -10);
+    (document.fonts ? document.fonts.load('600 80px Geist') : Promise.resolve()).catch(() => { }).then(() => { fontReady = true; });
+    renderer.setAnimationLoop(frame);
+  };
+  // signed out: play as a guest instead of going to the landing page; logging in here later runs the first one
+  (window.IsatGate || (f => f()))(() => {
+    const was = booted && GUEST; GUEST = false;
+    if (!booted) boot();
+    if (!signedIn()) return;
+    sendGuest().then(loadBoard).then(() => { if (was) afterLogin(); });
+  }, () => { GUEST = true; boot(); });
+}
