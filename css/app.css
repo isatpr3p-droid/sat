@@ -690,3 +690,173 @@ html[data-theme="dark"] .pill-btn { border-color: #3a4252; color: var(--ink); }
 html[data-theme="dark"] .tb-rule { opacity: .5; }
 html[data-theme="dark"] .tips > div { background: #1b212e; border-color: var(--line); color: var(--ink-2); }
 html[data-theme="dark"] .tips b { color: var(--ink); }
+
+/* ================================================================== Studio test screen (the mock only: app.js adds .studio; Practice keeps its own look)
+   Calm, like Shorts: off-white page, hairlines, round answer cards, black pills, green only for a tool that is on.
+   Everything hangs off #app.studio so the older test colours and their night rules above never win. */
+#app.studio, #app.studio ~ .layer, #app.studio ~ .toasts, #app.studio ~ .fs-lock {
+  --st-bg: #fbfbfa; --st-paper: #fff; --st-tile: #f2f2ef; --st-tile-2: #e9e9e5; --st-ink: #0d0d0c; --st-ink-2: #2a2a28; --st-soft: #6b6b66;
+  --st-hair: #e4e4df; --st-line: #cfcfca; --st-acc: #0f5c3e; --st-accbg: #e3eee7; --st-flag: #b0402a;
+  --st-font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+html[data-theme="dark"] #app.studio, html[data-theme="dark"] #app.studio ~ .layer, html[data-theme="dark"] #app.studio ~ .toasts, html[data-theme="dark"] #app.studio ~ .fs-lock {
+  --st-bg: #0b0b0a; --st-paper: #1f1f1d; --st-tile: #2c2c2a; --st-tile-2: #363633; --st-ink: #f2f2ef; --st-ink-2: #d6d6d0; --st-soft: #9d9d96;
+  --st-hair: #2f2f2c; --st-line: #4a4a46; --st-acc: #6cc79a; --st-accbg: #1b3328; --st-flag: #ec8a76;
+}
+#app.studio { background: var(--st-bg); color: var(--st-ink); font-family: var(--st-font); }
+#app.studio :focus-visible, #app.studio ~ .layer :focus-visible { outline: 2px solid var(--st-acc); outline-offset: 2px; }
+
+/* header */
+#app.studio .tb { background: var(--st-bg); border-bottom: 1px solid var(--st-hair); padding: 12px 24px; min-height: 66px; }
+#app.studio .tb-rule { display: none; }
+#app.studio .tb-title { font-weight: 600; font-size: 15px; letter-spacing: -.005em; }
+#app.studio .link-btn { color: var(--st-soft); font-weight: 500; font-size: 13.5px; padding: 1px 0; }
+#app.studio .link-btn svg { width: 15px; height: 15px; }
+#app.studio .link-btn:hover { color: var(--st-ink); }
+#app.studio .timer { font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--st-ink); }
+#app.studio .timer .clock-ico { color: var(--st-soft); }
+#app.studio .timer.urgent .clock { color: var(--st-flag); }
+#app.studio .tb-center .pill-btn { border: 0; background: none; color: var(--st-soft); font-size: 12.5px; font-weight: 500; padding: 1px 9px; }
+#app.studio .tb-center .pill-btn:hover { background: var(--st-tile); color: var(--st-ink); }
+#app.studio .tb-right { gap: 8px; align-items: center; }
+#app.studio .tool { flex-direction: row; gap: 7px; height: 38px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--st-paper); border: 1.5px solid var(--st-hair); color: var(--st-ink); font-size: 13.5px; font-weight: 600; }
+#app.studio .tool svg { width: 18px; height: 18px; color: currentColor; }
+#app.studio .tool:hover { background: var(--st-paper); border-color: var(--st-line); color: var(--st-ink); }
+#app.studio .tool[aria-pressed="true"] { background: var(--st-accbg); border-color: var(--st-acc); color: var(--st-acc); }
+
+/* work area */
+#app.studio .work, #app.studio .stage { background: var(--st-bg); }
+#app.studio .pane { padding: 36px clamp(20px, 3.4vw, 52px) 48px; }
+#app.studio .divider { background: none; border: 0; box-shadow: inset 4px 0 0 -3px var(--st-hair); }
+#app.studio .passage, #app.studio .prompt, #app.studio .ctext { color: var(--st-ink); }
+#app.studio .passage { font-size: 17.5px; line-height: 1.75; }
+#app.studio .prompt { margin: 22px 0 20px; }
+#app.studio table.data { background: var(--st-paper); color: var(--st-ink); }
+#app.studio table.data th { background: var(--st-tile); }
+#app.studio table.data th, #app.studio table.data td { border-color: var(--st-line); }
+
+/* question bar: number, mark for review, cross-out */
+#app.studio .qhead { height: auto; background: none; border: 0; border-radius: 0; padding: 0; gap: 10px; }
+#app.studio .qnum { width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--st-ink); color: var(--st-bg); font-weight: 600; font-size: 15px; }
+#app.studio .mark-btn, #app.studio .abc-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; border-radius: 999px; border: 1.5px solid var(--st-hair); background: var(--st-paper); color: var(--st-ink); }
+#app.studio .mark-btn { padding: 0 13px 0 10px; font-size: 13.5px; font-weight: 500; }
+#app.studio .mark-btn svg { width: 16px; height: 16px; }
+#app.studio .mark-btn:hover, #app.studio .abc-btn:hover { border-color: var(--st-line); }
+#app.studio .mark-btn.on { border-color: var(--st-line); }
+#app.studio .mark-btn.on svg { color: var(--st-flag); }
+#app.studio .abc-btn { padding: 0 12px; }
+#app.studio .abc-btn.on { background: var(--st-accbg); border-color: var(--st-acc); color: var(--st-acc); }
+
+/* answer choices: Shorts cards */
+#app.studio .choices { gap: 11px; }
+#app.studio .choice { border: 1.5px solid var(--st-hair); border-radius: 16px; padding: 12px 16px; min-height: 56px; background: var(--st-paper); }
+#app.studio .choice:hover { border-color: var(--st-line); }
+#app.studio .choice .letter { flex-basis: 30px; height: 30px; border: 0; background: var(--st-tile); color: var(--st-ink); font-family: var(--st-font); font-weight: 600; font-size: 13.5px; }
+#app.studio .choice-row.selected .choice { border-color: var(--st-ink); box-shadow: inset 0 0 0 1px var(--st-ink); background: var(--st-paper); }
+#app.studio .choice-row.selected .letter { background: var(--st-ink); color: var(--st-bg); }
+#app.studio .choice-row.struck .ctext, #app.studio .choice-row.struck .letter { opacity: .42; }
+#app.studio .choice-row.struck .choice::after { left: 16px; right: 16px; border-top: 1.5px solid var(--st-soft); }
+#app.studio .strike { color: var(--st-soft); }
+#app.studio .strike:hover { color: var(--st-ink); }
+#app.studio .strike-l { width: 28px; height: 28px; border-width: 1.5px; }
+
+/* typed answers */
+#app.studio .spr-label { color: var(--st-soft); font-weight: 500; }
+#app.studio .spr-input { border: 1.5px solid var(--st-line); border-radius: 14px; background: var(--st-paper); color: var(--st-ink); font-weight: 600; }
+#app.studio .spr-input:focus { border-color: var(--st-ink); box-shadow: 0 0 0 4px var(--st-tile); }
+#app.studio .spr-keys .key { border: 1.5px solid var(--st-hair); border-radius: 12px; background: var(--st-paper); color: var(--st-ink); font-weight: 600; }
+#app.studio .spr-keys .key:hover { border-color: var(--st-ink); color: var(--st-ink); }
+#app.studio .spr-help { background: var(--st-tile); border-radius: 14px; }
+#app.studio .spr-help summary svg { color: var(--st-acc); }
+
+/* bottom bar */
+#app.studio .bb { background: var(--st-bg); border-top: 1px solid var(--st-hair); padding: 12px 24px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+#app.studio .bb-left .who { color: var(--st-soft); font-weight: 500; font-size: 14px; }
+#app.studio .bb-note { font-weight: 600; }
+#app.studio .qnav-btn { height: 40px; padding: 0 16px; border-radius: 999px; background: var(--st-tile); color: var(--st-ink); font-size: 14px; font-weight: 600; }
+#app.studio .qnav-btn:hover { background: var(--st-tile-2); }
+#app.studio .bb-right { gap: 8px; }
+#app.studio .bb-progress { display: none; }
+#app.studio .btn, #app.studio ~ .layer .btn, #app.studio ~ .fs-lock .btn { font-weight: 600; box-shadow: none; }
+#app.studio .btn.primary, #app.studio ~ .layer .btn.primary, #app.studio ~ .fs-lock .btn.primary { background: var(--st-ink); color: var(--st-bg); }
+#app.studio .btn.primary:hover:not(:disabled), #app.studio ~ .layer .btn.primary:hover:not(:disabled), #app.studio ~ .fs-lock .btn.primary:hover:not(:disabled) { background: var(--st-ink-2); }
+#app.studio .btn.ghost, #app.studio ~ .layer .btn.ghost { background: var(--st-paper); border-color: var(--st-hair); color: var(--st-ink); }
+#app.studio .btn.ghost:hover:not(:disabled), #app.studio ~ .layer .btn.ghost:hover:not(:disabled) { border-color: var(--st-line); }
+#app.studio .bb .btn.ghost { padding: 0 18px 0 13px; }
+#app.studio .bb .btn.primary { padding: 0 16px 0 22px; }
+
+/* Desmos dock: a rounded card beside the question */
+#app.studio .calc-dock { margin: 14px 0 14px 16px; border: 1px solid var(--st-hair); border-radius: 18px; background: var(--st-paper); }
+#app.studio .calc-head { background: var(--st-paper); border-bottom: 1px solid var(--st-hair); border-radius: 17px 17px 0 0; padding: 6px 8px 6px 14px; }
+#app.studio .calc-head b { font-size: 14px; font-weight: 600; }
+#app.studio .calc-head b svg { width: 17px; height: 17px; }
+#app.studio .calc-head .icon-btn { width: 32px; height: 32px; border-radius: 50%; background: var(--st-tile); color: var(--st-ink); }
+#app.studio .calc-head .icon-btn svg { width: 16px; height: 16px; }
+#app.studio .calc-body { overflow: hidden; border-radius: 0 0 17px 17px; }
+#app.studio .calc-resize::after { background: var(--st-line); }
+#app.studio .calc-loading, #app.studio .calc-fail { color: var(--st-soft); }
+
+/* Check Your Work page and the question map */
+#app.studio .review-stage { background: var(--st-bg); }
+#app.studio .review-wrap h1 { font-weight: 650; letter-spacing: -.025em; }
+#app.studio .review-wrap .lede { color: var(--st-soft); }
+#app.studio .review-card { background: var(--st-paper); border: 1px solid var(--st-hair); border-radius: 22px; box-shadow: none; }
+#app.studio .rc-head { border-bottom-color: var(--st-hair); }
+#app.studio .legend, #app.studio ~ .layer .legend { color: var(--st-soft); border-bottom: 1px solid var(--st-hair); }
+#app.studio .lg.un, #app.studio ~ .layer .lg.un { border-color: var(--st-line); border-radius: 5px; }
+#app.studio .lg.rv, #app.studio ~ .layer .lg.rv, #app.studio .qcell .flag, #app.studio ~ .layer .qcell .flag { color: var(--st-flag); }
+#app.studio .qcell, #app.studio ~ .layer .qcell { border-radius: 12px; border: 1.5px dashed var(--st-line); background: var(--st-paper); color: var(--st-ink); font-weight: 600; }
+#app.studio .qcell.ans, #app.studio ~ .layer .qcell.ans { border: 1.5px solid var(--st-ink); background: var(--st-ink); color: var(--st-bg); }
+#app.studio .qcell:hover, #app.studio ~ .layer .qcell:hover { box-shadow: 0 0 0 3px var(--st-tile-2); }
+#app.studio .qcell.cur, #app.studio ~ .layer .qcell.cur { outline: 2px solid var(--st-acc); outline-offset: 2px; }
+#app.studio .qcell .pin, #app.studio ~ .layer .qcell .pin { color: var(--st-acc); }
+#app.studio .qcell .flag, #app.studio ~ .layer .qcell .flag { filter: drop-shadow(0 0 1px var(--st-paper)); }
+
+/* pop-ups over the test: navigator, directions, reference, confirmations */
+#app.studio ~ .layer { font-family: var(--st-font); color: var(--st-ink); }
+#app.studio ~ .layer .scrim { background: rgba(13, 13, 12, .38); }
+#app.studio ~ .layer .scrim.clear { background: rgba(13, 13, 12, .1); }
+#app.studio ~ .layer .modal, #app.studio ~ .layer .popover.nav-pop { background: var(--st-paper); color: var(--st-ink); border: 1px solid var(--st-hair); border-radius: 22px; box-shadow: 0 24px 60px -24px rgba(13, 13, 12, .35); }
+#app.studio ~ .layer .modal-head, #app.studio ~ .layer .modal-foot, #app.studio ~ .layer .pop-head { border-color: var(--st-hair); }
+#app.studio ~ .layer .modal-head h2 { font-weight: 650; letter-spacing: -.02em; }
+#app.studio ~ .layer .pop-head b { font-weight: 600; }
+#app.studio ~ .layer .icon-btn { border-radius: 50%; background: var(--st-tile); color: var(--st-ink); width: 34px; height: 34px; }
+#app.studio ~ .layer .icon-btn:hover { background: var(--st-tile-2); }
+#app.studio ~ .layer .icon-btn svg { width: 17px; height: 17px; }
+#app.studio ~ .layer .tips > div { background: var(--st-tile); color: var(--st-ink); }
+#app.studio ~ .layer .tips .abc-ico { border-color: var(--st-line); }
+#app.studio ~ .layer .ref-card { background: var(--st-bg); border-color: var(--st-hair); }
+#app.studio ~ .layer .ref-card b { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--st-soft); }
+#app.studio ~ .toasts .toast:not(.warn):not(.ok) { background: #0d0d0c; color: #fbfbfa; }
+#app.studio ~ .fs-lock { background: var(--st-bg); }
+#app.studio ~ .fs-lock .fs-card { font-family: var(--st-font); border-radius: 22px; background: var(--st-paper); color: var(--st-ink); border: 1px solid var(--st-hair); box-shadow: 0 24px 60px -24px rgba(13, 13, 12, .3); }
+#app.studio ~ .fs-lock .fs-card h2 { font-weight: 650; }
+#app.studio ~ .fs-lock .fs-card p, #app.studio ~ .fs-lock .fs-card small { color: var(--st-soft); }
+
+@media (max-width: 899px) {
+  #app.studio .tb { padding: 8px 12px; min-height: 58px; }
+  #app.studio .tb-title { font-size: 13.5px; }
+  #app.studio .link-btn { font-size: 12.5px; }
+  #app.studio .timer { font-size: 18px; }
+  #app.studio .tb-right { gap: 6px; }
+  #app.studio .tool { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  #app.studio .stage.split .pane { padding: 18px 16px 22px; }
+  #app.studio .stage.split .passage-pane { border-bottom: 1px solid var(--st-hair); padding-bottom: 20px; }
+  #app.studio .math-pane { padding: 18px 16px 28px; }
+  #app.studio .passage { font-size: 16.5px; line-height: 1.66; }
+  #app.studio .prompt { margin: 16px 0 14px; }
+  #app.studio .qhead { gap: 8px; }
+  #app.studio .qnum { width: 30px; min-width: 30px; height: 30px; font-size: 14px; }
+  #app.studio .mark-btn, #app.studio .abc-btn { height: 31px; }
+  #app.studio .mark-btn { font-size: 13px; }
+  #app.studio .choices { gap: 9px; }
+  #app.studio .choice { padding: 10px 13px; min-height: 50px; border-radius: 15px; }
+  #app.studio .choice .letter { flex-basis: 27px; height: 27px; font-size: 12.5px; }
+  #app.studio .bb { padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  #app.studio .qnav-btn { height: 40px; padding: 0 13px; font-size: 14px; }
+  #app.studio .bb .btn { height: 40px; }
+  #app.studio .bb .btn.ghost { padding: 0 14px 0 10px; }
+  #app.studio .bb .btn.primary { padding: 0 13px 0 17px; }
+  #app.studio .calc-dock { margin: 0; border: 0; border-radius: 0; }
+  #app.studio .calc-head, #app.studio .calc-body { border-radius: 0; }
+}

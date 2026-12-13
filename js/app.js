@@ -656,7 +656,7 @@
     var info = C.STAGE_INFO[S.stage];
     var m = curMod();
     if (full || !$('#stage')) {
-      $app.className = 'app test ' + info.section + (S.ui.calcOpen && info.section === 'math' ? ' calc-open' : '');
+      $app.className = 'app test studio ' + info.section + (S.ui.calcOpen && info.section === 'math' ? ' calc-open' : '');
       lastShownClock = '';
       $app.innerHTML =
         (PREVIEW ? previewBar() : '') +
@@ -666,13 +666,13 @@
           '<div class="tb-center"><div class="timer" id="timerBox"><span class="clock" id="clock">' + C.fmtClock(m.endsAt - now()) + '</span><span class="clock-ico">' + I.clock + '</span></div>' +
             '<button class="pill-btn" id="timerToggle" data-action="toggle-timer">Hide</button></div>' +
           '<div class="tb-right">' + (info.section === 'math'
-            ? '<button class="tool" data-action="calc" aria-pressed="' + (S.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span>Calculator</span></button>' +
+            ? '<button class="tool" data-action="calc" aria-pressed="' + (S.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span>Desmos</span></button>' +
               '<button class="tool" data-action="reference">' + I.ref + '<span>Reference</span></button>'
             : '') + themeBtn('tool theme-tool') + '</div>' +
         '</header>' +
         '<div class="tb-rule" aria-hidden="true"></div>' +
         '<div class="work">' +
-          (info.section === 'math' ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Calculator</b><button class="icon-btn" data-action="calc" aria-label="Close calculator">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div><div class="calc-resize" id="calcResize" title="Drag to resize" aria-hidden="true"></div></aside>' : '') +
+          (info.section === 'math' ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Desmos graphing calculator</b><button class="icon-btn" data-action="calc" aria-label="Close calculator">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div><div class="calc-resize" id="calcResize" title="Drag to resize" aria-hidden="true"></div></aside>' : '') +
           '<main class="stage" id="stage"></main>' +
         '</div>' +
         '<footer class="bb" id="bb"></footer>';
