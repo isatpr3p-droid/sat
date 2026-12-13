@@ -1215,7 +1215,7 @@
   function screenBattle() {
     var it = curItem(), q = qOf(it), sec = it.sec, tt = totals(), isMath = sec === 'math';
     var myC = streakBefore(B.rounds[B.i].done ? B.i + 1 : B.i, 'me');
-    $app.className = 'app test practice battle ' + (isMath ? 'math' : 'rw') + (view.calcOpen && isMath ? ' calc-open' : '');
+    $app.className = 'app test studio practice battle ' + (isMath ? 'math' : 'rw') + (view.calcOpen && isMath ? ' calc-open' : '');
     $app.innerHTML =
       '<header class="tb btb">' +
         '<div class="tb-left"><button class="icon-btn" data-action="quit" aria-label="Quit battle" title="Quit">' + I.close + '</button><span class="btb-fmt">' + FORMATS[B.fmt].name + '</span></div>' +
@@ -1224,11 +1224,11 @@
           '<div class="tug-mid"><div class="tug-bar"><i id="tugFill" style="width:' + share(tt) + '%"></i><span class="tug-knot" id="tugKnot" style="left:' + share(tt) + '%"></span></div>' + dotsHTML('me') + dotsHTML('opp') + '</div>' +
           '<div class="tug-side opp"><span class="combo" id="comboOpp"></span><div class="tug-who"><small>' + esc(oppName()) + '</small><b id="sbBot">' + tt.b + '</b></div>' + oppFace(36) + '</div>' +
         '</div></div>' +
-        '<div class="tb-right">' + (isMath ? '<button class="tool" data-action="calc" aria-pressed="' + view.calcOpen + '">' + I.calc + '<span>Calculator</span></button><button class="tool" data-action="reference">' + I.ref + '<span>Reference</span></button>' : '') + themeBtn('tool theme-tool') + '</div>' +
+        '<div class="tb-right">' + (isMath ? '<button class="tool" data-action="calc" aria-pressed="' + view.calcOpen + '">' + I.calc + '<span>Desmos</span></button><button class="tool" data-action="reference">' + I.ref + '<span>Reference</span></button>' : '') + themeBtn('tool theme-tool') + '</div>' +
       '</header>' +
       '<div class="tb-rule" aria-hidden="true"></div>' +
       '<div class="work">' +
-        (isMath ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Calculator</b><button class="icon-btn" data-action="calc" aria-label="Close calculator">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div></aside>' : '') +
+        (isMath ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Desmos graphing calculator</b><button class="icon-btn" data-action="calc" aria-label="Close Desmos">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div></aside>' : '') +
         '<main class="stage" id="stage"></main>' +
       '</div>';
     var head = '<div class="qhead bq-head"><div class="qnum">' + (B.i + 1) + '</div><span class="bq-of">of ' + B.list.length + '</span>' +

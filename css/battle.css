@@ -536,3 +536,46 @@ html[data-theme="dark"] .mm .live-pill { background: rgba(255, 255, 255, .14); c
 .tug-side.opp .av.ghosted::after { right: auto; left: -8%; }
 .mm-online.gh svg { width: 16px; height: 16px; }
 .rw-note { margin: -6px 0 12px; font-size: 13px; color: var(--muted); font-weight: 600; }
+
+/* ---------------------------------------------------------------- Studio: the battle question screen (battle.js adds .studio) */
+#app.studio.battle { --b-me: var(--st-acc); --b-opp: var(--st-h); }
+#app.studio .btb .icon-btn { background: var(--st-paper); border: 1px solid var(--st-hair); color: var(--st-ink); border-radius: 50%; }
+#app.studio .btb-fmt { color: var(--st-ink); font-weight: 600; font-size: 14.5px; }
+#app.studio .tug-who small { color: var(--st-soft); font-weight: 500; }
+#app.studio .tug-who b { color: var(--st-ink); font-weight: 700; }
+#app.studio .tug-bar { height: 8px; background: var(--b-opp); box-shadow: none; }
+#app.studio .tug-bar i { background: var(--b-me); }
+#app.studio .tug-knot { width: 18px; height: 18px; background: var(--st-paper); border: 2.5px solid var(--st-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+#app.studio .sb-dots i { background: var(--st-tile-2); }
+#app.studio .sb-dots i.cur { box-shadow: 0 0 0 2px var(--st-ink); }
+#app.studio .sb-dots i.ok { background: var(--st-e); } #app.studio .sb-dots i.bad { background: var(--st-h); }
+#app.studio .combo, #app.studio .rc-combo { color: var(--st-fire); font-weight: 700; }
+#app.studio .bq-of { color: var(--st-soft); font-weight: 500; }
+#app.studio .bq-timer .rc-bg { stroke: var(--st-hair); }
+#app.studio .bq-timer .rc-fg { stroke: var(--st-ink); }
+#app.studio .bq-timer b { color: var(--st-ink); font-weight: 600; }
+#app.studio .bq-timer.urgent .rc-fg { stroke: var(--st-flag); } #app.studio .bq-timer.urgent b { color: var(--st-flag); }
+
+/* the game buttons turn into calm pills */
+#app.studio .gbtn { --c: var(--st-ink); --s: transparent; background: var(--st-ink); color: var(--st-bg); border-radius: 999px; box-shadow: none; font-family: var(--st-font); font-weight: 600; font-size: 16px; }
+#app.studio .gbtn:hover:not(:disabled) { filter: none; background: var(--st-ink-2); }
+#app.studio .gbtn:active:not(:disabled) { transform: scale(.98); box-shadow: none; }
+#app.studio .gbtn:disabled { background: var(--st-tile-2); color: var(--st-soft); }
+#app.studio .gbtn.white { background: var(--st-paper); color: var(--st-ink); box-shadow: inset 0 0 0 1px var(--st-hair); }
+#app.studio .gbtn.white:hover:not(:disabled) { background: var(--st-paper); box-shadow: inset 0 0 0 1px var(--st-line); }
+#app.studio .lock-btn { height: 52px; font-size: 16px; padding: 0 26px; }
+
+/* the opponent's status and the round result */
+#app.studio .bot-status { background: var(--st-paper); border: 1px solid var(--st-hair); color: var(--st-soft); font-weight: 500; }
+#app.studio .bot-status.in { background: var(--st-accbg); border-color: transparent; color: var(--st-acc); }
+#app.studio .rc-side { background: var(--st-paper); border: 1.5px solid var(--st-hair); border-radius: 16px; }
+#app.studio .rc-side.ok { background: var(--st-accbg); border-color: transparent; }
+#app.studio .rc-side.bad { background: var(--st-redbg); border-color: transparent; }
+#app.studio .rc-side small { color: var(--st-soft); font-weight: 500; }
+#app.studio .rc-pts { color: var(--st-ink); font-weight: 700; }
+#app.studio .rr-res { font-weight: 600; }
+#app.studio .rr-res.ok { color: var(--st-acc); } #app.studio .rr-res.bad { color: var(--st-flag); } #app.studio .rr-res.to { color: var(--st-warn); } #app.studio .rr-res.wait { color: var(--st-soft); }
+#app.studio .who-tag { font-family: var(--st-font); font-weight: 600; }
+#app.studio .who-tag.you { background: var(--st-ink); color: var(--st-bg); }
+#app.studio .who-tag.bot { background: var(--st-tile); color: var(--st-ink); }
+#app.studio .who-tag.bot.ok { background: var(--st-accbg); color: var(--st-acc); } #app.studio .who-tag.bot.bad { background: var(--st-redbg); color: var(--st-flag); }

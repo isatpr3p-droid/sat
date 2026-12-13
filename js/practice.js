@@ -16,10 +16,10 @@
   var KEY = 'isatprep:practice:v1';
   var AI_DAILY = 8;
   var BADGE = {
-    ok: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#16915a"/><path d="M5.8 10.4l2.8 2.8 5.6-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    bad: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#d63a3f"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    okr: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#f2b705" stroke="#c98f00" stroke-width="1"/><rect x="4.6" y="8.4" width="10.8" height="3.2" rx=".6" fill="#fff"/></svg>',
-    to: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#7a5ad8"/><path d="M10 5.6V10l2.8 1.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
+    ok: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#2f9e62"/><path d="M5.8 10.4l2.8 2.8 5.6-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bad: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#cf5a3f"/><path d="M7 7l6 6M13 7l-6 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    okr: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#d9a425"/><rect x="4.6" y="8.4" width="10.8" height="3.2" rx=".6" fill="#fff"/></svg>',
+    to: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#8a8a84"/><path d="M10 5.6V10l2.8 1.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
   };
   // Past mocks join the bank once their answers open for everyone. Days 1–5 math files only carry the domain,
   // so their skills are listed here ('<module>-<no>:<code>'; module 1 = Module 1, 2e/2h = easier/harder Module 2).
@@ -75,7 +75,7 @@
     Store.set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme();
     $$('[data-action="theme"]').forEach(function (b) { var d = theme() === 'dark'; b.innerHTML = (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span>'; b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to night mode'); });
   }
-  function themeBtn(cls) { var d = theme() === 'dark'; return '<button class="' + cls + '" data-action="theme" aria-label="' + (d ? 'Switch to light mode' : 'Switch to night mode') + '">' + (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span></button>'; }
+  function themeBtn(cls) { var d = theme() === 'dark'; return '<button class="' + cls + '" data-action="theme" title="' + (d ? 'Light mode' : 'Night mode') + '" aria-label="' + (d ? 'Switch to light mode' : 'Switch to night mode') + '">' + (d ? I.sun : I.moon) + '<span>' + (d ? 'Light' : 'Night') + '</span></button>'; }
   function deviceId() { var id = Store.get('isatprep:device'); if (!id) { id = 'd-' + uid(14); Store.set('isatprep:device', id); } return id; }
   var KB = (function () { var a = []; for (var i = 0; i < KHEX.length; i += 2) a.push(parseInt(KHEX.substr(i, 2), 16)); return a; })();
   var keyCache = {};
@@ -649,7 +649,7 @@
   }
   function screenPractice() {
     var sec = P.sec;
-    $app.className = 'app test practice ' + (sec === 'math' ? 'math' : 'rw') + (P.ui.calcOpen && sec === 'math' ? ' calc-open' : '') + (P.mode === 'rush' ? ' rush' : '');
+    $app.className = 'app test studio practice ' + (sec === 'math' ? 'math' : 'rw') + (P.ui.calcOpen && sec === 'math' ? ' calc-open' : '') + (P.mode === 'rush' ? ' rush' : '');
     $app.innerHTML =
       '<header class="tb ptb">' +
         '<div class="tb-left"><a class="wordmark sm" href="practice.html" data-action="home" aria-label="Practice home">' + wordmark() + '</a>' +
@@ -659,18 +659,18 @@
         '<div class="tb-center" id="clockBox"></div>' +
         '<div class="tb-right">' +
           '<button class="tool mode-tool" data-action="mode" title="Switch mode">' + (P.mode === 'rush' ? I.bolt : I.leaf) + '<span>' + (P.mode === 'rush' ? 'Rush' : 'Untimed') + '</span></button>' +
-          (sec === 'math' ? '<button class="tool" data-action="calc" aria-pressed="' + (P.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span><b class="full">Calculator</b><b class="short">Calc</b></span></button><button class="tool" data-action="reference">' + I.ref + '<span><b class="full">Reference</b><b class="short">Ref</b></span></button>' : '') +
+          (sec === 'math' ? '<button class="tool" data-action="calc" title="Desmos graphing calculator" aria-pressed="' + (P.ui.calcOpen ? 'true' : 'false') + '">' + I.calc + '<span>Desmos</span></button><button class="tool" data-action="reference" title="Reference sheet">' + I.ref + '<span><b class="full">Reference</b><b class="short">Ref</b></span></button>' : '') +
           '<button class="tool" data-action="hl-help" title="Highlight text">' + I.marker + '<span>Highlight</span></button>' +
-          '<button class="tool" data-action="tutor" aria-pressed="false">' + I.bot + '<span><b class="full">AI tutor</b><b class="short">Tutor</b></span></button>' +
-          '<button class="tool" data-action="skills" aria-pressed="' + drillOn() + '">' + I.target + '<span><b class="full">Weak areas</b><b class="short">Skills</b></span></button>' +
-          '<button class="tool" data-action="report">' + I.chart + '<span>Report</span></button>' +
+          '<button class="tool" data-action="tutor" title="AI tutor" aria-pressed="false">' + I.bot + '<span><b class="full">AI tutor</b><b class="short">Tutor</b></span></button>' +
+          '<button class="tool" data-action="skills" title="Weak areas" aria-pressed="' + drillOn() + '">' + I.target + '<span><b class="full">Weak areas</b><b class="short">Skills</b></span></button>' +
+          '<button class="tool" data-action="report" title="Your report">' + I.chart + '<span>Report</span></button>' +
           '<a class="tool" href="battle.html" title="Battle Mode">' + I.swords + '<span>Battle</span></a>' + themeBtn('tool theme-tool') +
         '</div>' +
       '</header>' +
       '<div class="tb-rule" aria-hidden="true"></div>' +
       '<div class="work">' +
         '<aside class="qmap" id="qmap" aria-label="Question map"></aside>' +
-        (sec === 'math' ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Calculator</b><button class="icon-btn" data-action="calc" aria-label="Close calculator">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div><div class="calc-resize" id="calcResize" aria-hidden="true"></div></aside>' : '') +
+        (sec === 'math' ? '<aside class="calc-dock" id="calcDock" aria-label="Desmos graphing calculator"><div class="calc-head"><b>' + I.calc + ' Desmos graphing calculator</b><button class="icon-btn" data-action="calc" aria-label="Close Desmos">' + I.close + '</button></div><div class="calc-body" id="calcBody"></div><div class="calc-resize" id="calcResize" aria-hidden="true"></div></aside>' : '') +
         '<main class="stage" id="stage"></main>' +
         '<aside class="tutor" id="tutor" aria-label="AI tutor" hidden></aside>' +
       '</div>' +
