@@ -5,11 +5,14 @@
      l  a short lesson video for a skill you miss (js/lesson.js), only once lessons are approved
    The feed leans toward the skills you miss and mixes in your mistake deck. Long-press a card (or tap ⋯) to see less of
    that skill or kind. Cards are made three at a time. Answers go into the same Practice record (js/practice.js passes
-   its API in), so they count for the report, the mistake deck and the day's streak. Plain ES5. */
+   its API in), so they count for the report, the mistake deck and the day's streak.
+   Math question cards carry the Desmos calculator (Practice's own, through the API): a sheet over the lower half of a
+   phone, a panel on the right of a computer. Each card keeps its own graph. Plain ES5. */
 (function () {
   'use strict';
   var A = null, root = null, feed = null, io = null, cards = [], made = 0, active = -1, sec = 'mix', pools = {}, bySk = {};
   var seen = {}, pressT = null, pushed = false, vocabAsked = false, lastSpecial = -1;
+  var calcBox = null, calcCard = null, calcPre = null, D = null;
   var LETTERS = 'ABCD';
   var ICO = {
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -17,6 +20,7 @@
     ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" class="o"/><rect x="7.5" y="5.5" width="9" height="4" rx="1"/><circle cx="8.5" cy="13" r="1.1"/><circle cx="12" cy="13" r="1.1"/><circle cx="15.5" cy="13" r="1.1"/><circle cx="8.5" cy="17" r="1.1"/><circle cx="12" cy="17" r="1.1"/><circle cx="15.5" cy="17" r="1.1"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'
   };
 
@@ -165,6 +169,7 @@
     var lab = c.k === 'q' ? (c.deck ? 'From your mistake deck' : A.SEC[c.s].name) : KIND[c.k];
     return '<div class="sh-tags"><span class="sh-kind' + (c.deck ? ' deck' : '') + '">' + lab + '</span>' +
       (c.sk ? '<span class="sh-sk">' + esc(c.sk) + '</span>' : c.k === 'v' ? '<span class="sh-sk">' + esc(c.w.p || '') + '</span>' : '') +
+      (isMath(c) ? '<button type="button" class="sh-cbtn" data-sh="calc" aria-expanded="false" aria-controls="sh-calc">' + ICO.calc + '<span>Desmos</span></button>' : '') +
       '<button type="button" class="sh-more" data-sh="less" aria-label="Show less like this">' + ICO.more + '</button></div>';
   }
   function choiceHTML(list) {
@@ -282,6 +287,48 @@
     });
   }
 
+  /* ------------------------------------------------------------------ Desmos on math questions */
+  function isMath(c) { return !!c && c.k === 'q' && c.s === 'math'; }
+  function calcWanted() { var v = sh().calc; return v == null ? matchMedia('(min-width: 900px)').matches : !!v; }
+  // Show the calculator for the active card (or hide it), and give each card its own graph.
+  function syncCalc() {
+    if (!root) return;
+    var c = cards[active], on = isMath(c) && calcWanted();
+    root.classList.toggle('calc-on', on);
+    Array.prototype.forEach.call(root.querySelectorAll('[data-sh="calc"]'), function (b) { b.setAttribute('aria-expanded', on); });
+    if (calcCard && calcCard !== c && D && D.calc) { try { calcCard.cs = D.calc.getState(); } catch (e) { } calcCard = null; }
+    if (!on) { if (calcBox) calcBox.hidden = true; return; }
+    if (!calcBox) {
+      calcBox = document.createElement('aside'); calcBox.className = 'sh-calc'; calcBox.id = 'sh-calc'; calcBox.setAttribute('aria-label', 'Desmos graphing calculator');
+      calcBox.innerHTML = '<div class="sh-calc-h"><b>' + ICO.calc + 'Desmos</b><button type="button" class="sh-x" data-sh="calc" aria-label="Close the calculator">' + ICO.x + '</button></div><div class="sh-calc-b"><p class="sh-calc-w">Loading the calculator…</p></div>';
+      root.appendChild(calcBox);
+      var fit = function () { setTimeout(function () { if (D && D.calc) try { D.calc.resize(); } catch (e) { } }, 40); };
+      calcBox.addEventListener('focusin', fit); calcBox.addEventListener('focusout', fit);
+    }
+    calcBox.hidden = false;
+    var body = $('.sh-calc-b', calcBox);
+    if (!A.desmos) { body.innerHTML = '<p class="sh-calc-w">The calculator isn’t available here.</p>'; return; }
+    A.desmos(function (d) {
+      if (!root || cards[active] !== c || !calcBox) return;
+      if (!d) { body.innerHTML = '<p class="sh-calc-w">The calculator couldn’t load. <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Open Desmos in a new tab</a></p>'; return; }
+      D = d;
+      if (calcPre == null) { try { calcPre = D.calc.getState(); } catch (e) { calcPre = false; } }
+      if (D.el.parentNode !== body) { body.innerHTML = ''; body.appendChild(D.el); }
+      try {
+        D.calc.updateSettings({ invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' });
+        if (calcCard !== c) { if (c.cs) D.calc.setState(c.cs, { allowUndo: false }); else D.calc.setBlank(); }
+      } catch (e) { }
+      calcCard = c;
+      setTimeout(function () { try { D.calc.resize(); } catch (e) { } }, 30);
+    });
+  }
+  // Leaving Shorts: Practice's calculator gets back whatever it had before.
+  function calcDone() {
+    if (D && D.calc) { try { if (calcPre) D.calc.setState(calcPre, { allowUndo: false }); else D.calc.setBlank(); } catch (e) { } }
+    if (D && D.el && D.el.parentNode) D.el.parentNode.removeChild(D.el);
+    calcBox = null; calcCard = null; calcPre = null; D = null;
+  }
+
   /* ------------------------------------------------------------------ the active card */
   function setActive(i) {
     if (i === active) return;
@@ -298,6 +345,7 @@
     }
     if (i >= cards.length - 2) addCards(3);
     if (!vocabAsked && i >= 1) loadVocab();
+    syncCalc();
   }
   // A lesson video stops when you swipe away: the player is swapped back for its thumbnail.
   function stopVideo(c) {
@@ -409,6 +457,7 @@
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('popstate', onPop);
     if (window.IsatSolve) IsatSolve.close();
+    calcDone();
     document.documentElement.classList.remove('sh-lock');
     var r = root; root = null; feed = null; cards = []; made = 0; active = -1; seen = {};
     r.classList.remove('in'); setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 200);
@@ -429,6 +478,11 @@
       sec = s; sh().sec = s; A.save();
       Array.prototype.forEach.call(root.querySelectorAll('.sh-seg button'), function (x) { x.setAttribute('aria-selected', x.getAttribute('data-sec') === s ? 'true' : 'false'); });
       return restart();
+    }
+    if (act === 'calc') {      // the pill on a math card, or the sheet's close button
+      sh().calc = calcWanted() ? 0 : 1; A.save(); syncCalc();
+      var ac = cards[active]; if (sh().calc && ac && ac.el) { var bd = $('.sh-body', ac.el); if (bd) bd.scrollTop = 0; }
+      return;
     }
     if (!c) return;
     if (act === 'ans') return c.k === 'v' ? answerV(c, b.getAttribute('data-l')) : answerQ(c, b.getAttribute('data-l'));

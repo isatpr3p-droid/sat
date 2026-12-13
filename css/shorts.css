@@ -121,6 +121,35 @@ html.sh-lock, html.sh-lock body { overflow: hidden; }
 .sh-opt small { color: var(--sh-soft); font-weight: 400; }
 .sh-opt.cancel { background: none; text-align: center; color: var(--sh-soft); }
 
+/* Desmos on math questions: a sheet over the lower half of a phone, a panel on the right of a computer */
+.sh-cbtn { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--sh-hair); background: var(--sh-paper); color: var(--sh-ink);
+  border-radius: 999px; padding: 5px 11px 5px 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-left: auto; }
+.sh-cbtn + .sh-more { margin-left: 0; }
+.sh-cbtn svg, .sh-calc-h b svg { width: 15px; height: 15px; fill: currentColor; }
+.sh-cbtn svg .o, .sh-calc-h b svg .o { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.sh-cbtn[aria-expanded="true"] { border-color: var(--sh-acc); background: var(--sh-accbg); color: var(--sh-acc); }
+.sh-calc { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 54vh; height: 54dvh; display: flex; flex-direction: column; background: var(--sh-paper);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px -12px rgba(13, 13, 12, .28); border-top: 1px solid var(--sh-hair); padding-bottom: env(safe-area-inset-bottom); }
+.sh-calc[hidden] { display: none; }
+.sh-calc-h { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; }
+.sh-calc-h b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.sh-calc-h .sh-x { width: 32px; height: 32px; }
+.sh-calc-h .sh-x svg { width: 16px; height: 16px; }
+.sh-calc-b { position: relative; flex: 1; min-height: 0; background: #fff; border-top: 1px solid var(--sh-hair); }
+html[data-theme="dark"] .sh-calc-b { background: #000; }
+.sh-calc-b .desmos-host { position: absolute; inset: 0; }
+.sh-calc-w { margin: 0; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; color: var(--sh-soft); font-size: 14px; background: var(--sh-paper); }
+.sh-calc-w a { color: var(--sh-ink); font-weight: 600; margin-left: 4px; }
+/* the question shares the screen: it scrolls in the space above the sheet */
+.sh.calc-on .sh-in { padding-bottom: calc(54vh + 10px); padding-bottom: calc(54dvh + 10px); }
+/* while typing on a phone the sheet grows, so Desmos's keypad leaves the line you type in view */
+@media (max-width: 899px) { .sh-calc:focus-within { height: 66vh; height: 66dvh; } }
+@media (min-width: 900px) {
+  .sh-calc { left: auto; top: calc(64px + env(safe-area-inset-top)); right: 20px; bottom: 20px; height: auto; width: min(480px, 40vw); border-radius: 20px; border: 1px solid var(--sh-hair); box-shadow: 0 12px 40px -18px rgba(13, 13, 12, .3); padding: 0; overflow: hidden; }
+  .sh.calc-on .sh-in { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .sh.calc-on .sh-feed { right: calc(min(480px, 40vw) + 24px); }
+}
+
 @media (min-width: 720px) {
   .sh-in { padding-left: 24px; padding-right: 24px; }
   .sh-top { padding-left: 22px; padding-right: 22px; }

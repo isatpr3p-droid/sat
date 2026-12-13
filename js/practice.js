@@ -866,6 +866,7 @@
     skillTable: skillTable, isDue: isDue, dueKeys: dueKeys, deckAfter: deckAfter, tday: tday, renderMath: renderMath, esc: esc, toast: toast,
     maybeSync: maybeSync, SEC: SEC, DIFF: DIFF,
     drill: function (sec, sk) { startDrill(sec, [sk]); },
+    desmos: function (cb) { loadDesmos(function (ok) { cb(ok ? D : null); }); },
     closed: function () { if ($('#pwResume') || $('#pwWeak')) paintPw(); }
   };
   function openShorts() {
