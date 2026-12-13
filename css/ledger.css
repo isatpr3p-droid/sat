@@ -324,3 +324,33 @@ html[data-theme="dark"] .app.stk .res-top .gbtn.white { background: var(--l-pape
 @media (max-width: 520px) { .app.stk .an-acts .btn { flex: 1 1 100%; } }
 .modal .ask-ai { margin-top: 14px; display: flex; }
 .modal .ask-ai .btn { height: 46px; }
+
+/* ------------------------------------------------------------------ a question opened from the mock results (app.js openResultQuestion): calm like Shorts.
+   body:has(> .app.stk) is stronger than the old navy night rules in app.css. */
+body:has(> .app.stk) .review-modal .modal-body { background: var(--l-paper); color: var(--l-ink); }
+body:has(> .app.stk) .modal .icon-btn { border-radius: 50%; background: var(--l-fog); color: var(--l-ink); }
+body:has(> .app.stk) .review-modal .status { font-weight: 600; }
+body:has(> .app.stk) .review-modal .status.ok { background: var(--l-accbg); color: var(--l-acc); }
+body:has(> .app.stk) .review-modal .status.bad { background: var(--l-redbg); color: var(--l-red); }
+body:has(> .app.stk) .review-modal .status.om { background: var(--l-fog); color: var(--l-soft); }
+body:has(> .app.stk) .review-modal .chip { background: var(--l-fog); color: var(--l-soft); font-weight: 500; }
+body:has(> .app.stk) .review-modal .passage, body:has(> .app.stk) .review-modal .prompt, body:has(> .app.stk) .review-modal .ctext, body:has(> .app.stk) .review-modal .explain > div { color: var(--l-ink); }
+body:has(> .app.stk) .review-modal .passage.boxed { background: var(--l-tile); border: 0; border-radius: 16px; padding: 16px 18px; }
+body:has(> .app.stk) .review-modal .choices { gap: 10px; }
+body:has(> .app.stk) .review-modal .choices.review .choice { border: 1.5px solid var(--l-hair); border-radius: 16px; background: var(--l-paper); box-shadow: none; }
+body:has(> .app.stk) .review-modal .choices.review .choice:hover { border-color: var(--l-hair); }
+body:has(> .app.stk) .review-modal .choice .letter { border: 0; background: var(--l-fog); color: var(--l-ink); font-family: var(--l-font); font-weight: 600; }
+body:has(> .app.stk) .review-modal .choices.review .choice-row.key .choice { border-color: var(--l-acc); background: var(--l-accbg); box-shadow: inset 0 0 0 1px var(--l-acc); }
+body:has(> .app.stk) .review-modal .choices.review .choice-row.key .letter { background: var(--l-acc); color: var(--l-paper); }
+body:has(> .app.stk) .review-modal .choices.review .choice-row.wrong .choice { border-color: var(--l-red); background: var(--l-redbg); box-shadow: inset 0 0 0 1px var(--l-red); }
+body:has(> .app.stk) .review-modal .choices.review .choice-row.wrong .letter { background: var(--l-red); color: var(--l-paper); }
+body:has(> .app.stk) .review-modal .tag { font-family: var(--l-font); font-weight: 600; }
+body:has(> .app.stk) .review-modal .tag.ok { color: var(--l-acc); } body:has(> .app.stk) .review-modal .tag.bad { color: var(--l-red); }
+body:has(> .app.stk) .review-modal .spr-review { background: var(--l-tile); border-radius: 16px; }
+body:has(> .app.stk) .review-modal .spr-review small { color: var(--l-soft); }
+body:has(> .app.stk) .review-modal .spr-review b.ok { color: var(--l-acc); } body:has(> .app.stk) .review-modal .spr-review b.bad { color: var(--l-red); } body:has(> .app.stk) .review-modal .spr-review b.om { color: var(--l-soft); }
+body:has(> .app.stk) .review-modal .explain { background: var(--l-tile); border: 0; border-radius: 16px; }
+body:has(> .app.stk) .review-modal .explain > b { color: var(--l-acc); font-weight: 600; }
+body:has(> .app.stk) .review-modal table.data { background: var(--l-paper); color: var(--l-ink); }
+body:has(> .app.stk) .review-modal table.data th { background: var(--l-tile); }
+body:has(> .app.stk) .review-modal table.data th, body:has(> .app.stk) .review-modal table.data td { border-color: var(--l-bar); }

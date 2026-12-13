@@ -524,6 +524,7 @@
   function toggleTheme() {
     Store.set('isatprep:theme', theme() === 'dark' ? 'light' : 'dark'); applyTheme();
     var d = theme() === 'dark';
+    if (D.calc) { try { D.calc.updateSettings({ invertedColors: d }); } catch (e) { } }
     $$('[data-action="theme"]').forEach(function (b) { b.innerHTML = themeLabel(d); b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to night mode'); });
   }
   function themeBtn(cls) { var d = theme() === 'dark'; return '<button type="button" class="' + cls + '" data-action="theme" aria-label="' + (d ? 'Switch to light mode' : 'Switch to night mode') + '">' + themeLabel(d) + '</button>'; }
@@ -885,7 +886,7 @@
     var where = nx === 'break' ? 'your 10-minute break' : nx ? C.STAGE_INFO[nx].short : 'your results';
     modal({
       title: 'Finish ' + esc(info.short) + '?',
-      body: (un ? '<p class="callout warn">' + I.info + ' You have <b>' + plural(un, 'unanswered question') + '</b>. There’s no penalty for guessing, so it’s better to answer every question.</p>' : '<p class="callout ok">' + I.check + ' All questions answered.</p>') +
+      body: (un ? '<p class="callout warn">' + I.info + '<span>You have <b>' + plural(un, 'unanswered question') + '</b>. There’s no penalty for guessing, so it’s better to answer every question.</span></p>' : '<p class="callout ok">' + I.check + '<span>All questions answered.</span></p>') +
         (rv ? '<p>' + (rv === 1 ? '1 question is' : rv + ' questions are') + ' still marked for review.</p>' : '') +
         '<p>After you continue to <b>' + where + '</b>, you can’t come back to this module.</p>',
       actions: [{ label: 'Keep reviewing', action: 'layer-close' }, { label: 'Yes, continue', action: 'submit-module', kind: 'primary', auto: true }],
@@ -945,7 +946,7 @@
       clearTimeout(t);
       try {
         D.el = document.createElement('div'); D.el.className = 'desmos-host';
-        D.calc = window.Desmos.GraphingCalculator(D.el, { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, expressionsTopbar: true, border: false, links: false, pasteGraphLink: false, images: false, folders: false, notes: false });
+        D.calc = window.Desmos.GraphingCalculator(D.el, { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, expressionsTopbar: true, border: false, links: false, pasteGraphLink: false, images: false, folders: false, notes: false, invertedColors: theme() === 'dark' });
         D.state = 'ready'; flush(true);
       } catch (e) { D.state = 'failed'; flush(false); }
     };
@@ -994,7 +995,7 @@
 
   /* =================================================================== screen: break */
   function screenBreak() {
-    $app.className = 'app page break-page';
+    $app.className = 'app page studio break-page';
     var left = S.breakEndsAt - now();
     $app.innerHTML = (PREVIEW ? previewBar() : '') + brandBar() +
       '<main class="break-screen"><div class="break-card">' +
@@ -1018,7 +1019,7 @@
     var done = st === 'rw2' ? 'Reading and Writing Module 1 is done' : st === 'm1' ? 'Reading and Writing is done' : 'Math Module 1 is done';
     var nextUp = '<div class="next-up"><div>' + (info.section === 'math' ? I.sigma : I.book) + '</div><div><b>Up next: ' + esc(info.title) + '</b><span>' +
       n + ' questions · ' + info.minutes + ' minutes. The timer starts only when you press Start.</span></div></div>';
-    $app.className = 'app page break-page';
+    $app.className = 'app page studio break-page';
     $app.innerHTML = (PREVIEW ? previewBar() : '') + brandBar() +
       '<main class="break-screen"><div class="break-card gate-card">' +
         (S.exited
