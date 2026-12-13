@@ -3,6 +3,9 @@
      w  "Watch the solution": a question with its solution playing as steps (js/solve.js), about 20 seconds
      v  a vocab word: pick its meaning
      l  a short lesson video for a skill you miss (js/lesson.js), only once lessons are approved
+     y  "Watch, then try": a short YouTube video the site owner approved (js/clips-data.js) with one of our questions on
+        the same skill right under it. On a phone the video shrinks into the corner while you scroll down to answer; on a
+        computer they sit side by side. The video loads only after a tap, in YouTube's privacy-enhanced player.
    The feed leans toward the skills you miss and mixes in your mistake deck. Long-press a card (or tap ⋯) to see less of
    that skill or kind. Cards are made three at a time. Answers go into the same Practice record (js/practice.js passes
    its API in), so they count for the report, the mistake deck and the day's streak.
@@ -21,7 +24,9 @@
     bad: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>',
     calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" class="o"/><rect x="7.5" y="5.5" width="9" height="4" rx="1"/><circle cx="8.5" cy="13" r="1.1"/><circle cx="12" cy="13" r="1.1"/><circle cx="15.5" cy="13" r="1.1"/><circle cx="8.5" cy="17" r="1.1"/><circle cx="12" cy="17" r="1.1"/><circle cx="15.5" cy="17" r="1.1"/></svg>',
-    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>',
+    big: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>'
   };
 
   function esc(s) { return A.esc(s); }
@@ -148,10 +153,30 @@
     });
     return best ? { k: 'l', s: best.s, sk: best.sk, v: L.live(best.sk) } : null;
   }
+  // A short video and a question on its skill. Skills you miss come first, and videos you haven't watched before the ones
+  // you have. A video YouTube no longer plays (js/lesson.js keeps that answer for a day) is skipped.
+  function missRate(s, sk) { var r = A.skillTable(s).filter(function (x) { return x.sk === sk; })[0]; return r && r.done >= 3 ? 1 - r.ok / r.done : 0.3; }
+  function pickY() {
+    var C = (window.ISAT_CLIPS && window.ISAT_CLIPS.clips) || [], LS = window.IsatLessons; if (!C.length || !LS) return null;
+    var S = secs(), cw = A.P().cw || {}, list = [];
+    C.forEach(function (v) {
+      var s = LS.sec(v.sk);
+      if (S.indexOf(s) < 0 || seen['y' + v.id] || less('sk:' + v.sk) || LS.cached(v.id) === 'dead') return;
+      list.push({ w: missRate(s, v.sk) + Math.random() * 0.35 - (cw[v.id] ? 0.6 : 0), v: v, s: s });
+    });
+    list.sort(function (a, b) { return b.w - a.w; });
+    for (var i = 0; i < list.length && i < 6; i++) {
+      var q = freshQ(list[i].s, list[i].v.sk);
+      if (q) { LS.check(list[i].v.id, function () { }); return { k: 'y', s: list[i].s, sk: list[i].v.sk, q: q, v: list[i].v }; }
+    }
+    return null;
+  }
   // Every fifth card is something else: a solution to watch, a word or a lesson, in turn. "Show less" skips a kind
   // three times out of four.
   var SPECIAL = ['w', 'v', 'l'], spi = 0;
   function nextCard() {
+    // a video comes third, then every seventh card ("show less" skips them three times out of four)
+    if ((made + 1) % 7 === 3 && !(less('kind:y') && Math.random() < 0.75)) { var y = pickY(); if (y) return y; }
     if ((made + 1) % 5 === 0) {
       for (var i = 0; i < SPECIAL.length; i++) {
         var k = SPECIAL[(spi + i) % SPECIAL.length];
@@ -164,7 +189,7 @@
   }
 
   /* ------------------------------------------------------------------ cards */
-  var KIND = { w: 'Watch the solution', v: 'Word', l: 'Lesson' };
+  var KIND = { w: 'Watch the solution', v: 'Word', l: 'Lesson', y: ICO.play + 'Watch, then try' };
   function head(c) {
     var lab = c.k === 'q' ? (c.deck ? 'From your mistake deck' : A.SEC[c.s].name) : KIND[c.k];
     return '<div class="sh-tags"><span class="sh-kind' + (c.deck ? ' deck' : '') + '">' + lab + '</span>' +
@@ -189,6 +214,13 @@
       return head(c) + '<div class="sh-body sh-wbody">' + (w.p ? '<div class="sh-pass clip">' + w.p + '</div>' : '') + '<div class="sh-stem small">' + w.q + '</div>' +
         '<div class="sh-player"></div><button type="button" class="sh-link" data-sh="tryq">Try one like this</button></div>';
     }
+    if (c.k === 'y') {
+      var yq = c.q;
+      return head(c) + '<div class="sh-body sh-ybody"><div class="sh-yv"><div class="sh-ybox">' + clipThumb(c.v) + '</div>' +
+        '<button type="button" class="sh-ybig" data-sh="ybig" aria-label="Make the video big again">' + ICO.big + '</button></div>' +
+        '<div class="sh-yq"><h2 class="sh-ytitle">' + esc(c.v.t) + '</h2><p class="sh-yhint">' + ICO.down + 'The question is right below the video</p>' +
+        (yq.p ? '<div class="sh-pass">' + yq.p + '</div>' : '') + '<div class="sh-stem">' + yq.q + '</div>' + choiceHTML(yq.c) + '<div class="sh-res" hidden></div></div></div>';
+    }
     if (c.k === 'v') {
       return head(c) + '<div class="sh-body sh-vbody"><p class="sh-vq">What does it mean?</p><h2 class="sh-word">' + esc(c.w.w) + '</h2>' +
         choiceHTML(c.ch.map(esc)) + '<div class="sh-res" hidden></div></div>';
@@ -199,6 +231,31 @@
       (c.v.length > 1 ? '<div class="sh-lmore">' + c.v.map(function (x, i) { return '<button type="button" class="sh-link" data-sh="lnext" data-i="' + i + '" aria-pressed="' + (i === 0) + '">' + ICO.play + ' Video ' + (i + 1) + (x.m ? ' · ' + x.m + ' min' : '') + '</button>'; }).join('') + '</div>' : '') +
       '<button type="button" class="sh-go" data-sh="drill">Practice ' + esc(c.sk) + '</button></div>';
   }
+  function clipThumb(v) {
+    return '<button type="button" class="sh-ythumb" data-sh="yplay" aria-label="Play the video: ' + esc(v.t) + '"><img src="' + IsatLessons.thumb(v.id) + '" alt="" loading="lazy" decoding="async">' +
+      '<span class="sh-yplay" aria-hidden="true">' + ICO.play + '</span></button>';
+  }
+  // The tap that plays it: YouTube's privacy-enhanced player, looping like a short, and marked watched on this account.
+  function playClip(c) {
+    var box = $('.sh-ybox', c.el); if (!box || box.querySelector('iframe')) return;
+    var f = IsatLessons.frame(c.v.id);
+    f.src += '&enablejsapi=1&loop=1&playlist=' + encodeURIComponent(c.v.id); f.title = 'Video: ' + c.v.t;
+    box.innerHTML = ''; box.appendChild(f);
+    var P = A.P(); P.cw = P.cw || {}; P.cw[c.v.id] = A.tday(); P.sync.dirty = true; A.save();
+  }
+  function pauseClip(c) {
+    var f = c.el && c.el.querySelector('.sh-ybox iframe');
+    if (f && f.contentWindow) try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch (e) { }
+  }
+  // On a phone the video and the question are one column: once the video has mostly scrolled away, it moves to the top
+  // corner and keeps playing there.
+  function clipScroll(c) {
+    var body = $('.sh-body', c.el), v = $('.sh-yv', c.el); if (!body || !v) return;
+    body.addEventListener('scroll', function () {
+      var mini = body.scrollTop > v.offsetHeight * 0.8 && getComputedStyle(body).flexDirection !== 'row';
+      if (mini !== !!c.mini) { c.mini = mini; c.el.classList.toggle('ymini', mini); }
+    }, { passive: true });
+  }
   function addCards(n) {
     for (var i = 0; i < n; i++) {
       var c = nextCard(); if (!c) break;
@@ -206,6 +263,7 @@
       if (c.q) seen[(c.k === 'w' ? 'w' : '') + c.s + ':' + c.q.n] = 1;
       if (c.k === 'v') seen['v' + c.w.w] = 1;
       if (c.k === 'l') seen['l' + c.sk] = 1;
+      if (c.k === 'y') seen['y' + c.v.id] = 1;
       if (c.k === 'q' && c.deck) {      // a card from the deck opens as a fresh question
         var r = A.rec(c.s, c.q.n, true);
         if (r.rev || r.tout) { r.rev = false; r.gave = false; r.showX = false; r.tout = false; r.wr = []; r.last = ''; r.a = null; r.x = {}; r.rl = null; }
@@ -217,6 +275,7 @@
       c.el = el; cards.push(c);
       feed.insertBefore(el, $('.sh-end', feed));
       A.renderMath(el);
+      if (c.k === 'y') clipScroll(c);
       io.observe(el);
     }
     if (!cards.length) feed.insertBefore(emptyCard(), $('.sh-end', feed));
@@ -288,7 +347,7 @@
   }
 
   /* ------------------------------------------------------------------ Desmos on math questions */
-  function isMath(c) { return !!c && c.k === 'q' && c.s === 'math'; }
+  function isMath(c) { return !!c && (c.k === 'q' || c.k === 'y') && c.s === 'math'; }
   function calcWanted() { var v = sh().calc; return v == null ? matchMedia('(min-width: 900px)').matches : !!v; }
   // Show the calculator for the active card (or hide it), and give each card its own graph.
   function syncCalc() {
@@ -335,6 +394,7 @@
     var old = cards[active];
     if (old && old.player) old.player.pause();
     if (old && old.k === 'l') stopVideo(old);
+    if (old && old.k === 'y') pauseClip(old);
     active = i;
     var c = cards[i]; if (!c) return;
     if (!c.t0) c.t0 = Date.now();
@@ -369,7 +429,7 @@
     if (!c) return;
     var opts = [];
     if (c.sk) opts.push({ key: 'sk:' + c.sk, label: 'Fewer ' + c.sk + (c.k === 'l' ? ' lessons' : ' questions') });
-    if (c.k !== 'q') opts.push({ key: 'kind:' + c.k, label: { w: 'Fewer solutions to watch', v: 'Fewer word cards', l: 'Fewer lessons' }[c.k] });
+    if (c.k !== 'q') opts.push({ key: 'kind:' + c.k, label: { w: 'Fewer solutions to watch', v: 'Fewer word cards', l: 'Fewer lessons', y: 'Fewer videos' }[c.k] });
     var on = Object.keys(sh().less);
     var box = document.createElement('div');
     box.className = 'sh-sheet-wrap';
@@ -487,6 +547,8 @@
     if (!c) return;
     if (act === 'ans') return c.k === 'v' ? answerV(c, b.getAttribute('data-l')) : answerQ(c, b.getAttribute('data-l'));
     if (act === 'next') return go(1);
+    if (act === 'yplay') return playClip(c);
+    if (act === 'ybig') { var yb = $('.sh-body', c.el); if (yb) yb.scrollTo ? yb.scrollTo({ top: 0, behavior: 'smooth' }) : (yb.scrollTop = 0); return; }
     if (act === 'unfold') { var ex = $('.sh-exp', c.el); if (ex) ex.classList.remove('fold'); b.parentNode.removeChild(b); return; }
     if (act === 'less') return lessSheet(c);
     if (act === 'drill') { var cs = c.s, sk = c.sk; shut(); setTimeout(function () { A.drill(cs, sk); }, 60); return; }
@@ -529,7 +591,7 @@
     if (e.key === 'Escape') { e.preventDefault(); shut(); }
     else if (e.key === 'ArrowDown' || e.key === 'j' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
-    else if (c && /^[a-dA-D]$/.test(e.key) && (c.k === 'q' || c.k === 'v')) { var L = e.key.toUpperCase(); if (c.k === 'v') answerV(c, L); else answerQ(c, L); }
+    else if (c && /^[a-dA-D]$/.test(e.key) && (c.k === 'q' || c.k === 'v' || c.k === 'y')) { var L = e.key.toUpperCase(); if (c.k === 'v') answerV(c, L); else answerQ(c, L); }
   }
 
   window.IsatShorts = { open: open, close: close };

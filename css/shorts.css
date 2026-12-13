@@ -110,6 +110,46 @@ html.sh-lock, html.sh-lock body { overflow: hidden; }
 .sh-lmore .sh-link[aria-pressed="false"] { color: var(--sh-soft); text-decoration-color: transparent; }
 .sh-go { display: block; width: 100%; margin-top: 14px; border: 0; border-radius: 16px; background: var(--sh-ink); color: var(--sh-paper); font-size: 15.5px; font-weight: 600; padding: 15px; cursor: pointer; }
 
+/* watch, then try (kind y): a short video with a question on its skill */
+.sh-y .sh-kind { background: var(--sh-ink); color: var(--sh-paper); display: inline-flex; align-items: center; gap: 5px; }
+.sh-kind svg { width: 11px; height: 11px; fill: currentColor; }
+.sh-y .sh-in { container-type: inline-size; }
+.sh-ybody { display: flex; flex-direction: column; }
+.sh-yv { position: relative; flex: none; align-self: center; width: min(100%, calc((100vh - 250px) * 9 / 16)); width: min(100%, calc((100dvh - 250px) * 9 / 16)); aspect-ratio: 9 / 16; }
+.sh-ybox { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #000; }
+.sh-ythumb { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #000; cursor: pointer; }
+.sh-ythumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sh-yplay { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: rgba(13, 13, 12, .72); display: grid; place-items: center; transition: transform .15s ease; }
+.sh-ythumb:hover .sh-yplay { transform: scale(1.06); }
+.sh-yplay svg { width: 24px; height: 24px; fill: #fff; margin-left: 3px; }
+.sh-ybox iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sh-ybig { display: none; }
+.sh-ytitle { margin: 14px 0 2px; font-size: 19px; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; }
+.sh-yhint { display: flex; align-items: center; gap: 5px; margin: 0 0 14px; color: var(--sh-soft); font-size: 13.5px; }
+.sh-yhint svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* phone with Desmos open: a smaller video, so the question fits above the calculator */
+@media (max-width: 899px) { .sh.calc-on .sh-yv { width: min(100%, calc((46vh - 160px) * 9 / 16)); width: min(100%, calc((46dvh - 160px) * 9 / 16)); } }
+/* phone, scrolled down to the question: the video keeps playing small in the corner, under the card's tags */
+.sh-y.ymini .sh-yv { position: static; }
+.sh-y.ymini .sh-ybox { inset: auto; top: calc(112px + env(safe-area-inset-top)); right: 12px; width: 112px; height: 199px; border-radius: 14px; z-index: 3; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .45); }
+.sh-y.ymini .sh-yplay { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+.sh-y.ymini .sh-yplay svg { width: 16px; height: 16px; margin-left: 2px; }
+.sh-y.ymini .sh-ybig { display: grid; place-items: center; position: absolute; z-index: 4; top: calc(112px + env(safe-area-inset-top)); right: 132px; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--sh-ink); color: var(--sh-paper); cursor: pointer; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .4); }
+.sh-ybig svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* wide: side by side, the video stays put while the question scrolls */
+@container (min-width: 720px) {
+  .sh-ybody { flex-direction: row; align-items: flex-start; gap: 32px; }
+  .sh-yv { position: sticky; top: 0; align-self: flex-start; width: auto; height: min(calc(100vh - 150px), 640px); height: min(calc(100dvh - 150px), 640px); }
+  .sh-yq { flex: 1; min-width: 0; padding-top: 2px; }
+  .sh-ytitle { margin: 0 0 14px; font-size: 22px; }
+  .sh-yhint { display: none; }
+}
+@media (min-width: 900px) {
+  .sh-y .sh-in { max-width: 1000px; }
+  .sh.calc-on .sh-y .sh-yv { height: min(calc(100dvh - 150px), 520px); }
+}
+
 /* "show me less" sheet */
 .sh-sheet-wrap { position: absolute; inset: 0; z-index: 5; background: rgba(13, 13, 12, .38); display: flex; align-items: flex-end; opacity: 0; transition: opacity .18s ease; }
 .sh-sheet-wrap.in { opacity: 1; }
