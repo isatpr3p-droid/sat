@@ -162,4 +162,22 @@ body.lpb { padding-bottom: env(safe-area-inset-bottom); }
 .lp .foot a { color: var(--ink); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
 .lp .foot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lp-miss { padding-top: 15vh; }
+/* Desmos on math stops */
+.lp-cbtn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--hair); background: var(--bg); color: var(--ink); border-radius: 99px; padding: 5px 12px 5px 9px; font: 600 13px var(--font); cursor: pointer; transition: border-color .12s, background .12s; }
+.lp-cbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.lp-cbtn svg .f { fill: currentColor; stroke: none; }
+.lp-cbtn:hover { border-color: var(--ink); }
+.lp-cbtn.on { border-color: var(--acc); background: var(--accbg); color: var(--acc); }
+.lp-calc { position: relative; height: clamp(320px, 56vh, 500px); margin-top: 16px; border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; background: #fff; }
+.lp-calc .desmos-host { position: absolute; inset: 0; }
+.lp-cwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; color: var(--soft); font-size: 14px; background: var(--bg); }
+.lp-cwait a { color: var(--ink); font-weight: 600; text-decoration: underline; }
+.lp-cwait .lp-spin { width: 20px; height: 20px; border-color: var(--hair); border-top-color: var(--ink); }
+@media (max-width: 999px) {
+  /* a phone: the video stays pinned at the top while the calculator is open, so the question on it stays in view */
+  .lp.calc-on .lp-left { position: sticky; top: 0; z-index: 6; background: var(--bg); padding-bottom: 6px; }
+  .lp.calc-on .lp-calc { height: min(420px, calc(100dvh - 56.25vw - 90px)); min-height: 300px; }
+}
+@media (max-width: 999px) and (min-width: 641px) { .lp.calc-on .lp-calc { height: 420px; } }
+[data-theme="dark"] .lp-calc { background: #000; }
 @media (prefers-reduced-motion: reduce) { .lp-fill, .lp-dot, .lt-img img, .lp-big { transition: none; } .lp-spin { animation-duration: 2s; } }

@@ -4,7 +4,9 @@
      try    the video's own question: answer it (A–D, a typed number, or on paper) before the teacher solves it
      check  one of our questions on what was just taught (locked pack practice/pack-lessons; signed-in students)
    Stops, labels and answers: js/lessons-data.js. Progress on this device: IsatLessons.store().
-   The YouTube player (youtube-nocookie) loads only after a tap. */
+   The YouTube player (youtube-nocookie) loads only after a tap.
+   Math stops carry the Desmos graphing calculator under the question (open by default on a computer, a tap away on a
+   phone, where the video then stays pinned at the top so the question on it stays in view). */
 (function () {
   'use strict';
   var L = window.IsatLessons, CFG = window.SAT_CONFIG || {};
@@ -18,6 +20,7 @@
     ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     no: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     skip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="4" rx="1" class="f"/><circle cx="8.5" cy="13" r="1.1" class="f"/><circle cx="12" cy="13" r="1.1" class="f"/><circle cx="15.5" cy="13" r="1.1" class="f"/><circle cx="8.5" cy="17" r="1.1" class="f"/><circle cx="12" cy="17" r="1.1" class="f"/><circle cx="15.5" cy="17" r="1.1" class="f"/></svg>',
     yt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
   };
 
@@ -76,7 +79,7 @@
 
   /* ------------------------------------------------------------------ panel states */
   function idle() {
-    active = null; refreshDots();
+    active = null; refreshDots(); if (app.firstChild && app.firstChild.classList) app.firstChild.classList.remove('calc-on');
     var nt = STOPS.filter(function (s) { return s.k === 'try'; }).length, nc = STOPS.length - nt;
     var intro = STOPS.length ? 'This video stops ' + STOPS.length + ' time' + (STOPS.length > 1 ? 's' : '') + '. ' +
       (nt ? 'When it says <b>Try it first</b>, solve the question on the video before the teacher does. ' : '') +
@@ -90,7 +93,47 @@
       (player || starting ? '' : '<button type="button" class="btn lp-go" data-start>' + ICON.play + (P.at > 20 && !P.fin ? 'Continue the lesson' : 'Start the lesson') + '</button>') + '</div>';
   }
   function head(s, extra) {
-    return '<div class="lp-sh"><span class="lp-kick ' + s.k + '">' + (s.k === 'try' ? 'Try it first' : 'Check') + '</span><span class="mono">' + clock(s.t) + '</span>' + (extra || '') + '</div>';
+    return '<div class="lp-sh"><span class="lp-kick ' + s.k + '">' + (s.k === 'try' ? 'Try it first' : 'Check') + '</span><span class="mono">' + clock(s.t) + '</span>' + (extra || '') +
+      (SEC === 'math' ? '<button type="button" class="lp-cbtn" data-calc aria-expanded="' + calcOn() + '" aria-controls="lp-calc">' + ICON.calc + '<span>Desmos</span></button>' : '') + '</div>';
+  }
+
+  /* ------------------------------------------------------------------ Desmos (math stops) */
+  var D = { state: 'idle', calc: null, el: null, waiters: [] };
+  function calcOn() { var v = get('isatprep:lp:calc'); return v ? v === '1' : matchMedia('(min-width: 1000px)').matches; }
+  function loadDesmos(cb) {
+    if (D.state === 'ready') return cb(true); if (D.state === 'failed') return cb(false);
+    D.waiters.push(cb); if (D.state === 'loading') return; D.state = 'loading';
+    var s = document.createElement('script'), t = setTimeout(fail, 45000);
+    function fail() { if (D.state !== 'loading') return; D.state = 'failed'; flush(false); }
+    function flush(ok) { var w = D.waiters; D.waiters = []; w.forEach(function (f) { try { f(ok); } catch (e) { } }); }
+    s.src = 'https://www.desmos.com/api/v1.11/calculator.js?apiKey=' + encodeURIComponent(CFG.desmosKey || ''); s.async = true;
+    s.onload = function () {
+      clearTimeout(t);
+      try {
+        D.el = document.createElement('div'); D.el.className = 'desmos-host';
+        D.calc = window.Desmos.GraphingCalculator(D.el, { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, expressionsTopbar: true, border: false, links: false, pasteGraphLink: false, images: false, folders: false, notes: false,
+          invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' });
+        D.state = 'ready'; flush(true);
+      } catch (e) { D.state = 'failed'; flush(false); }
+    };
+    s.onerror = function () { clearTimeout(t); fail(); };
+    document.head.appendChild(s);
+  }
+  // Put the calculator under the stop's question (or take it away), and pin the video on a phone while it is open.
+  function calc() {
+    var stop = el.panel.querySelector('.lp-stop'), box = el.panel.querySelector('.lp-calc'), on = SEC === 'math' && !!stop && calcOn();
+    app.firstChild && app.firstChild.classList && app.firstChild.classList.toggle('calc-on', on);
+    var b = el.panel.querySelector('[data-calc]'); if (b) { b.setAttribute('aria-expanded', on); b.classList.toggle('on', on); }
+    if (!on) { if (box) box.remove(); return; }
+    if (box) return;
+    box = document.createElement('div'); box.className = 'lp-calc'; box.id = 'lp-calc'; box.setAttribute('aria-label', 'Desmos graphing calculator');
+    box.innerHTML = '<div class="lp-cwait"><span class="lp-spin"></span>Loading the calculator…</div>';
+    stop.appendChild(box);
+    loadDesmos(function (ok) {
+      if (!box.isConnected) return;
+      if (ok) { box.innerHTML = ''; box.appendChild(D.el); setTimeout(function () { try { D.calc.resize(); } catch (e) { } }, 30); }
+      else box.innerHTML = '<div class="lp-cwait">The calculator couldn’t load. <a href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Open Desmos in a new tab</a></div>';
+    });
   }
   function letters() { return ['A', 'B', 'C', 'D'].map(function (x) { return '<button type="button" class="lp-abcd" data-pick="' + x + '">' + x + '</button>'; }).join(''); }
   function showTry(s) {
@@ -103,6 +146,7 @@
     else body = '<p class="lp-hint">The question is on the video. Pick your answer before the teacher solves it.</p>' +
       '<div class="lp-abcds">' + letters() + '</div><div class="lp-row"><button type="button" class="btn line" data-skip>Skip</button></div>';
     el.panel.innerHTML = '<div class="lp-stop try">' + head(s) + '<h2>' + esc(s.l) + '</h2>' + body + '<div class="lp-fb" hidden></div></div>';
+    calc();
     var inp = el.panel.querySelector('input'); if (inp && matchMedia('(min-width: 1000px)').matches) inp.focus();
   }
   function num(x) {
@@ -148,6 +192,7 @@
   }
   function showCheck(s) {
     el.panel.innerHTML = '<div class="lp-stop check">' + head(s) + '<h2>' + esc(s.l) + '</h2><div class="lp-q"><p class="lp-hint">Loading the question…</p></div><div class="lp-fb" hidden></div></div>';
+    calc();
     if (GUEST) {
       el.panel.querySelector('.lp-q').innerHTML = '<p class="lp-hint">Check questions are for signed-in students. Sign in free to answer one here.</p>' +
         '<div class="lp-row"><a class="btn" href="welcome.html?next=' + encodeURIComponent(href(V, SK)) + '">Sign in</a><button type="button" class="btn line" data-skip>Keep watching</button></div>';
@@ -182,7 +227,7 @@
   /* end */
   function showEnd() {
     if (active && !answered) record(active, 3);
-    active = null; refreshDots(); P.fin = 1; save();
+    active = null; refreshDots(); P.fin = 1; save(); app.firstChild.classList.remove('calc-on');
     var right = STOPS.filter(function (s) { return P.s[s.t] === 1; }).length, graded = STOPS.filter(function (s) { return P.s[s.t] === 1 || P.s[s.t] === 2; }).length;
     var nx = nextLesson();
     el.panel.innerHTML = '<div class="lp-end"><span class="lp-kick">Lesson done</span>' +
@@ -284,6 +329,11 @@
   app.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : e.target.parentNode, b;
     if ((b = t.closest('[data-start]'))) { e.preventDefault(); start(P.at > 20 && !P.fin ? P.at - 3 : 0); idle(); return; }
+    if ((b = t.closest('[data-calc]'))) {
+      var now = !calcOn(); try { localStorage.setItem('isatprep:lp:calc', now ? '1' : '0'); } catch (x) { }
+      calc(); if (now) { var c = el.panel.querySelector('.lp-calc'); if (c && !matchMedia('(min-width: 1000px)').matches) setTimeout(function () { c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60); }
+      return;
+    }
     if ((b = t.closest('[data-jump]'))) { jump(+b.getAttribute('data-jump')); return; }
     if ((b = t.closest('[data-pick]'))) { tryAnswer(b.getAttribute('data-pick')); return; }
     if ((b = t.closest('[data-ch]'))) {
