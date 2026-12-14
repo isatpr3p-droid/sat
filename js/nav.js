@@ -397,7 +397,7 @@
     var line = s.done ? 'Today counts. See you tomorrow.' : n ? (s.uses_freeze ? 'You missed a day. A freeze covers it once today counts.' : 'Keep it going today.') : 'Do one thing today to start one.';
     fpop.innerHTML = '<div class="fp-h">' + FLAME + '<b>' + n + '</b><span>' + (n === 1 ? 'day' : 'days') + '</span></div><p class="fp-l">' + line + '</p>' +
       '<div class="fp-rows"><div><span>Best</span><b>' + s.best + (s.best === 1 ? ' day' : ' days') + '</b></div><div><span>Freezes</span><b>' + s.freezes + ' of 2</b></div></div>' +
-      '<p class="fp-s">A day counts when you finish Today’s 10, answer 10 Practice questions, play a battle or finish a mock. Every 7th day earns a freeze, which covers a day you miss.</p>' +
+      '<p class="fp-s">A day counts when you finish Today’s 10, answer 10 Practice questions, play a battle, finish a mock or get 10 words right in one Word Run. Every 7th day earns a freeze, which covers a day you miss.</p>' +
       (s.telegram ? '<label class="fp-t"><input type="checkbox"' + (s.remind ? ' checked' : '') + '><span>Telegram reminder at 20:00 if today hasn’t counted yet</span></label>' : '') +
       (s.done ? '' : '<a class="fp-go" href="today.html">Play Today’s 10 <span aria-hidden="true">→</span></a>');
     var cb = fpop.querySelector('.fp-t input');

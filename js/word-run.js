@@ -11,6 +11,16 @@ const V = window.IsatVocab, WORDS = (V && V.words) || [], ACC = window.IsatAccou
 const PTS = [0, 100, 150, 200];                      // points per right word on Easy, Medium, Hard (times the streak bonus)
 const GKEY = 'isatprep:run:guest';                   // a guest's best run this week, sent once after they log in
 let GUEST = false, BOARD = null, LAST = null;
+// ME: coins, looks, today's board and the streak (supabase/wordrun2.sql, wr_me); V2 once that answers. Until the file
+// is run, the game keeps to what wordrun.sql offers: no Today's Run, no looks.
+let ME = null, V2 = false;
+const MKEY = 'isatprep:run:mode', LKEY = 'isatprep:run:look';
+let MODE = get('isatprep:run:mode') === 'day' ? 'day' : 'free';
+// Today's Run: the same road and words for everyone, from the Tashkent date
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function todayKey() { return new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); }
+let roadR = Math.random, wordR = Math.random;
 const app = document.getElementById('app');
 const LANE = 2.4, TW = LANE * 3, SEG = 40, NSEG = 7, SLAB = 0.68, GROUND = -0.8;
 const GATE_GAP = 84, PROMPT_AT = 110, START_SPEED = 13, MAX_SPEED = 21;
@@ -275,12 +285,26 @@ function makeRunner() {
   add(pack, rbox(0.26, 0.15, 0.07, 0.03, 2), mPackD, 0, -0.08, 0.11);
   add(pack, new THREE.TorusGeometry(0.06, 0.016, 6, 16, Math.PI), mStrap, 0, 0.22, 0);
   for (const s of [-1, 1]) add(torso, rbox(0.045, 0.36, 0.03, 0.012, 1), mStrap, s * 0.13, 0.4, -0.15).rotation.x = -0.12;
+  // the rocket bag's two thrusters, with flames that flicker while running
+  const rocket = new THREE.Group(); rocket.visible = false; pack.add(rocket);
+  const mJet = M('#7d848f', 0.35, { metalness: 0.7 }), mFlame = new THREE.MeshBasicMaterial({ color: '#ffb23e', transparent: true, opacity: 0.9 });
+  const flames = [];
+  for (const s of [-1, 1]) {
+    add(rocket, new THREE.CylinderGeometry(0.06, 0.075, 0.26, 16), mJet, s * 0.12, -0.2, 0.06);
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 14), mFlame); f.rotation.x = Math.PI; f.position.set(s * 0.12, -0.44, 0.06); rocket.add(f); flames.push(f);
+  }
+  // a red nose, red fins and a round window, so it reads as a rocket from behind
+  const mRed = M('#d8382c', 0.4), mGold = M('#e7c15a', 0.3, { metalness: 0.6 }), mGlass = M('#7fc4f0', 0.15, { emissive: '#2f6fb5', emissiveIntensity: 0.25 });
+  add(rocket, new THREE.ConeGeometry(0.12, 0.16, 24), mRed, 0, 0.29, 0.01);
+  for (const s of [-1, 1]) add(rocket, rbox(0.03, 0.17, 0.13, 0.012, 1), mRed, s * 0.2, -0.13, 0.01).rotation.z = s * 0.35;
+  add(rocket, new THREE.TorusGeometry(0.066, 0.016, 8, 24), mGold, 0, 0.08, 0.104);
+  add(rocket, new THREE.CylinderGeometry(0.06, 0.06, 0.02, 24), mGlass, 0, 0.08, 0.1).rotation.x = Math.PI / 2;
   add(torso, new THREE.CylinderGeometry(0.07, 0.08, 0.1, 14), mSkin, 0, 0.6, 0);
   const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
   add(head, new THREE.SphereGeometry(0.24, 32, 24), mSkin, 0, 0.2, 0);
   const hair = add(head, new THREE.SphereGeometry(0.255, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), mHair, 0, 0.21, 0.015);
   hair.rotation.x = 0.5;
-  add(head, new THREE.SphereGeometry(0.16, 20, 14), mHair, 0, 0.36, 0.04, 1.3, 0.55, 1.2);                             // tuft on top
+  const tuft = add(head, new THREE.SphereGeometry(0.16, 20, 14), mHair, 0, 0.36, 0.04, 1.3, 0.55, 1.2);                // tuft on top
   for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.055, 12, 10), mSkin, s * 0.235, 0.19, 0.02, 0.6, 1, 1);
   const mEye = M('#1d1a17', 0.3), mWhite = M('#ffffff', 0.2), mBlush = M('#f2a28c', 0.8);
   add(head, new THREE.SphereGeometry(0.2, 24, 16), mHair, 0, 0.35, -0.1, 1.22, 0.46, 0.78);                             // fringe
@@ -291,6 +315,29 @@ function makeRunner() {
     add(head, rbox(0.075, 0.018, 0.02, 0.008, 1), mHair, s * 0.088, 0.288, -0.218).rotation.z = s * -0.12;
   }
   add(head, new THREE.TorusGeometry(0.038, 0.009, 6, 16, Math.PI), mEye, 0, 0.135, -0.232).rotation.z = Math.PI;      // smile
+  // hats (the face looks toward -z); one shows at a time
+  const hats = {}, hat = name => { const g = new THREE.Group(); g.visible = false; head.add(g); hats[name] = g; return g; };
+  const dome = new THREE.SphereGeometry(0.268, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  { const g = hat('beanie'), knit = M('#c4552e', 0.95), rim = M('#9e3f22', 0.95);
+    add(g, dome, knit, 0, 0.25, 0.01, 1, 1.08, 1);
+    add(g, new THREE.TorusGeometry(0.262, 0.045, 10, 32), rim, 0, 0.27, 0.01).rotation.x = Math.PI / 2;
+    add(g, new THREE.SphereGeometry(0.075, 14, 10), M('#f3ecdc', 1), 0, 0.55, 0.01); }
+  { const g = hat('cap'), blue = M('#2f6fb5', 0.7);
+    add(g, dome, blue, 0, 0.26, 0.01, 1, 0.92, 1);
+    add(g, new THREE.CylinderGeometry(0.19, 0.19, 0.025, 28), M('#24406e', 0.7), 0, 0.27, -0.25, 1, 1, 1.15);
+    add(g, new THREE.SphereGeometry(0.03, 10, 8), blue, 0, 0.51, 0.01); }
+  { const g = hat('santa'), red = M('#d8382c', 0.85), white = M('#fbf8f2', 1);
+    add(g, new THREE.TorusGeometry(0.255, 0.06, 12, 32), white, 0, 0.29, 0.02).rotation.x = Math.PI / 2;
+    const tip = new THREE.Group(); tip.position.set(0, 0.3, 0.03); tip.rotation.x = 0.55; g.add(tip);
+    add(tip, new THREE.ConeGeometry(0.25, 0.48, 28), red, 0, 0.24, 0);
+    add(tip, new THREE.SphereGeometry(0.07, 14, 10), white, 0, 0.5, 0); }
+  { const g = hat('phones'), band = M('#1f2226', 0.5), cup = M('#e2453a', 0.4);
+    add(g, new THREE.TorusGeometry(0.275, 0.028, 10, 36, Math.PI), band, 0, 0.22, 0.02);
+    for (const s of [-1, 1]) { const c = add(g, new THREE.CylinderGeometry(0.09, 0.09, 0.07, 22), cup, s * 0.272, 0.2, 0.02); c.rotation.z = Math.PI / 2; } }
+  { const g = hat('crown'), gold = M('#e7b92f', 0.3, { metalness: 0.75 });
+    add(g, new THREE.CylinderGeometry(0.17, 0.155, 0.13, 24, 1, true), gold, 0, 0.47, 0.03).material.side = THREE.DoubleSide;
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(g, new THREE.ConeGeometry(0.035, 0.1, 10), gold, Math.sin(a) * 0.165, 0.58, 0.03 + Math.cos(a) * 0.165); }
+    add(g, new THREE.SphereGeometry(0.028, 10, 8), M('#d8382c', 0.2), 0, 0.47, -0.135); }
   const arms = [], legs = [];
   for (const s of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(s * 0.29, 0.5, 0); torso.add(sh);
@@ -311,7 +358,8 @@ function makeRunner() {
   const blob = canvasTex(128, 128, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(50,34,12,.55)'); g.addColorStop(0.55, 'rgba(50,34,12,.22)'); g.addColorStop(1, 'rgba(50,34,12,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, opacity: 0.6, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
-  const R = { root, body, hips, torso, head, arms, legs, shadow, run: 0, air: 0, sl: 0, sq: 0 };
+  const R = { root, body, hips, torso, head, arms, legs, shadow, run: 0, air: 0, sl: 0, sq: 0,
+    mats: { hood: mHood, hoodD: mHoodD, pack: mPack, packD: mPackD }, hats, tuft, rocket, flames };
   return R;
 }
 const R = makeRunner(); scene.add(R.root, R.shadow);
@@ -453,26 +501,71 @@ const heartP = (() => {
   m.castShadow = true; m.visible = false; m.userData = { on: false, t: -1 }; scene.add(m); return m;
 })();
 function placeHeart(lane, z) { heartP.position.set((lane - 1) * LANE, 1.15, z); heartP.visible = true; heartP.scale.setScalar(1); Object.assign(heartP.userData, { on: true, t: -1 }); }
+// power-ups: a magnet pulls coins in for 10 seconds, a book shield takes one hit, think time slows the next gate down
+const PW_KINDS = ['magnet', 'shield', 'think'];
+const PW = (() => {
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.4 }, o));
+  const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const out = {}, glowGeo = new THREE.TorusGeometry(0.62, 0.035, 8, 40);
+  const make = (kind, glow, build) => {
+    const g = new THREE.Group(); build(g);
+    add(g, glowGeo, new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.55 }));
+    g.visible = false; g.userData = { kind, on: false, t: -1 }; scene.add(g); out[kind] = g;
+  };
+  make('magnet', '#ff8a7a', g => {
+    const red = M('#d8382c', { roughness: 0.35 }), steel = M('#dfe3e8', { metalness: 0.7, roughness: 0.25 });
+    add(g, new THREE.TorusGeometry(0.24, 0.1, 14, 28, Math.PI), red, 0, 0.06, 0);
+    for (const s of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.1, 0.1, 0.2, 18), red, s * 0.24, -0.04, 0); add(g, new THREE.CylinderGeometry(0.1, 0.1, 0.13, 18), steel, s * 0.24, -0.2, 0); }
+  });
+  make('shield', '#8cc8ff', g => {
+    add(g, rbox(0.56, 0.74, 0.16, 0.04, 2), M('#2f6fb5', { roughness: 0.5 }));
+    add(g, rbox(0.5, 0.68, 0.12, 0.02, 1), M('#f3ecdc', { roughness: 0.9 }), 0.035, 0, 0);
+    add(g, new THREE.CylinderGeometry(0.13, 0.13, 0.03, 24), M('#e7c15a', { metalness: 0.6, roughness: 0.3 }), 0, 0.04, -0.09).rotation.x = Math.PI / 2;
+  });
+  make('think', '#b9a6ff', g => {
+    const wood = M('#8a5a2b', { roughness: 0.7 }), glass = M('#cfe9f5', { transparent: true, opacity: 0.55, roughness: 0.1 }), sand = M('#e7c15a', { roughness: 0.8 });
+    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20), wood, 0, s * 0.33, 0);
+    add(g, new THREE.ConeGeometry(0.2, 0.3, 20), glass, 0, 0.15, 0).rotation.x = Math.PI;
+    add(g, new THREE.ConeGeometry(0.2, 0.3, 20), glass, 0, -0.15, 0);
+    add(g, new THREE.ConeGeometry(0.15, 0.13, 20), sand, 0, -0.235, 0);
+    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.025, 0.025, 0.66, 8), wood, s * 0.2, 0, 0.04);
+  });
+  return out;
+})();
+const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial({ color: '#a8d6ff', transparent: true, opacity: 0.17, roughness: 0.15,
+  emissive: '#3f8fe0', emissiveIntensity: 0.35, depthWrite: false }));
+bubble.visible = false; scene.add(bubble);
+function placePw(kind, lane, z) {
+  const p = PW[kind]; if (!p || p.userData.on) return false;
+  p.position.set((lane - 1) * LANE, 1.15, z); p.visible = true; p.scale.setScalar(1); Object.assign(p.userData, { on: true, t: -1 }); return true;
+}
 function freeCoin() { return coins.find(c => !c.userData.on); }
 function coinAt(x, y, z) { const c = freeCoin(); if (!c) return; c.position.set(x, y, z); c.visible = true; c.scale.setScalar(1); Object.assign(c.userData, { on: true, t: -1, y0: y }); }
 function coinLine(lane, z0, n) { for (let k = 0; k < n; k++) coinAt((lane - 1) * LANE, 0.95, z0 - k * 2.4); }
 function coinArc(lane, z) { for (let k = -2; k <= 2; k++) coinAt((lane - 1) * LANE, 0.95 + 1.3 * (1 - (k / 2.5) ** 2), z - k * 1.5); }
-// One stretch of road between two gate rows: a few waves of obstacles (always with a way through) and coins.
+// One stretch of road between two gate rows: a few waves of obstacles (always with a way through), coins, now and then
+// a heart or a power-up. Every wave throws the same number of dice whatever happens in the run, so on Today's Run
+// (roadR seeded by the date) everyone gets the same road.
 function buildSection(z0, z1) {
-  const d = clamp(S.secNo / 6, 0, 1); S.secNo++;
-  const kinds = ['low', 'bar', 'tall'], rk = () => kinds[Math.floor(Math.random() * 3)], ri = n => Math.floor(Math.random() * n);
-  let heartDone = !(S.hearts < 3 && !heartP.userData.on && Math.random() < 0.35);
-  for (let z = z0 - 4; z > z1; z -= Math.max(13, S.speed * 1.15) + Math.random() * 6) {
-    const lanes = [null, null, null], r = Math.random();
+  const R0 = roadR, sec = S.secNo++, d = clamp(sec / 6, 0, 1);
+  const kinds = ['low', 'bar', 'tall'], rk = () => kinds[Math.floor(R0() * 3)], ri = n => Math.floor(R0() * n);
+  const wantHeart = R0() < 0.35, pw = PW_KINDS[ri(3)], wantPw = sec >= 1 && R0() < 0.42;
+  let heartDone = !(wantHeart && S.hearts < 3 && !heartP.userData.on), pwDone = !wantPw;
+  const gap = () => Math.max(13, (S.daily ? Math.min(MAX_SPEED, START_SPEED + sec * 0.5) : S.speed) * 1.15);
+  for (let z = z0 - 4; z > z1; z -= gap() + R0() * 6) {
+    const lanes = [null, null, null], r = R0();
     if (d < 0.17 || r < 0.45 - d * 0.25) lanes[ri(3)] = rk();
     else if (r < 0.86) { const f = ri(3); for (let i = 0; i < 3; i++) if (i !== f) lanes[i] = rk(); }
-    else for (let i = 0; i < 3; i++) lanes[i] = Math.random() < 0.5 ? 'low' : 'bar';
+    else for (let i = 0; i < 3; i++) lanes[i] = R0() < 0.5 ? 'low' : 'bar';
     lanes.forEach((k, i) => { if (k) spawnOb(k, i, z); });
     const free = [0, 1, 2].filter(i => !lanes[i]), low = [0, 1, 2].filter(i => lanes[i] === 'low');
-    if (low.length && Math.random() < 0.45) coinArc(low[ri(low.length)], z);
+    const a = R0(), b = R0(), c = ri(3);
+    if (low.length && a < 0.45) coinArc(low[c % low.length], z);
     else if (free.length) {
-      const fl = free[ri(free.length)];
-      if (!heartDone && Math.random() < 0.6) { placeHeart(fl, z + 2); heartDone = true; } else coinLine(fl, z + 5, 5);
+      const fl = free[c % free.length];
+      if (!pwDone && b >= 0.6) { pwDone = true; if (!placePw(pw, fl, z + 2)) coinLine(fl, z + 5, 5); }
+      else if (!heartDone && b < 0.4) { placeHeart(fl, z + 2); heartDone = true; }
+      else coinLine(fl, z + 5, 5);
     }
   }
 }
@@ -512,6 +605,9 @@ const SFX = {
   crash: () => { tone(140, 0.4, 'sawtooth', 0.07, 0, 55); tone(90, 0.3, 'square', 0.04, 0.02, 50); },
   bump: () => tone(240, 0.12, 'square', 0.035, 0, 150),
   heart: () => [880, 1109, 1319, 1760].forEach((f, k) => tone(f, 0.14, 'sine', 0.05, k * 0.05)),
+  power: () => [660, 990, 1320].forEach((f, k) => tone(f, 0.18, 'triangle', 0.05, k * 0.07)),
+  shield: () => { tone(520, 0.3, 'sine', 0.06, 0, 1040); noise(0.25, 2400, 600, 0.05); },
+  buy: () => [1046, 1318, 1568, 2093].forEach((f, k) => tone(f, 0.12, 'triangle', 0.05, k * 0.06)),
   count: () => tone(523, 0.09, 'triangle', 0.06),
   go: () => { tone(784, 0.1, 'triangle', 0.07); tone(1046, 0.18, 'triangle', 0.07, 0.1); },
   end: () => [659, 523, 392].forEach((f, k) => tone(f, 0.22, 'triangle', 0.06, k * 0.13))
@@ -519,34 +615,43 @@ const SFX = {
 
 /* ------------------------------------------------------------ game state */
 const S = { mode: 'idle', z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, t: 0,
-  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0 };
+  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0,
+  again: [], daily: false };
 let deck = [];
 function buildDeck() {
+  if (S.daily) {
+    const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(wordR() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const e = sh(V.byLevel(1).slice()), m = sh(V.byLevel(2).slice()), h = sh(V.byLevel(3).slice());
+    deck = e.slice(0, 4).concat(m.slice(0, 5), h.slice(0, 300)); return;
+  }
   const list = V.byLevel(S.lv).slice(), review = [], rest = [];
   list.forEach(w => (V.shaky(w.i) ? review : rest).push(w));
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   sh(review); sh(rest); deck = [];
   while (review.length || rest.length) deck.push((review.length && (deck.length % 4 === 0 || !rest.length)) ? review.shift() : rest.shift());
 }
+// A word missed in this run comes back a couple of gates later, with new wrong choices, until it's right.
 function pickRow() {
+  const k = S.again.findIndex(a => a.due <= rowId + 1);
+  if (k >= 0) { const c = choices(WORDS[S.again.splice(k, 1)[0].i]); c.again = true; return c; }
   if (deck.length < 3) buildDeck();
-  return choices(deck.shift());
+  return choices(deck.shift(), S.daily ? wordR : Math.random);
 }
-function choices(target) {
-  const pool = V.byLevel(S.lv), out = [target];
+function choices(target, rnd = Math.random) {
+  const pool = V.byLevel(target.l || S.lv), out = [target];
   while (out.length < 3) {
-    const w = pool[Math.floor(Math.random() * pool.length)];
+    const w = pool[Math.floor(rnd() * pool.length)];
     if (out.some(o => o.i === w.i || o.w.toLowerCase() === w.w.toLowerCase() || short(o.m).toLowerCase() === short(w.m).toLowerCase())) continue;
-    if (w.p !== target.p && Math.random() < 0.75) continue;          // same part of speech, so grammar doesn't give it away
+    if (w.p !== target.p && rnd() < 0.75) continue;          // same part of speech, so grammar doesn't give it away
     out.push(w);
   }
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return { words: out, answer: out.indexOf(target), target };
 }
 let rowId = 0;
 function placeRow(row, z) {
   const r = pickRow(); row.position.z = z; row.visible = true;
-  Object.assign(row.userData, { z, answer: r.answer, target: r.target, done: false, sink: -1, id: ++rowId }); row.position.y = 0;
+  Object.assign(row.userData, { z, answer: r.answer, target: r.target, again: !!r.again, done: false, sink: -1, id: ++rowId }); row.position.y = 0;
   row.userData.gates.forEach((g, k) => {
     g.word = r.words[k]; g.t = -1; g.kind = ''; g.hl = 0;
     g.pivot.rotation.set(0, 0, 0); g.pivot.position.y = 3.06; g.pivot.scale.setScalar(1); g.cardMat.color.set('#fffdf8'); g.cardMat.emissive.set('#000000'); g.faceMat.emissiveIntensity = 0.32;
@@ -555,7 +660,9 @@ function placeRow(row, z) {
 }
 function resetWorld() {
   Object.assign(S, { z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, score: 0, coins: 0, right: 0, wrong: 0,
-    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0, chance: false, lastMissed: -1 });
+    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0, chance: false, lastMissed: -1,
+    again: [], mag: 0, shield: false, think: false, thinkOn: 0, slowMo: 0, counted: false });
+  Object.values(PW).forEach(p => { p.visible = false; p.userData.on = false; });
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
   coins.forEach(c => { c.visible = false; c.userData.on = false; });
   OBS.forEach(o => { o.visible = false; o.userData.on = false; }); heartP.visible = false; heartP.userData.on = false;
@@ -614,7 +721,28 @@ const ICON = {
   heart: '<svg viewBox="0 0 24 24" class="f"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>',
   snd: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
-  share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>'
+  share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>',
+  magnet: '<svg viewBox="0 0 24 24"><path d="M5 4h5v7a2 2 0 0 0 4 0V4h5v7a7 7 0 0 1-14 0z"/><path d="M5 8h5M14 8h5"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>',
+  think: '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7.5 3v2.5a4.5 4.5 0 0 0 9 0V3M7.5 21v-2.5a4.5 4.5 0 0 1 9 0V21"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" class="f"><path d="M12.5 2.5c.6 3.2 4.9 5.4 4.9 10.3a5.4 5.4 0 0 1-10.8.2c0-2.2 1-3.8 2.3-5 .2 1.5.9 2.6 2 3.1-.6-3.3.4-6.2 1.6-8.6z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
+};
+// Looks for the runner (supabase/wordrun2.sql has the same prices): [id, name, price, colour]
+const LOOKS = {
+  hood: [['green', 'Green', 0, '#12704b'], ['navy', 'Navy', 60, '#24406e'], ['red', 'Red', 60, '#b8372c'], ['purple', 'Purple', 90, '#6a4a9c'],
+    ['orange', 'Orange', 90, '#d9732e'], ['pink', 'Pink', 90, '#d9778f'], ['black', 'Black', 150, '#2a2c31']],
+  hat: [['none', 'No hat', 0], ['beanie', 'Beanie', 120], ['cap', 'Cap', 150], ['santa', 'Santa hat', 200], ['phones', 'Headphones', 250], ['crown', 'Crown', 600]],
+  pack: [['yellow', 'Yellow', 0, '#e9bf3c'], ['blue', 'Blue', 60, '#2f6fb5'], ['red', 'Red', 60, '#c4552e'], ['teal', 'Teal', 60, '#3a8f8a'], ['rocket', 'Rocket', 400, '#c9ced6']]
+};
+const FREE_LOOK = { hood: 'hood:green', hat: 'hat:none', pack: 'pack:yellow' };
+const HAT_ICON = {
+  none: '<svg viewBox="0 0 32 32"><circle cx="16" cy="17" r="9"/><path d="M8 8l16 16"/></svg>',
+  beanie: '<svg viewBox="0 0 32 32" class="f"><circle cx="16" cy="6.5" r="3" fill="#f3ecdc"/><path d="M6 21a10 10 0 0 1 20 0z" fill="#c4552e"/><rect x="5" y="20" width="22" height="5" rx="2.5" fill="#9e3f22"/></svg>',
+  cap: '<svg viewBox="0 0 32 32" class="f"><path d="M7 20a9 9 0 0 1 18 0z" fill="#2f6fb5"/><path d="M3 20h17a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#24406e"/></svg>',
+  santa: '<svg viewBox="0 0 32 32" class="f"><path d="M7 21C8 11 14 5 21 6c3 1 4 5 4 8l-3 1c0-2-1-4-3-4-4 0-7 5-7 10z" fill="#d8382c"/><circle cx="24" cy="16.5" r="2.6" fill="#fff"/><rect x="5" y="20" width="16" height="5" rx="2.5" fill="#fff" stroke="#ddd5c3"/></svg>',
+  phones: '<svg viewBox="0 0 32 32"><path d="M7 19v-3a9 9 0 0 1 18 0v3" stroke="#1f2226" stroke-width="2.4" fill="none"/><rect x="4.5" y="17" width="6" height="9" rx="3" fill="#e2453a" stroke="none"/><rect x="21.5" y="17" width="6" height="9" rx="3" fill="#e2453a" stroke="none"/></svg>',
+  crown: '<svg viewBox="0 0 32 32" class="f"><path d="M5 11l5 5 6-8 6 8 5-5-2 13H7z" fill="#e7b92f"/><circle cx="16" cy="19" r="1.8" fill="#d8382c"/></svg>'
 };
 const home = () => GUEST ? 'welcome.html' : 'vocab.html';
 const signedIn = () => !GUEST && !!(ACC && ACC.on() && ACC.me());
@@ -625,28 +753,39 @@ function hudHtml() {
     '<div class="wr-hearts" id="hearts">' + ICON.heart.repeat(3) + '</div>' +
     '<div class="wr-score"><span class="cap">Score</span><b class="mono" id="score">0</b></div>' +
     '<div class="wr-coin"><i></i><b class="mono" id="coins">0</b></div>' +
-    '<button class="wr-ic" id="pauseBtn" aria-label="Pause">' + ICON.pause + '</button></div>' +
-    '<div class="wr-prompt" id="prompt"><span class="cap">Find the word</span><b id="ptext"></b>' +
+    '<button class="wr-ic" id="pauseBtn" aria-label="Pause">' + ICON.pause + '</button>' +
+    '<button class="wr-ic" id="sndBtn" data-snd type="button"></button></div>' +
+    '<div class="wr-prompt" id="prompt"><span class="cap" id="pcap">Find the word</span><b id="ptext"></b>' +
     '<div class="wr-opts" id="opts"><span></span><span></span><span></span></div><span class="wr-pbar"><i id="pbar"></i></span></div>' +
-    '<div class="wr-streak" id="streak"></div><div class="wr-tip" id="tip"></div></div>' +
+    '<div class="wr-streak" id="streak"></div><div class="wr-tip" id="tip"></div><div class="wr-pw" id="pw"></div></div>' +
     '<div class="wr-pops" id="pops"></div><div class="wr-count" id="count"></div>';
 }
+let PICK = 1;                                      // the level picked for a free run
 function startHtml() {
-  V.load(); S.lv = GUEST ? 1 : V.level();
-  const best = V.best('run');
+  V.load(); PICK = GUEST ? 1 : V.level();
+  const best = V.best('run'), day = MODE === 'day' && V2 && !GUEST, me = signedIn() && V2 && ME;
   const lv = l => { const lock = GUEST && l > 1;
-    return '<button role="radio" data-lv="' + l + '" aria-checked="' + (l === S.lv) + '"' + (lock ? ' aria-disabled="true" class="is-lock"' : '') + '>' + LVN[l] +
+    return '<button role="radio" data-lv="' + l + '" aria-checked="' + (l === PICK) + '"' + (lock ? ' aria-disabled="true" class="is-lock"' : '') + '>' + LVN[l] +
       (lock ? '<small>Log in</small>' : '<small class="mono">' + fmt(V.byLevel(l).length) + '</small>') + '</button>'; };
+  const modes = GUEST || V2 ? '<div class="wr-mode" role="radiogroup" aria-label="Kind of run">' +
+    '<button role="radio" data-mode="free" aria-checked="' + !day + '">Free run</button>' +
+    '<button role="radio" data-mode="day" aria-checked="' + day + '"' + (GUEST ? ' aria-disabled="true" class="is-lock"' : '') + '>Today’s Run' +
+    (GUEST ? ICON.lock : '') + '</button></div>' : '';
+  const db = me && ME.day, dm = db && db.me;
+  const streak = me && ME.streak && !ME.streak.done ? '<p class="wr-sline">' + ICON.flame + 'Get 10 words right in one run and today counts for your streak.</p>' : '';
   return '<div class="wr-sheet" id="startSheet"><div class="wr-sheet-in">' +
-    '<span class="cap">Vocabulary · game</span><h1>Word Run</h1>' +
-    '<p>A meaning appears at the top. Three gates, three words. Run through the right one. Harder words score more.</p>' +
-    '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(lv).join('') + '</div>' +
-    (GUEST ? '<p class="wr-lvnote" id="lvNote" hidden>Medium and Hard words open after you log in. <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a></p>' : '') +
+    '<span class="cap">Vocabulary · game</span><h1>Word Run</h1>' + modes +
+    (day ? '<p>Everyone gets the same road and the same words today. The words get harder as you go.</p>' +
+        '<div class="wr-dayme">' + (dm ? '<b class="mono">#' + dm.pos + '</b> of ' + db.n + ' today · your best <b class="mono">' + fmt(dm.score) + '</b>'
+          : db && db.n ? db.n + (db.n === 1 ? ' student has' : ' students have') + ' played today. Your turn.' : 'Nobody has played today yet. Be the first.') + '</div>'
+      : '<p>A meaning appears at the top. Three gates, three words. Run through the right one. Harder words score more.</p>' +
+        '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(lv).join('') + '</div>') +
+    (GUEST ? '<p class="wr-lvnote" id="lvNote" hidden></p>' : '') + streak +
     '<div class="wr-keys"><span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> slide</span><span class="wr-touch">or swipe</span></div>' +
-    '<button class="wr-go" id="goBtn">' + ICON.play + 'Run</button>' +
+    '<button class="wr-go" id="goBtn">' + ICON.play + (day ? 'Run today’s road' : 'Run') + '</button>' +
     '<div class="wr-foot"><span id="wrBest">' + footText(best) + '</span>' +
-    '<button class="wr-snd" id="sndBtn" aria-pressed="' + soundOn() + '">' + (soundOn() ? ICON.snd : ICON.mute) + '<span>Sound</span></button></div>' +
-    '</div></div>';
+    (me || GUEST ? '<button class="wr-looksb" id="looksBtn" type="button"><i class="wr-ci"></i>' + (me ? '<b class="mono">' + fmt(ME.coins || 0) + '</b>' : '') + 'Looks</button>' : '') +
+    '</div></div></div>';
 }
 function footText(best) {
   const me = BOARD && BOARD.me; if (me) best = Math.max(best, me.score);      // a new phone still shows this week's run
@@ -655,7 +794,110 @@ function footText(best) {
 function render() {
   app.innerHTML = hudHtml() + startHtml();
   app.className = 'wr is-idle';
+  document.querySelectorAll('[data-snd]').forEach(paintSnd);
 }
+// the start screen again, with what came back from the server
+function refreshStart() {
+  if (S.mode !== 'idle' || SHOP.open) return;
+  const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml();
+}
+function guestNote(html) { const n = $('lvNote'); if (n) { n.innerHTML = html + ' <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a>'; n.hidden = false; } }
+
+/* ------------------------------------------------------------ one sound button: game sounds and the winter music together */
+function paintSnd(b) {
+  const on = soundOn(); b.innerHTML = (on ? ICON.snd : ICON.mute) + (b.dataset.snd === 'text' ? '<span>Sound ' + (on ? 'on' : 'off') + '</span>' : '');
+  b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Sound is on. Turn it off' : 'Sound is off. Turn it on');
+}
+function setSound(on) {
+  set(SKEY, on ? 'on' : 'off');
+  try { if (window.IsatXmas && IsatXmas.musicSet) IsatXmas.musicSet(on); } catch (e) { }
+  document.querySelectorAll('[data-snd]').forEach(paintSnd);
+}
+
+/* ------------------------------------------------------------ looks: what the runner wears, and the shop */
+let LOOK = Object.assign({}, FREE_LOOK);
+const SHOP = { open: false, tab: 'hood', sel: null, busy: false, msg: '' };
+function lookOf(id) { const [k, v] = String(id).split(':'); return (LOOKS[k] || []).find(x => x[0] === v); }
+function owns(id) { return id === FREE_LOOK[id.split(':')[0]] || !!(ME && ME.own && ME.own.indexOf(id) >= 0); }
+function wornFrom(l) {
+  const out = Object.assign({}, FREE_LOOK);
+  for (const k of ['hood', 'hat', 'pack']) if (l && l[k] && lookOf(l[k]) && String(l[k]).split(':')[0] === k) out[k] = l[k];
+  return out;
+}
+function setLook(l, save) { LOOK = wornFrom(l); applyLook(LOOK); if (save) set(LKEY, JSON.stringify(LOOK)); }
+function applyLook(l) {
+  const hood = lookOf(l.hood) || LOOKS.hood[0], pack = lookOf(l.pack) || LOOKS.pack[0], hat = String(l.hat).split(':')[1];
+  R.mats.hood.color.set(hood[3]); R.mats.hoodD.color.set(hood[3]).multiplyScalar(0.78);
+  const rocket = pack[0] === 'rocket';
+  R.mats.pack.color.set(pack[3]); R.mats.packD.color.set(pack[3]).multiplyScalar(0.8);
+  R.mats.pack.metalness = rocket ? 0.6 : 0; R.mats.pack.roughness = rocket ? 0.3 : 0.55; R.rocket.visible = rocket;
+  for (const k in R.hats) R.hats[k].visible = k === hat;
+  R.tuft.visible = hat === 'none' || hat === 'phones';
+}
+function coinsLeft() { return ME ? ME.coins || 0 : 0; }
+function shopHtml() {
+  const tab = SHOP.tab, sel = SHOP.sel || LOOK[tab];
+  const item = it => { const id = tab + ':' + it[0], worn = LOOK[tab] === id, own = owns(id);
+    return '<button type="button" class="wr-item" data-item="' + id + '" aria-pressed="' + (id === sel) + '">' +
+      (tab === 'hat' ? '<span class="wr-hico">' + HAT_ICON[it[0]] + '</span>' : '<span class="wr-sw' + (it[0] === 'rocket' ? ' rocket' : '') + '" style="background:' + it[3] + '"></span>') +
+      '<b>' + esc(it[1]) + '</b><small>' + (worn ? 'Wearing' : own ? 'Yours' : '<i class="wr-ci"></i>' + fmt(it[2])) + '</small></button>'; };
+  return '<div class="wr-sheet wr-shop" id="shopSheet"><div class="wr-sheet-in">' +
+    '<div class="wr-shead"><h2>Looks</h2><span class="wr-wallet" aria-label="Coins"><i class="wr-ci"></i><b class="mono">' + fmt(coinsLeft()) + '</b></span></div>' +
+    '<div class="wr-tabs" role="tablist">' + [['hood', 'Hoodie'], ['hat', 'Hat'], ['pack', 'Bag']].map(([k, n]) =>
+      '<button role="tab" type="button" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + n + '</button>').join('') + '</div>' +
+    '<div class="wr-items">' + LOOKS[tab].map(item).join('') + '</div>' +
+    '<div class="wr-sact">' + shopAct(sel) + '</div>' +
+    '<button class="wr-link" type="button" id="shopDone">Done</button></div></div>';
+}
+function shopAct(sel) {
+  const it = lookOf(sel), own = owns(sel);
+  if (SHOP.msg) return '<p class="wr-smsg">' + esc(SHOP.msg) + '</p>';
+  if (LOOK[SHOP.tab] === sel) return '<button class="wr-go is-done" type="button" disabled>Wearing it</button>';
+  if (own) return '<button class="wr-go" type="button" id="wearBtn">Wear it</button>';
+  const need = it[2] - coinsLeft();
+  return need > 0 ? '<button class="wr-go is-done" type="button" disabled>' + fmt(need) + ' more coins needed</button>'
+    : '<button class="wr-go" type="button" id="buyBtn">Buy for <i class="wr-ci"></i>' + fmt(it[2]) + '</button>';
+}
+function openShop() {
+  if (GUEST) { guestNote('Log in to keep your coins and buy looks for the runner.'); return; }
+  if (!ME) return;
+  SHOP.open = true; SHOP.tab = SHOP.tab || 'hood'; SHOP.sel = LOOK[SHOP.tab]; SHOP.msg = '';
+  const sh = $('startSheet'); if (sh) sh.hidden = true;
+  const old = $('shopSheet'); if (old) old.remove();
+  app.insertAdjacentHTML('beforeend', shopHtml()); app.classList.add('is-shop');
+}
+function paintShop() { const el = $('shopSheet'); if (el) { el.outerHTML = shopHtml(); } applyLook(Object.assign({}, LOOK, { [SHOP.tab]: SHOP.sel || LOOK[SHOP.tab] })); }
+function closeShop() {
+  SHOP.open = false; SHOP.sel = null; applyLook(LOOK);
+  const el = $('shopSheet'); if (el) el.remove(); app.classList.remove('is-shop');
+  const sh = $('startSheet'); if (sh) { sh.outerHTML = startHtml(); }
+}
+function shopCall(fn, id) {
+  if (SHOP.busy) return; SHOP.busy = true;
+  rpc(fn, { p_item: id }).then(m => {
+    SHOP.busy = false; ME = Object.assign(ME || {}, m); setLook(m.look, true);
+    if (fn === 'wr_buy') { SFX.buy(); burst(S.x, 1.4, S.z - 0.5, 70, ['#e7c15a', '#ffffff', '#0f5c3e', '#2fb37a']); }
+    SHOP.sel = id; paintShop();
+  }, e => {
+    SHOP.busy = false; const m = (e && e.message) || '';
+    SHOP.msg = /not_enough/.test(m) ? 'Not enough coins yet.' : 'That didn’t go through. Check your connection and try again.'; paintShop();
+    setTimeout(() => { SHOP.msg = ''; paintShop(); }, 2600);
+  });
+}
+// Signed in: coins, looks, today's board and the streak. A failure means wordrun2.sql isn't run yet.
+function loadMe() {
+  if (!signedIn()) return Promise.resolve(null);
+  return rpc('wr_me').then(m => { ME = m; V2 = true; setLook(m.look, true); return m; }, () => { V2 = false; ME = null; return null; });
+}
+
+/* ------------------------------------------------------------ power-ups on screen */
+function paintPw() {
+  const el = $('pw'); if (!el) return;
+  el.innerHTML = (S.mag > 0 ? '<span class="wr-pwc mag">' + ICON.magnet + 'Magnet<i><b id="magBar"></b></i></span>' : '') +
+    (S.shield ? '<span class="wr-pwc sh">' + ICON.shield + 'Shield</span>' : '') +
+    (S.think ? '<span class="wr-pwc th' + (S.thinkOn ? ' on' : '') + '">' + ICON.think + (S.thinkOn ? 'Think time' : 'Think time next gate') + '</span>' : '');
+}
+function streakOpen() { return signedIn() && V2 && !!(ME && ME.streak) && !ME.streak.done && !S.counted; }
 const $ = id => document.getElementById(id);
 function hud() {
   $('score').textContent = fmt(Math.floor(S.score)); $('coins').textContent = S.coins;
@@ -670,15 +912,20 @@ function pause(on) {
   if (on && S.mode === 'run') {
     S.mode = 'paused'; app.classList.add('is-paused');
     const ov = document.createElement('div'); ov.className = 'wr-pause'; ov.id = 'pauseOv';
-    ov.innerHTML = '<div><h2>Paused</h2><button class="wr-go" id="resumeBtn">' + ICON.play + 'Resume</button><a class="wr-link" href="' + home() + '">Quit</a></div>';
-    app.appendChild(ov);
+    ov.innerHTML = '<div><h2>Paused</h2><button class="wr-go" id="resumeBtn">' + ICON.play + 'Resume</button>' +
+      '<button class="wr-snd" type="button" data-snd="text"></button><a class="wr-link" href="' + home() + '">Quit</a></div>';
+    app.appendChild(ov); ov.querySelectorAll('[data-snd]').forEach(paintSnd);
   } else if (!on && S.mode === 'paused') { S.mode = 'run'; app.classList.remove('is-paused'); const ov = $('pauseOv'); if (ov) ov.remove(); }
 }
 function start() {
+  if (SHOP.open) closeShop();
+  S.daily = MODE === 'day' && V2 && signedIn(); S.lv = S.daily ? 0 : PICK;
+  roadR = S.daily ? mulberry(hashStr('road:' + todayKey())) : Math.random;
+  wordR = S.daily ? mulberry(hashStr('words:' + todayKey())) : Math.random;
   resetWorld(); V.load(); snapWant = true;
   app.className = 'wr is-count'; const sh = $('startSheet'); if (sh) sh.remove();
   const end = $('endSheet'); if (end) end.remove();
-  hud(); S.mode = 'count';
+  hud(); paintPw(); S.mode = 'count';
   let n = 3; const c = $('count');
   const step = () => {
     if (n === 0) { c.innerHTML = '<span class="go">Go!</span>'; SFX.go(); S.mode = 'run'; app.className = 'wr is-run'; setTimeout(() => { c.innerHTML = ''; }, 600); return; }
@@ -689,7 +936,8 @@ function start() {
 function finish() {
   if (S.mode === 'over') return;
   S.mode = 'over'; V.save(); SFX.end();
-  const r = { score: Math.floor(S.score), right: S.right, dist: Math.floor(-S.z), coins: S.coins, streak: S.bestStreak, lv: S.lv };
+  const r = { score: Math.floor(S.score), right: S.right, dist: Math.floor(-S.z), coins: S.coins, streak: S.bestStreak, lv: S.lv, daily: S.daily };
+  S.mag = 0; S.shield = false; S.think = false; paintPw();
   r.nb = V.setBest('run', r.score) && r.score > 0;
   r.missed = Object.keys(S.missed).map(i => WORDS[+i]).filter(Boolean);
   LAST = r; app.className = 'wr is-over';
@@ -702,11 +950,12 @@ function endCard(r, sent) {
   const old = $('endSheet'); if (old) old.remove();
   const board = signedIn(), miss = board || GUEST ? r.missed.slice(0, 3) : r.missed;
   const el = document.createElement('div'); el.className = 'wr-sheet wr-end'; el.id = 'endSheet';
-  el.innerHTML = '<div class="wr-sheet-in"><span class="cap">' + LVN[r.lv] + ' words · run over</span>' +
+  el.innerHTML = '<div class="wr-sheet-in"><span class="cap">' + (r.daily ? 'Today’s Run' : LVN[r.lv] + ' words') + ' · run over</span>' +
     '<div class="wr-big mono">' + fmt(r.score) + '</div>' + (r.nb ? '<span class="wr-nb">New best!</span>' : '<span class="wr-pb mono">Best ' + fmt(V.best('run')) + '</span>') +
     '<div class="wr-stats"><div><b class="mono">' + r.right + '</b><span>right words</span></div><div><b class="mono">' + r.streak + '</b><span>best streak</span></div>' +
     '<div><b class="mono">' + r.coins + '</b><span>coins</span></div><div><b class="mono">' + fmt(r.dist) + ' m</b><span>distance</span></div></div>' +
-    (board ? '<div class="wr-week" id="wrWeek"><div class="wr-wh"><b>This week</b><span id="wrWeekPos"></span></div><p class="wr-wait">Putting your run on the board…</p></div>' : '') +
+    (board ? '<div class="wr-week" id="wrWeek"><div class="wr-wh"><b>' + (r.daily ? 'Today’s Run' : 'This week') + '</b><span id="wrWeekPos"></span></div>' +
+      '<p class="wr-wait">Putting your run on the board…</p></div><div class="wr-after" id="wrAfter" hidden></div>' : '') +
     (GUEST ? '<p class="wr-guest" id="wrGuest">Log in to keep your score and join this week’s board.</p>' +
       (ACC && ACC.google ? '<button class="wr-gb dark" type="button" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>' : '') +
       '<button class="wr-gb light" type="button" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>' : '') +
@@ -718,8 +967,9 @@ function endCard(r, sent) {
         '<a class="wr-link" href="vocab.html">Back to Vocabulary</a>') + '</div>';
   app.appendChild(el);
   if (board) {
-    const prev = BOARD && BOARD.me ? BOARD.me.pos : 0;
-    (sent ? Promise.resolve(BOARD) : sendRun(r)).then(b => paintWeek(r, b, prev), () => { const w = $('wrWeek'); if (w) w.remove(); });
+    const prev = r.daily ? (ME && ME.day && ME.day.me ? ME.day.me.pos : 0) : BOARD && BOARD.me ? BOARD.me.pos : 0;
+    (sent ? Promise.resolve(BOARD) : sendRun(r)).then(b => { paintWeek(r, r.daily ? b && b.day : b, prev); paintAfter(r, b); },
+      () => { const w = $('wrWeek'); if (w) w.remove(); });
   }
   if (GUEST && r.score > 0) rpc('wr_place', { p_score: r.score }).then(p => {
     const g = $('wrGuest'); if (g && p && p.pos) g.innerHTML = 'That would be <b>#' + p.pos + ' this week</b>. Log in to keep your score and join the board.';
@@ -732,18 +982,39 @@ function paintWeek(r, b, prev) {
   const rows = (b.top || []).slice(0, 3);
   if (!rows.some(x => x.me)) rows.push({ pos: me.pos, score: me.score, me: true });
   const first = n => esc(String(n).split(' ')[0]);
-  let note = r.score < me.score ? 'Your best this week is ' + fmt(me.score) + '. ' : '';
-  note += b.above ? fmt(b.above.score - me.score + 1) + ' more to pass ' + (b.above.name ? first(b.above.name) : 'the next student') + '. ' : 'You’re first this week. ';
-  w.innerHTML = '<div class="wr-wh"><b>This week</b><span>' + head + '</span></div><ol>' + rows.map(x =>
+  const when = r.daily ? 'today' : 'this week';
+  let note = r.score < me.score ? 'Your best ' + when + ' is ' + fmt(me.score) + '. ' : '';
+  note += b.above ? fmt(b.above.score - me.score + 1) + ' more to pass ' + (b.above.name ? first(b.above.name) : 'the next student') + '. ' : 'You’re first ' + when + '. ';
+  w.innerHTML = '<div class="wr-wh"><b>' + (r.daily ? 'Today’s Run' : 'This week') + '</b><span>' + head + '</span></div><ol>' + rows.map(x =>
     '<li' + (x.me ? ' class="is-me"' : '') + '><span class="wr-p' + (x.pos <= 3 ? ' p' + x.pos : '') + '">' + x.pos + '</span><span class="wr-n">' +
     (x.me ? 'You' : x.name ? esc(x.name) : 'Hidden student') + '</span><b class="mono">' + fmt(x.score) + '</b></li>').join('') + '</ol>' +
-    '<small>' + note + 'The board starts over on Monday.</small>';
+    '<small>' + note + (r.daily ? 'A new road tomorrow.' : 'The board starts over on Monday.') + '</small>';
+}
+// under the board: the streak, and the coins to spend
+function paintAfter(r, b) {
+  const el = $('wrAfter'); if (!el || !V2 || !b || b.coins == null) return;
+  const st = b.streak || {}, bits = [];
+  if (r.right >= 10 && st.done) bits.push('<p class="wr-chip fire">' + ICON.flame + 'Today counts for your streak' + (st.streak ? ' · ' + st.streak + ' day' + (st.streak === 1 ? '' : 's') : '') + '</p>');
+  else if (!st.done) bits.push('<p class="wr-chip">' + ICON.flame + 'Get 10 words right in one run and today counts for your streak.</p>');
+  bits.push('<button class="wr-chip coin" type="button" id="toLooks"><i class="wr-ci"></i><b class="mono">' + fmt(b.coins) + '</b>coins · Spend them on looks</button>');
+  el.innerHTML = bits.join(''); el.hidden = false;
+}
+// back to the start screen (from the end card), to open the shop
+function toStart(shop) {
+  roadR = wordR = Math.random; S.daily = false; S.mode = 'idle'; S.lv = GUEST ? 1 : V.level() || 1;   // Today's Run used level 0 (all levels)
+  resetWorld(); render(); if (shop) openShop();
 }
 
 /* ------------------------------------------------------------ this week's board */
 function rpc(fn, args) { return ACC && ACC.rpc ? ACC.rpc(fn, args || {}) : Promise.reject(new Error('offline')); }
 function sendRun(r) {
-  return rpc('wr_submit', { p_score: r.score, p_right: r.right, p_dist: r.dist, p_coins: r.coins, p_streak: r.streak, p_lv: r.lv }).then(b => { BOARD = b; return b; });
+  const a = { p_score: r.score, p_right: r.right, p_dist: r.dist, p_coins: r.coins, p_streak: r.streak, p_lv: r.lv };
+  if (V2) a.p_daily = !!r.daily;
+  return rpc('wr_submit', a).then(b => {
+    BOARD = b;
+    if (ME && b && b.coins != null) { ME.coins = b.coins; if (b.day) ME.day = b.day; if (b.streak) ME.streak = b.streak; }
+    return b;
+  });
 }
 function loadBoard() {
   if (!signedIn()) return Promise.resolve(null);
@@ -772,10 +1043,12 @@ function afterLogin() {
 }
 function shareRun() {
   const r = LAST; if (!r || !window.IsatShareCard) return;
-  const me = BOARD && BOARD.me, top = !!(me && me.score === r.score);
-  const d = { kind: 'run', score: r.score, right: r.right, streak: r.streak, lv: r.lv, pos: top ? me.pos : 0, n: top ? BOARD.n : 0, shot: S.shot, box: S.shotBox };
+  const bd = r.daily ? BOARD && BOARD.day : BOARD, me = bd && bd.me, top = !!(me && me.score === r.score);
+  const d = { kind: 'run', score: r.score, right: r.right, streak: r.streak, lv: r.lv, daily: !!r.daily, pos: top ? me.pos : 0, n: top ? bd.n : 0, shot: S.shot, box: S.shotBox };
   const url = location.href.replace(/[?#].*$/, '');
-  IsatShareCard.open(d, 'I scored ' + fmt(r.score) + ' in Word Run' + (d.pos ? ' (#' + d.pos + ' of ' + d.n + ' this week)' : '') + '. Can you beat it? ' + url);
+  IsatShareCard.open(d, r.daily
+    ? 'I scored ' + fmt(r.score) + ' on today’s Word Run' + (d.pos ? ' (#' + d.pos + ' of ' + d.n + ')' : '') + '. Same road for everyone today. Can you beat it? ' + url
+    : 'I scored ' + fmt(r.score) + ' in Word Run' + (d.pos ? ' (#' + d.pos + ' of ' + d.n + ' this week)' : '') + '. Can you beat it? ' + url);
 }
 
 /* ------------------------------------------------------------ the last chance: one word, 6 seconds, once per run */
@@ -813,6 +1086,7 @@ function endChance(k) {
   CH.done = true; clearInterval(CH.iv);
   const ok = k === CH.answer, t = CH.target;
   if (k >= 0) V.record(t.i, ok);
+  if (ok) S.again = S.again.filter(a => a.i !== t.i);
   if (!ok && k !== -2) S.missed[t.i] = 1;
   if (k !== -2) document.querySelectorAll('#chanceOv [data-ch]').forEach((b, i) => { b.disabled = true; if (i === CH.answer) b.classList.add('ok'); else if (i === k) b.classList.add('no'); });
   if (ok) SFX.right(); else if (k !== -2) SFX.wrong();
@@ -825,15 +1099,26 @@ function endChance(k) {
 app.addEventListener('click', e => {
   const t = e.target, b = t.closest('[data-lv]');
   if (b && b.classList.contains('is-lock')) { const n = $('lvNote'); if (n) n.hidden = false; return; }
-  if (b) { S.lv = +b.dataset.lv; if (!GUEST) V.setLevel(S.lv); app.querySelectorAll('[data-lv]').forEach(x => x.setAttribute('aria-checked', x === b)); return; }
+  if (b) { PICK = +b.dataset.lv; if (!GUEST) V.setLevel(PICK); app.querySelectorAll('[data-lv]').forEach(x => x.setAttribute('aria-checked', x === b)); return; }
+  const md = t.closest('[data-mode]');
+  if (md) {
+    if (md.classList.contains('is-lock')) { guestNote('Today’s Run opens after you log in: the same road and words for everyone, with its own board.'); return; }
+    MODE = md.dataset.mode; set(MKEY, MODE); refreshStart(); return;
+  }
+  if (t.closest('#looksBtn')) { openShop(); return; }
+  if (t.closest('#toLooks')) { toStart(true); return; }
+  const tb = t.closest('[data-tab]'); if (tb) { SHOP.tab = tb.dataset.tab; SHOP.sel = LOOK[SHOP.tab]; SHOP.msg = ''; paintShop(); return; }
+  const it = t.closest('[data-item]'); if (it) { SHOP.sel = it.dataset.item; SHOP.msg = ''; paintShop(); return; }
+  if (t.closest('#buyBtn')) { shopCall('wr_buy', SHOP.sel); return; }
+  if (t.closest('#wearBtn')) { shopCall('wr_wear', SHOP.sel); return; }
+  if (t.closest('#shopDone')) { closeShop(); return; }
+  const sd = t.closest('[data-snd]'); if (sd) { setSound(!soundOn()); return; }
   const ch = t.closest('[data-ch]');
   if (ch || t.closest('#ccEnd')) { if (CH && performance.now() - CH.at > 450) endChance(ch ? +ch.dataset.ch : -2); return; }
   if (t.closest('#shareBtn')) { shareRun(); return; }
   if (t.closest('#goBtn') || t.closest('#againBtn')) { start(); return; }
   if (t.closest('#pauseBtn')) { pause(true); return; }
   if (t.closest('#resumeBtn')) { pause(false); return; }
-  const s = t.closest('#sndBtn');
-  if (s) { set(SKEY, soundOn() ? 'off' : 'on'); s.innerHTML = (soundOn() ? ICON.snd : ICON.mute) + '<span>Sound</span>'; s.setAttribute('aria-pressed', soundOn()); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
@@ -843,14 +1128,18 @@ const chase = new THREE.Vector3(0, 3, 5.4), orbit = new THREE.Vector3(), orbitLo
 function judge(row) {
   const ud = row.userData, lane = clamp(Math.round(S.x / LANE) + 1, 0, 2), ok = lane === ud.answer, g = ud.gates[lane], right = ud.gates[ud.answer];
   ud.done = true; ud.sink = 0;
+  if (S.thinkOn === ud.id) { S.think = false; S.thinkOn = 0; paintPw(); }
   V.record(ud.target.i, ok);
   if (ok) {
     S.right++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak);
-    const pts = PTS[S.lv] * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
+    const pts = PTS[ud.target.l || S.lv] * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
     g.t = 0; g.kind = 'right'; SFX.right(); pop('+' + pts, 'good');
+    if (ud.again) setTimeout(() => pop('Got it this time', 'chip'), 420);
+    else if (S.right === 10 && streakOpen()) { S.counted = true; setTimeout(() => pop('10 words: today counts for your streak', 'chip'), 420); }
     burst(g.pivot.position.x, 1.6, S.z - 1.5, 80, ['#0f5c3e', '#2fb37a', '#e7c15a', '#ffffff', '#2f6fb5']);
   } else {
     S.wrong++; S.streak = 0; S.hearts--; S.missed[ud.target.i] = 1; S.lastMissed = ud.target.i; S.shake = 1;
+    S.again = S.again.filter(a => a.i !== ud.target.i); S.again.push({ i: ud.target.i, due: rowId + 1 });
     g.t = 0; g.kind = 'wrong'; right.t = 0; right.kind = 'show'; SFX.wrong(); pop(ud.target.w + ' was the word', 'bad');
     try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { }
   }
@@ -877,6 +1166,11 @@ function knock(o) {
 function crash(o) {
   knock(o);
   if (S.inv > 0) return;
+  if (S.shield) {
+    S.shield = false; S.inv = 0.8; S.shake = 0.5; SFX.shield(); pop('The shield took it', 'chip'); paintPw();
+    puff(S.x, 1, S.z - 0.4, 16, { color: '#8cc8ff', size: 0.5, speed: 3.4, up: 2, life: 0.5 });
+    return;
+  }
   puff(o.position.x, 0.3, o.position.z + 0.6, 14, { speed: 3, up: 2, size: 1.4, life: 0.8, spread: 1.6 });
   S.hearts--; S.inv = 1.6; S.shake = 1.2; R.trip = 1; S.speed = Math.max(START_SPEED * 0.8, S.speed * 0.7);
   SFX.crash(); pop('Ouch!', 'bad'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { }
@@ -902,8 +1196,26 @@ function collide() {
     crash(o);
   }
 }
+// think time: the next gate (at least 10 m away) comes up in slow motion, until it's passed
+function thinkNow() {
+  if (!S.think || S.mode !== 'run' || !S.near) return false;
+  const u = S.near.userData, ahead = S.z - u.z;
+  if (S.thinkOn === u.id) return true;
+  if (ahead > 10 && ahead < 60) { S.thinkOn = u.id; paintPw(); return true; }
+  return false;
+}
+function getPw(k) {
+  if (k === 'magnet') { S.mag = 10; pop('Magnet: coins come to you', 'chip'); }
+  else if (k === 'shield') { S.shield = true; pop('Shield: one hit is free', 'chip'); }
+  else { S.think = true; S.thinkOn = 0; pop('Think time at the next gate', 'chip'); }
+  SFX.power(); paintPw();
+}
+let thinkCls = false;
 function step(dt) {
   if (S.slowT > 0) { S.slowT -= dt; dt *= 0.45; }
+  S.slowMo = damp(S.slowMo || 0, thinkNow() ? 1 : 0, 5, dt);
+  if (S.slowMo > 0.01) dt *= 1 - 0.55 * S.slowMo;
+  if ((S.slowMo > 0.3) !== thinkCls) { thinkCls = S.slowMo > 0.3; app.classList.toggle('is-think', thinkCls); }
   S.t += dt;
   const running = S.mode === 'run';
   if (S.mode === 'dying') {
@@ -919,6 +1231,7 @@ function step(dt) {
     if (S.y > 0 || S.vy > 0) { S.vy -= 27 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; R.sq = 1; puff(S.x, 0.05, S.z, 9, { speed: 2.2, up: 0.6 }); SFX.land(); } }
     if (S.slide > 0) { S.slide -= dt; if (S.y < 0.05 && Math.random() < 0.6) puff(S.x, 0.05, S.z + 0.4, 1, { speed: 0.8, up: 0.5, vz: 2 }); }
     if (S.inv > 0) S.inv -= dt;
+    if (S.mag > 0) { S.mag -= dt; const mb = $('magBar'); if (mb) mb.style.transform = 'scaleX(' + Math.max(0, S.mag / 10).toFixed(3) + ')'; if (S.mag <= 0) { S.mag = 0; paintPw(); } }
     collide();
     // gates: spawn ahead, judge on pass, show the nearest prompt
     while (S.nextGate > S.z - 190) {
@@ -941,6 +1254,7 @@ function step(dt) {
       if (S.shown !== near.userData.id) {                     // a new row: meaning plus its three words, left to right like the gates
         S.shown = near.userData.id;
         $('ptext').textContent = short(near.userData.target.m);
+        $('pcap').textContent = near.userData.again ? 'Back again · find the word' : 'Find the word'; pr.classList.toggle('again', near.userData.again);
         [...$('opts').children].forEach((el, k) => { el.textContent = near.userData.gates[k].word.w; });
         pr.classList.remove('in'); void pr.offsetWidth; pr.classList.add('in');
       }
@@ -950,6 +1264,9 @@ function step(dt) {
     // coins
     for (const c of coins) {
       if (!c.userData.on) continue;
+      if (S.mag > 0 && c.userData.t < 0 && c.position.z < S.z + 1 && c.position.z > S.z - 16 && Math.abs(c.position.x - S.x) < 7.5) {
+        const k = 1 - Math.exp(-8 * dt); c.position.x += (S.x - c.position.x) * k; c.position.y += (S.y + 1 - c.position.y) * k; c.position.z += (S.z - c.position.z) * k;
+      }
       if (c.userData.t < 0 && Math.abs(c.position.z - S.z) < 0.8 && Math.abs(c.position.x - S.x) < 1 && Math.abs(c.position.y - (S.y + 1)) < 1.1) { c.userData.t = 0; S.coins++; S.score += 10; SFX.coin(); hud(); puff(c.position.x, c.position.y, c.position.z - 0.6, 5, { color: '#ffd84a', size: 0.28, speed: 2.4, up: 2.2, life: 0.35, vz: -S.speed * 0.9 }); }
       if (c.position.z > S.z + 12) { c.userData.on = false; c.visible = false; }
     }
@@ -958,6 +1275,12 @@ function step(dt) {
       hp.t = 0; puff(heartP.position.x, 1.2, heartP.position.z - 0.6, 10, { color: '#ff7a6b', size: 0.5, speed: 2.6, up: 2.4, life: 0.5, vz: -S.speed * 0.9 }); S.hearts = Math.min(3, S.hearts + 1); SFX.heart(); pop('+1 heart', 'heart'); hud();
     }
     if (hp.on && heartP.position.z > S.z + 12) { hp.on = false; heartP.visible = false; }
+    for (const k of PW_KINDS) {
+      const p = PW[k], u = p.userData; if (!u.on || u.t >= 0) continue;
+      if (Math.abs(p.position.z - S.z) < 0.9 && Math.abs(p.position.x - S.x) < 1 && S.y < 1.8) {
+        u.t = 0; getPw(k); puff(p.position.x, 1.2, p.position.z - 0.6, 12, { color: k === 'magnet' ? '#ff8a7a' : k === 'shield' ? '#8cc8ff' : '#b9a6ff', size: 0.45, speed: 2.8, up: 2.4, life: 0.5, vz: -S.speed * 0.9 });
+      } else if (p.position.z > S.z + 12) { u.on = false; p.visible = false; }
+    }
     $('score').textContent = fmt(Math.floor(S.score));
   }
   // knocked-over obstacles tumble away
@@ -970,6 +1293,13 @@ function step(dt) {
     const hp = heartP.userData; heartP.rotation.y = S.t * 2.4; heartP.position.y = (hp.t < 0 ? 1.15 + Math.sin(S.t * 3) * 0.12 : heartP.position.y);
     if (hp.t >= 0) { hp.t += dt; heartP.position.z = S.z - 0.4; heartP.position.y = 1.2 + hp.t * 4; heartP.scale.setScalar(Math.max(0.001, 1 + hp.t * 2 - hp.t * hp.t * 14)); if (hp.t > 0.4) { hp.on = false; heartP.visible = false; } }
   }
+  for (const k of PW_KINDS) {
+    const p = PW[k], u = p.userData; if (!u.on) continue;
+    if (u.t < 0) { p.rotation.y = S.t * 2.2; p.position.y = 1.15 + Math.sin(S.t * 3 + p.position.z) * 0.12; }
+    else { u.t += dt; p.position.z = S.z - 0.4; p.position.y = 1.2 + u.t * 4; p.scale.setScalar(Math.max(0.001, 1 + u.t * 2 - u.t * u.t * 14)); if (u.t > 0.4) { u.on = false; p.visible = false; } }
+  }
+  bubble.visible = !!S.shield && S.mode !== 'idle';
+  if (bubble.visible) { bubble.position.set(S.x, S.y + 0.95 - (R.sl || 0) * 0.4, S.z); bubble.scale.set(0.72, 1.02, 0.72).multiplyScalar(1 + Math.sin(S.t * 6) * 0.03); }
   // recycle road chunks behind the camera
   for (const g of segs) if (g.position.z - SEG > S.z + 12) g.position.z -= NSEG * SEG;
 
@@ -1004,6 +1334,7 @@ function step(dt) {
   R.body.rotation.set(-1.4 * fall, clamp(-S.vx * 0.02, -0.25, 0.25) + (1 - (S.camB || 0)) * 0.5 * (1 - run), clamp(-S.vx * 0.045, -0.32, 0.32));
   R.root.visible = !(S.inv > 0 && S.mode === 'run' && Math.floor(S.t * 14) % 2 === 0);
   const sq = R.sq; R.body.scale.set(1 + 0.08 * sq, 1 - 0.14 * sq, 1 + 0.08 * sq);
+  if (R.rocket.visible) for (const f of R.flames) f.scale.set(1, (running ? 1.1 : 0.55) + Math.random() * 0.45, 1);
 
   // passed rows fold down into the road so the camera glides over them
   for (const r of rows) if (r.userData.sink >= 0) { r.userData.sink += dt; const u = clamp((r.userData.sink - 0.1) / 0.3, 0, 1); r.position.y = -3.6 * u * u; }
@@ -1083,7 +1414,8 @@ function step(dt) {
   look.set(damp(look.x, camLook.x, 7, dt), damp(look.y, camLook.y, 5, dt), camLook.z);
   // on the start screen the camera circles in front of the runner, then swoops behind when the run starts
   S.camB = S.mode === 'idle' ? 0 : damp(S.camB || 0, 1, 2.4, dt);
-  const e = S.camB * S.camB * (3 - 2 * S.camB), th = 2.55 + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? 4.4 : 4.0;
+  S.orb = damp(S.orb == null ? 2.55 : S.orb, SHOP.open && SHOP.tab === 'pack' ? 0.75 : 2.55, 2.6, dt);
+  const e = S.camB * S.camB * (3 - 2 * S.camB), th = S.orb + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? 4.4 : 4.0;
   orbit.set(S.x + rr * Math.sin(th), portrait ? 2.5 : 1.9, S.z + rr * Math.cos(th)); orbitLook.set(S.x, portrait ? 0.35 : 1.0, S.z);
   camera.position.lerpVectors(orbit, chase, e); lookNow.lerpVectors(orbitLook, look, e);
   camera.lookAt(lookNow);
@@ -1118,7 +1450,7 @@ function frame(now) {
   if (snapWant) {           // where the runner stands in the picture (feet and head), so the share card can frame it
     snapWant = false;
     try {
-      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, 2.05, S.z).project(camera), im = new Image();
+      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, 2.05 + (LOOK.hat === 'hat:santa' ? 0.5 : LOOK.hat !== 'hat:none' ? 0.2 : 0), S.z).project(camera), im = new Image();
       im.src = canvas.toDataURL('image/jpeg', 0.86); S.shot = im; S.shotBox = { x: (f.x + 1) / 2, top: (1 - h.y) / 2, bottom: (1 - f.y) / 2 };
     } catch (e) { }
   }
@@ -1126,7 +1458,7 @@ function frame(now) {
 
 // a test hook (used only in local checks): step the game by hand when the page has no animation frames
 window.__wr = { S, rows, OBS, heartP, segs, camera, Q, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide,
-  board: () => BOARD, guest: () => GUEST, chance: () => CH };
+  board: () => BOARD, guest: () => GUEST, chance: () => CH, me: () => ME, look: () => LOOK, PW, getPw, R, pick: () => PICK };
 
 if (!V || !WORDS.length) app.innerHTML = '<p class="wr-err">Couldn’t load the words. Check your connection and reload.</p>';
 else {
@@ -1140,8 +1472,9 @@ else {
   // signed out: play as a guest instead of going to the landing page; logging in here later runs the first one
   (window.IsatGate || (f => f()))(() => {
     const was = booted && GUEST; GUEST = false;
+    try { setLook(JSON.parse(get(LKEY) || 'null')); } catch (e) { }
     if (!booted) boot();
     if (!signedIn()) return;
-    sendGuest().then(loadBoard).then(() => { if (was) afterLogin(); });
+    Promise.all([sendGuest().then(loadBoard), loadMe()]).then(() => { if (was) afterLogin(); else refreshStart(); });
   }, () => { GUEST = true; boot(); });
 }

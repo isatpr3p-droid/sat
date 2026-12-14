@@ -15,7 +15,10 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr-hud > *, .wr-top > * { transition: opacity .3s; }
 /* start and game-over screens: the top bar keeps only the way back (×) and the music button */
 .wr.is-idle .wr-hud > :not(.wr-top), .wr.is-over .wr-hud > :not(.wr-top),
-.wr.is-idle .wr-top > :not(:first-child):not(.isat-mu), .wr.is-over .wr-top > :not(:first-child):not(.isat-mu) { opacity: 0; pointer-events: none; }
+.wr.is-idle .wr-top > :not(:first-child):not(#sndBtn), .wr.is-over .wr-top > :not(:first-child):not(#sndBtn) { opacity: 0; pointer-events: none; }
+/* one sound button (game sounds and the winter music): on the start and end screens, and in the pause screen */
+.wr-top .isat-mu { display: none !important; }
+.wr:not(.is-idle):not(.is-over) #sndBtn { display: none; }
 .wr-top { display: flex; align-items: center; gap: 10px; max-width: 760px; margin: 0 auto; }
 @media (max-width: 360px) { .wr-top { gap: 6px; } }   /* room for the music button on small phones */
 .wr-ic { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(20, 20, 20, .1); background: rgba(255, 253, 248, .86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -156,3 +159,65 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr.is-chance .wr-hud { filter: blur(2px); }
 @media (min-width: 900px) { .wr-cc { width: 520px; } .wr-cc-w { grid-template-columns: repeat(3, 1fr); } .wr-cc-w kbd { left: 8px; } }
 .wr-lvnote a { color: #0f5c3e; font-weight: 600; }
+
+/* Today's Run, looks, power-ups (js/word-run.js) */
+.wr-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; padding: 4px; border-radius: 14px; background: #f1ebdd; }
+.wr-mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 6px; border: 0; border-radius: 10px; background: none; cursor: pointer; font: 600 14.5px var(--font); color: #6b665c; }
+.wr-mode button[aria-checked="true"] { background: #fff; color: #141414; box-shadow: 0 1px 3px rgba(60, 40, 10, .18); }
+.wr-mode button.is-lock { color: #8a847a; }
+.wr-mode svg { width: 14px; height: 14px; }
+.wr-dayme { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid #e3dccb; background: #fff; font-size: 14px; color: #3d3a33; }
+.wr-dayme b { color: #0f5c3e; }
+.wr-sline { font-size: 13px !important; color: #8a4a12 !important; text-align: center; text-wrap: balance; }
+.wr-sline svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.wr-sline svg, .wr-chip svg { width: 15px; height: 15px; color: #e0742a; flex: none; }
+.wr-ci { display: inline-block; width: 15px; height: 15px; border-radius: 50%; flex: none; vertical-align: -2px; background: radial-gradient(circle at 35% 30%, #ffe38a, #f2b81e 60%, #c98d0a); box-shadow: inset 0 0 0 1.5px rgba(150, 100, 0, .35); }
+.wr-looksb { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e3dccb; background: #fff; border-radius: 99px; padding: 6px 12px 6px 8px; cursor: pointer; font: 600 13.5px var(--font); color: #141414; }
+.wr-looksb b { margin-right: 2px; }
+.wr-prompt.again { border-color: #e0a64a; box-shadow: 0 0 0 2px rgba(224, 166, 74, .35), 0 18px 40px -22px rgba(60, 40, 10, .55); }
+.wr-prompt.again .cap { color: #9a5b0c; font-weight: 600; }
+.wr-pop.chip { font: 600 16px var(--font); color: #fff; background: #0f5c3e; padding: 8px 15px; border-radius: 99px; text-shadow: none; box-shadow: 0 12px 28px -14px rgba(15, 92, 62, .9); margin-top: 46px; }
+.wr-pw { position: absolute; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.wr-pwc { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px 7px 9px; border-radius: 99px; font: 600 13px var(--font); color: #141414; background: rgba(255, 253, 248, .92); border: 1px solid #e3dccb; box-shadow: 0 8px 20px -12px rgba(60, 40, 10, .6); animation: wrIn .35s cubic-bezier(.2, 1.3, .4, 1); }
+.wr-pwc svg { width: 16px; height: 16px; }
+.wr-pwc.mag svg { color: #d8382c; } .wr-pwc.sh svg { color: #2f6fb5; } .wr-pwc.th svg { color: #6a4a9c; }
+.wr-pwc i { display: block; width: 44px; height: 4px; border-radius: 2px; background: #efe8d8; overflow: hidden; }
+.wr-pwc i b { display: block; height: 100%; background: #d8382c; transform-origin: left; }
+.wr-pwc.th.on { background: #6a4a9c; border-color: #6a4a9c; color: #fff; } .wr-pwc.th.on svg { color: #fff; }
+.wr.is-idle .wr-pw, .wr.is-over .wr-pw { display: none; }
+.wr.is-think::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px 20px rgba(106, 74, 156, .32); animation: wrFade .3s ease-out both; }
+.wr-after { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.wr-chip { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0; padding: 9px 12px; border-radius: 12px; font: 500 13.5px/1.35 var(--font) !important; color: #5f5a50 !important; background: #f6f0e3; border: 0; max-width: none !important; }
+.wr-chip.fire { background: #fdeedd; color: #8a4a12 !important; font-weight: 600 !important; }
+.wr-chip.coin { cursor: pointer; background: #fff; border: 1px solid #e3dccb; color: #141414 !important; font-weight: 600 !important; }
+.wr-chip.coin b { color: #141414; }
+/* the shop */
+.wr.is-shop .wr-top > :not(:first-child):not(#sndBtn) { opacity: 0; }
+.wr-shop .wr-sheet-in { gap: 12px; }
+.wr-shead { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.wr-shead h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.035em; }
+.wr-wallet { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; padding: 5px 12px 5px 8px; border-radius: 99px; background: #f6f0e3; }
+.wr-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; padding: 4px; border-radius: 14px; background: #f1ebdd; }
+.wr-tabs button { padding: 8px 6px; border: 0; border-radius: 10px; background: none; cursor: pointer; font: 600 14px var(--font); color: #6b665c; }
+.wr-tabs button[aria-selected="true"] { background: #fff; color: #141414; box-shadow: 0 1px 3px rgba(60, 40, 10, .18); }
+.wr-items { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+.wr-item { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; border-radius: 14px; border: 1px solid #e3dccb; background: #fff; cursor: pointer; font: inherit; color: #141414; min-width: 0; }
+.wr-item[aria-pressed="true"] { border: 2px solid #0f5c3e; padding: 9px 3px 7px; background: #f2f7f3; }
+.wr-item b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wr-item small { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #6b665c; }
+.wr-item small .wr-ci { width: 12px; height: 12px; }
+.wr-sw { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .15), 0 0 0 1px rgba(0, 0, 0, .06); }
+.wr-sw.rocket { background: linear-gradient(180deg, #e3e6ea, #9aa1ab) !important; position: relative; }
+.wr-sw.rocket::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 12px; transform: translateX(-50%); border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: #ffb23e; }
+.wr-hico { width: 34px; height: 34px; display: grid; place-items: center; }
+.wr .wr-hico svg { width: 32px; height: 32px; stroke: #6b665c; }
+.wr .wr-hico svg.f { stroke: none; }
+.wr-sact { width: 100%; }
+.wr-go.is-done { background: #e9e3d4; color: #6b665c; box-shadow: none; cursor: default; }
+.wr-go .wr-ci { width: 18px; height: 18px; }
+.wr-smsg { padding: 14px; border-radius: 14px; background: #fbe3dd; color: #a3311f !important; font-size: 14.5px !important; max-width: none !important; }
+.wr-pause .wr-snd { font-size: 14px; color: #3d3a33; }
+@media (max-width: 370px) { .wr-items { grid-template-columns: repeat(3, 1fr); } }
+/* the start sheet hides under the shop; Done and other text buttons have no box */
+.wr-sheet[hidden] { display: none !important; }
+button.wr-link { border: 0; background: none; cursor: pointer; padding: 4px; font-family: inherit; }

@@ -368,6 +368,12 @@
   }
   IsatXmas.redock = function () { setDocked(); };
   IsatXmas.musicState = function () { return { on: musicWanted(), playing: !!M.playing }; };
+  // Word Run's one sound button turns the music on or off with the game's own sounds
+  IsatXmas.musicSet = function (on) {
+    if (SH) { try { SH.musicSet(on); } catch (e) { } return; }
+    if (on) { sset(MK, null); play(); } else { sset(MK, 'off'); pause(); }
+    paintMusic(); paintDock();
+  };
   IsatXmas.musicClose = function () { if (M.ui && M.open && M.ui.classList.contains('docked')) M.open(false); };
   IsatXmas.musicPanel = function (anchor) {
     if (!M.ui) buildMusic();

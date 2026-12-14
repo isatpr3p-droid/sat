@@ -168,12 +168,12 @@
     text(c, 'isatprep', 144, 135, font(700, 44), INK);
     c.save(); c.shadowColor = 'rgba(60, 40, 10, 0.32)'; c.shadowBlur = 70; c.shadowOffsetY = 24;
     rr(c, 60, TOP, W - 120, CH, 56); c.fillStyle = '#fffdf8'; c.fill(); c.restore();
-    text(c, d.pos ? 'Word Run · this week' : 'Word Run', 120, TOP + 96, font(500, 40), SOFT);
+    text(c, d.daily ? 'Word Run · Today’s Run' : d.pos ? 'Word Run · this week' : 'Word Run', 120, TOP + 96, font(500, 40), SOFT);
     var num = String(d.score).replace(/\B(?=(\d{3})+(?!\d))/g, ','), px = 230;
     c.font = font(700, px); while (c.measureText(num).width > W - 240 && px > 120) { px -= 10; c.font = font(700, px); }
     text(c, num, 112, TOP + 300, font(700, px), INK);
     var pills = [];
-    if (d.pos) pills.push([('#' + d.pos + ' of ' + d.n), '#f6e3a1', '#6a4b00']);
+    if (d.pos) pills.push([('#' + d.pos + ' of ' + d.n + (d.daily ? ' today' : '')), '#f6e3a1', '#6a4b00']);
     pills.push([d.right + (d.right === 1 ? ' word right' : ' words right'), '#e3efe7', GREEN]);
     if (d.streak >= 2) pills.push([d.streak + ' in a row', '#e3efe7', GREEN]);
     c.font = font(600, 34);
@@ -184,7 +184,7 @@
       text(c, p[0], x0 + used + ws[i] / 2, TOP + 408, font(600, 34), p[2], 'center'); used += ws[i] + 16;
     });
     c.fillStyle = '#ebe4d4'; c.fillRect(120, TOP + 480, W - 240, 3);
-    text(c, 'Can you beat it?', 120, TOP + 572, font(700, 50), INK);
+    text(c, d.daily ? 'Same road for you' : 'Can you beat it?', 120, TOP + 572, font(700, 50), INK);
     text(c, 'Free SAT vocab game', W - 120, TOP + 572, font(500, 36), SOFT, 'right');
     text(c, site(), W / 2, TOP + CH + 76, font(500, 32), SOFT, 'center');
   }
