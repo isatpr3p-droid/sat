@@ -651,7 +651,7 @@ html[data-theme="dark"] .modal, html[data-theme="dark"] .review-modal .modal-bod
 html[data-theme="dark"] .modal-head, html[data-theme="dark"] .modal-foot { border-color: var(--line); }
 html[data-theme="dark"] .ref-card { background: #1b212e; border-color: var(--line); }
 html[data-theme="dark"] .chip { background: #232a38; color: var(--ink-2); }
-html[data-theme="dark"] .calc-dock { border-right-color: var(--line); }
+html[data-theme="dark"] .calc-dock { border-right-color: var(--line); background: #000; }
 /* welcome / report pages */
 html[data-theme="dark"] .start-card, html[data-theme="dark"] .sec-card, html[data-theme="dark"] .panel, html[data-theme="dark"] .msg-card { background: #171c27; border-color: var(--line); }
 html[data-theme="dark"] .field input { background: #0f131c; border-color: #3a4252; color: var(--ink); }

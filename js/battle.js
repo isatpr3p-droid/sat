@@ -1533,6 +1533,8 @@
     modal({ title: 'Reference Sheet', cls: 'wide', body: '<div class="ref-grid">' + sh.map(function (s) { return '<div class="ref-card"><b>' + s[0] + '</b>' + s[1] + '</div>'; }).join('') + '</div><ul class="ref-facts"><li>The number of degrees of arc in a circle is 360.</li><li>The number of radians of arc in a circle is \\(2\\pi\\).</li><li>The sum of the measures in degrees of the angles of a triangle is 180.</li></ul>', actions: [{ label: 'Close', action: 'layer-close', kind: 'primary' }] });
   }
   var D = { state: 'idle', calc: null, el: null, waiters: [] };
+  // Keep Desmos in step with night mode, whoever flips the theme (this page, the nav, the music corner, another tab).
+  try { new MutationObserver(function () { if (D.calc) { try { D.calc.updateSettings({ invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' }); } catch (e) { } } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) { }
   function loadDesmos(cb) {
     if (D.state === 'ready') return cb(true); if (D.state === 'failed') return cb(false);
     D.waiters.push(cb); if (D.state === 'loading') return; D.state = 'loading';
@@ -1540,7 +1542,7 @@
     function fail() { if (D.state !== 'loading') return; D.state = 'failed'; flush(false); }
     function flush(ok) { var w = D.waiters; D.waiters = []; w.forEach(function (f) { try { f(ok); } catch (e) { } }); }
     s.src = 'https://www.desmos.com/api/v1.11/calculator.js?apiKey=' + encodeURIComponent(CFG.desmosKey || ''); s.async = true;
-    s.onload = function () { clearTimeout(t); try { D.el = document.createElement('div'); D.el.className = 'desmos-host'; D.calc = window.Desmos.GraphingCalculator(D.el, { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, expressionsTopbar: true, border: false, links: false, pasteGraphLink: false, images: false, folders: false, notes: false }); D.state = 'ready'; flush(true); } catch (e) { D.state = 'failed'; flush(false); } };
+    s.onload = function () { clearTimeout(t); try { D.el = document.createElement('div'); D.el.className = 'desmos-host'; D.calc = window.Desmos.GraphingCalculator(D.el, { keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, expressionsTopbar: true, border: false, links: false, pasteGraphLink: false, images: false, folders: false, notes: false, invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' }); D.state = 'ready'; flush(true); } catch (e) { D.state = 'failed'; flush(false); } };
     s.onerror = function () { clearTimeout(t); fail(); };
     document.head.appendChild(s);
   }

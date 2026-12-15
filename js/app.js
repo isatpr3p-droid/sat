@@ -929,6 +929,8 @@
 
   /* =================================================================== Desmos calculator */
   var D = { state: 'idle', calc: null, el: null, waiters: [] };
+  // Keep Desmos in step with night mode, whoever flips the theme (this page, the nav, the music corner, another tab).
+  try { new MutationObserver(function () { if (D.calc) { try { D.calc.updateSettings({ invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' }); } catch (e) { } } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) { }
   function preloadDesmos() { if (D.state === 'idle') loadDesmos(function () { }); }
   function loadDesmos(cb) {
     if (D.state === 'ready') return cb(true);

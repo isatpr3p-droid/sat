@@ -99,6 +99,8 @@
 
   /* ------------------------------------------------------------------ Desmos (math stops) */
   var D = { state: 'idle', calc: null, el: null, waiters: [] };
+  // Keep Desmos in step with night mode, whoever flips the theme (this page, the nav, the music corner, another tab).
+  try { new MutationObserver(function () { if (D.calc) { try { D.calc.updateSettings({ invertedColors: document.documentElement.getAttribute('data-theme') === 'dark' }); } catch (e) { } } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) { }
   function calcOn() { var v = get('isatprep:lp:calc'); return v ? v === '1' : matchMedia('(min-width: 1000px)').matches; }
   function loadDesmos(cb) {
     if (D.state === 'ready') return cb(true); if (D.state === 'failed') return cb(false);
