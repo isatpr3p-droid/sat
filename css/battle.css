@@ -293,6 +293,7 @@
 .round-card { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .rc-side { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 10px 12px; animation: flipIn .45s both; }
 .rc-side + .rc-side { animation-delay: .12s; }
+.round-card.still .rc-side { animation: none; } .round-card.still .rc-side.fresh { animation: flipIn .45s both; animation-delay: 0s; }
 .rc-side.ok { border-color: #a8e3c2; background: linear-gradient(180deg, #f2fbf6, var(--panel)); } .rc-side.bad { border-color: #f3c0c2; }
 .rc-side > div { flex: 1; min-width: 0; } .rc-side small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-side .av { font-size: 17px !important; }

@@ -1282,9 +1282,13 @@
     var you = r.a == null ? '<span class="rr-res to">' + I.clock + ' No answer</span>' : r.ok ? '<span class="rr-res ok">' + I.check + ' Correct</span>' : '<span class="rr-res bad">' + I.cross + ' Wrong</span>';
     var pend = !!r.bot.pending, oppLate = !pend && (B.net ? r.bot.a == null : r.bot.ms > limitOf(it));
     var bres = pend ? '<span class="rr-res wait">' + (B.net && B.net.final ? 'No answer' : 'Answering<i class="dots"><b></b><b></b><b></b></i>') + '</span>' : oppLate ? '<span class="rr-res to">' + I.clock + ' No answer</span>' : r.bot.ok ? '<span class="rr-res ok">' + I.check + ' Correct</span>' : '<span class="rr-res bad">' + I.cross + ' Wrong</span>';
-    box.innerHTML = '<div class="round-card">' +
+    // The two cards flip in once per question. Later redraws (the other player's answer arriving, Show explanation)
+    // keep them still, so they don't seem to appear twice; only the other card flips once more when its answer lands.
+    var first = view.rcB !== B || view.rcRound !== B.i, oppNew = !first && view.rcPend && !pend;
+    view.rcB = B; view.rcRound = B.i; view.rcPend = pend;
+    box.innerHTML = '<div class="round-card' + (first ? '' : ' still') + '">' +
       '<div class="rc-side' + (r.ok ? ' ok' : ' bad') + '">' + meFace(32) + '<div><small>You · ' + (r.a == null ? 'time ran out' : fmtS(r.ms)) + '</small>' + you + (r.combo >= 2 ? '<span class="rc-combo">🔥 ×' + r.combo + '</span>' : '') + '</div><b class="rc-pts">+' + r.pts + '</b></div>' +
-      '<div class="rc-side opp' + (pend ? ' wait' : r.bot.ok ? ' ok' : ' bad') + '">' + oppFace(32) + '<div><small>' + on + (pend ? '' : ' · ' + (oppLate ? 'time ran out' : fmtS(r.bot.ms))) + '</small>' + bres + (r.bot.combo >= 2 ? '<span class="rc-combo">🔥 ×' + r.bot.combo + '</span>' : '') + '</div><b class="rc-pts">' + (pend ? '…' : '+' + r.bot.pts) + '</b></div>' +
+      '<div class="rc-side opp' + (pend ? ' wait' : r.bot.ok ? ' ok' : ' bad') + (oppNew ? ' fresh' : '') + '">' + oppFace(32) + '<div><small>' + on + (pend ? '' : ' · ' + (oppLate ? 'time ran out' : fmtS(r.bot.ms))) + '</small>' + bres + (r.bot.combo >= 2 ? '<span class="rc-combo">🔥 ×' + r.bot.combo + '</span>' : '') + '</div><b class="rc-pts">' + (pend ? '…' : '+' + r.bot.pts) + '</b></div>' +
       '</div>' +
       (view.showX ? '<div class="explain"><b>' + I.spark + ' Explanation</b>' + svBtn(q, it.sec) + '<div>' + q.x + '</div></div>' : '') +
       '<div class="fb-actions">' + (view.showX ? '' : '<button class="btn ghost" data-action="show-x">' + I.spark + ' Show explanation</button>') +
