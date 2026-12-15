@@ -187,6 +187,51 @@ a.mc-btn:hover { border-color: var(--ink); }
 @media (min-width: 640px) { .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mstats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 960px) { .mgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
+/* Mocks · colour shelves (option A, 2026-12-15): every type has its colour, the next mock is a big card on top */
+:root { --daily: #3d5a4a; --dailybg: #e8efe9; }
+[data-theme="dark"] { --daily: #9cc7ad; --dailybg: #1c2a22; }
+.mc.k-daily { --k: var(--daily); --kbg: var(--dailybg); } .mc.k-hard { --k: var(--hard); --kbg: var(--hardbg); }
+.mc.k-exam { --k: var(--exam); --kbg: var(--exambg); } .mc.k-new { --k: var(--new); --kbg: var(--newbg); }
+.mc, .mc-done, .mc-closed, .mc-soon { background: var(--paper); box-shadow: 0 0 0 1px var(--hair); overflow: hidden; }
+.mc .mc-h { margin: -18px -18px 10px; padding: 14px 18px; background: var(--kbg, var(--tile)); min-height: 62px; }
+.mc .mc-n { color: var(--k, var(--ink)); font-size: 32px; }
+.mc .mc-h .tg { background: rgba(255, 255, 255, .72); color: var(--k, var(--soft)); }
+.mc .mc-h .tg-o { background: var(--acc); color: var(--paper); } .mc .mc-h .tg-w { background: var(--warn); color: var(--paper); }
+[data-theme="dark"] .mc .mc-h .tg { background: rgba(0, 0, 0, .28); }
+[data-theme="dark"] .mc .mc-h .tg-o, [data-theme="dark"] .mc .mc-h .tg-w { color: var(--bg); }
+.mc-open .mc-btn, .mc-open .mc-btn.pri { background: var(--k, var(--acc)); border-color: transparent; color: var(--bg) !important; }
+.mc-open a.mc-btn:hover { opacity: .9; border-color: transparent; }
+.mc.hot { box-shadow: 0 0 0 2px var(--k, var(--acc)), var(--sh-panel); }
+.mc-closed, .mc-soon { opacity: .55; }
+.mc-closed .mc-n, .mc-soon .mc-n { color: var(--k, var(--soft)); }
+.chip .kd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.kd-daily { background: var(--daily); } .kd-hard { background: var(--hard); } .kd-exam { background: var(--exam); } .kd-new { background: var(--new); }
+.mhero { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 28px; overflow: hidden; margin: 4px 0 18px; color: #fff;
+  background: linear-gradient(135deg, #124a33, #0b3323); box-shadow: var(--sh-panel); }
+.mhero.run { background: linear-gradient(135deg, #6b4800, #4a3200); }
+.mh-l { padding: 24px 22px; min-width: 0; }
+.mh-k { color: #a6dcc0; font-weight: 600; font-size: 14px; }
+.mhero.run .mh-k { color: #f3d79a; }
+.mhero h2 { margin: 8px 0 6px; font-size: 30px; line-height: 1.08; letter-spacing: -.025em; font-weight: 700; }
+.mhero p { margin: 0 0 16px; color: rgba(255, 255, 255, .78); font-size: 15px; }
+.mh-p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 20px; }
+.mh-p span { background: rgba(255, 255, 255, .13); border-radius: 999px; padding: 6px 12px; font-size: 13.5px; white-space: nowrap; }
+.mh-go { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #0d0d0c !important; border-radius: 999px; padding: 14px 24px; font-weight: 600; font-size: 16px; text-decoration: none; }
+.mh-go:hover { opacity: .92; }
+.mh-r { display: none; }
+@media (min-width: 640px) {
+  .mhero { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .mh-l { padding: 32px 34px; }
+  .mhero h2 { font-size: 40px; }
+  .mh-kind { display: none; }
+  .mh-r { display: grid; place-items: center; position: relative; background: rgba(255, 255, 255, .05); }
+  .mh-n { font-size: 170px; font-weight: 700; letter-spacing: -.06em; line-height: 1; color: rgba(255, 255, 255, .13); font-variant-numeric: tabular-nums; }
+  .mh-tag { position: absolute; top: 22px; right: 22px; border-radius: 999px; padding: 6px 13px; font-weight: 600; font-size: 13px; background: rgba(255, 255, 255, .9); color: #0d0d0c; }
+  .mhero.k-new .mh-tag { color: #43398f; } .mhero.k-hard .mh-tag { color: #8f2f1c; } .mhero.k-exam .mh-tag { color: #1d4a7c; } .mhero.k-daily .mh-tag { color: #3d5a4a; }
+}
+[data-theme="dark"] .mhero { background: linear-gradient(135deg, #15402e, #0e2b1f); box-shadow: 0 0 0 1px #1f4a36; }
+[data-theme="dark"] .mhero.run { background: linear-gradient(135deg, #4a3405, #2f2104); box-shadow: 0 0 0 1px #5a4310; }
+
 /* profile */
 .idrow { display: flex; align-items: center; gap: 18px; margin: 4px 0 8px; flex-wrap: wrap; }
 .idrow h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; letter-spacing: -.035em; margin: 2px 0 0; line-height: 1.05; }

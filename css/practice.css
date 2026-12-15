@@ -795,3 +795,41 @@ html[data-theme="dark"] #app.studio .qmap { box-shadow: 0 24px 60px -20px rgba(0
 @media (max-width: 420px) {
   #app.studio .seg button { padding: 5px 10px; font-size: 12.5px; }
 }
+
+/* ================================================================== Practice start · colour tiles (option A, 2026-12-15)
+   Each shortcut has its own colour and a filled icon box so it is hard to miss: skills blue, report purple, lessons red,
+   mistake deck amber, Untimed green, Rush orange. Shorts stays black and Today's 10 stays white. */
+.app.stk { --pk-blue: #1d4a7c; --pk-bluebg: #e3ecf7; --pk-purp: #43398f; --pk-purpbg: #ebe9fa; --pk-red: #8f2f1c; --pk-redbg: #f6e4df;
+  --pk-amb: #8a5a00; --pk-ambic: #b37a0a; --pk-ambbg: #f8eed6; --pk-grn: #0f5c3e; --pk-grnbg: #e3eee7; --pk-org: #b4441c; --pk-orgbg: #fbe6dc; --pk-on: #fff; }
+html[data-theme="dark"] .app.stk { --pk-blue: #93bce8; --pk-bluebg: #1c2a3b; --pk-purp: #b5adf0; --pk-purpbg: #27233f; --pk-red: #ec9a86; --pk-redbg: #3b231e;
+  --pk-amb: #e0b25c; --pk-ambic: #e0b25c; --pk-ambbg: #3a2f1a; --pk-grn: #6cc79a; --pk-grnbg: #1b3328; --pk-org: #f0a07a; --pk-orgbg: #3d2418; --pk-on: #0b0b0a; }
+.app.stk .pw-k-blue { --k: var(--pk-blue); --kic: var(--pk-blue); --kbg: var(--pk-bluebg); }
+.app.stk .pw-k-purp { --k: var(--pk-purp); --kic: var(--pk-purp); --kbg: var(--pk-purpbg); }
+.app.stk .pw-k-red { --k: var(--pk-red); --kic: var(--pk-red); --kbg: var(--pk-redbg); }
+.app.stk .pw-link[class*="pw-k-"] { position: relative; background: var(--kbg); color: var(--k); opacity: 1; }
+.app.stk .pw-link[class*="pw-k-"]:hover { background: var(--kbg); box-shadow: inset 0 0 0 1.5px var(--k); }
+.app.stk .pw-link[class*="pw-k-"] b { color: var(--k); font-size: 17px; }
+.app.stk .pw-link[class*="pw-k-"] > span:not(.pw-ic):not(.pw-ar) { color: var(--k); opacity: .8; padding-right: 18px; }
+.app.stk .pw-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--kic); color: var(--pk-on); margin-bottom: 12px; flex: none; }
+.app.stk .pw-link .pw-ic svg, .app.stk .pw-link .pw-ic svg.pw-play { width: 23px; height: 23px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--pk-on); }
+.app.stk .pw-ar { position: absolute; top: 18px; right: 16px; opacity: .55; }
+.app.stk .pw-link .pw-ar svg { width: 18px; height: 18px; margin: 0; color: var(--k); }
+.app.stk .pw-links > .pw-lessons:nth-child(3) { grid-template-columns: auto 1fr; column-gap: 14px; }
+.app.stk .pw-links > .pw-lessons:nth-child(3) .pw-ic { grid-row: span 2; margin: 0; }
+.app.stk .pw-links > .pw-lessons:nth-child(3) .pw-ar { top: 50%; margin-top: -9px; }
+/* the mistake deck: amber */
+.app.stk .pw-deck { background: var(--pk-ambbg); color: var(--pk-amb); }
+.app.stk .pw-deck .pw-dk b { color: var(--pk-amb); }
+.app.stk .pw-deck .pw-dk > div span { color: var(--pk-amb); opacity: .82; }
+.app.stk .pw-deck .pw-dk-n, .app.stk .pw-deck .pw-dk.quiet .pw-dk-n { min-width: 46px; height: 46px; background: var(--pk-ambic); color: var(--pk-on); }
+.app.stk .pw-deck .pw-dk .pw-btn { background: var(--pk-amb); color: var(--pk-on); }
+/* Untimed green, Rush orange; the picked one gets a ring in its colour */
+.app.stk .pw .pw-modes .mode-card[data-mode="untimed"] { --k: var(--pk-grn); --kbg: var(--pk-grnbg); }
+.app.stk .pw .pw-modes .mode-card[data-mode="rush"] { --k: var(--pk-org); --kbg: var(--pk-orgbg); }
+.app.stk .pw .pw-modes .mode-card, .app.stk .pw .pw-modes .mode-card:hover { background: var(--kbg); color: var(--k); }
+.app.stk .pw .pw-modes .mode-card.on { background: var(--kbg); box-shadow: 0 0 0 2.5px var(--k); }
+.app.stk .pw .pw-modes .mode-card b { color: var(--k); font-size: 17px; margin-top: 12px; }
+.app.stk .pw .pw-modes .mode-card small { color: var(--k); opacity: .8; }
+.app.stk .pw .pw-modes .mc-ico, .app.stk .pw .pw-modes .mode-card.on .mc-ico, .app.stk .pw .pw-modes .mc-ico.rush, .app.stk .pw .pw-modes .mode-card.on .mc-ico.rush {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--k); color: var(--pk-on); }
+.app.stk .pw .pw-modes .mc-ico svg { width: 23px; height: 23px; }

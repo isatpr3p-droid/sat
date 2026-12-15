@@ -557,7 +557,19 @@
       btn = act ? '<a class="mc-btn' + (primary ? ' pri' : '') + (m.st === 'testing' ? ' warn' : '') + '" href="' + m.href + '">' + act + (primary ? ' <span aria-hidden="true">→</span>' : '') + '</a>'
         : '<span class="mc-btn off">' + s.pill + '</span>';
     }
-    return '<article class="mc mc-' + m.st + (primary && m.st !== 'testing' ? ' hot' : '') + '">' + head + body + btn + '</article>';
+    return '<article class="mc mc-' + m.st + ' k-' + k + (primary && m.st !== 'testing' ? ' hot' : '') + '">' + head + body + btn + '</article>';
+  }
+  // The mock to do next, big at the top of Mocks: the one in progress, else today's newest (option A, 2026-12-15).
+  function heroCard(m) {
+    var e = m.e, s = status(m), k = kindOf(e), today = dayKey(now()) === e.date, run = m.st === 'testing';
+    var act = run ? 'Continue' : guest() ? 'Unlock and start' : 'Start';
+    var kick = run ? 'In progress · saved on this device' : today ? 'Next up · open today' : 'Next up';
+    var pills = [e.questions ? e.questions + ' questions' : '', e.minutes ? dur(e.minutes) : ''].filter(Boolean);
+    return '<section class="mhero k-' + k + (run ? ' run' : '') + '"><div class="mh-l"><div class="mh-k">' + kick + '</div>' +
+      '<h2>Mock ' + e.n + ' · ' + esc(e.label) + '</h2>' + (s.note && !run ? '<p>' + esc(s.note) + '</p>' : '') +
+      '<div class="mh-p">' + pills.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('') + '<span class="mh-kind">' + kindName(k) + '</span></div>' +
+      '<a class="mh-go" href="' + m.href + '">' + act + ' <span aria-hidden="true">→</span></a></div>' +
+      '<div class="mh-r" aria-hidden="true"><span class="mh-tag">' + kindName(k) + '</span><span class="mh-n">' + e.n + '</span></div></section>';
   }
   function renderMocks() {
     var list = allMocks().reverse();
@@ -567,8 +579,9 @@
     var avg = done.length ? Math.round(done.reduce(function (t, m) { return t + m.score; }, 0) / done.length) : 0;
     var newest = todo.filter(function (m) { return m.st === 'open'; })[0];
     var next = todo.filter(function (m) { return m.st === 'testing'; })[0] || newest;
+    var hero = kindF === 'all' && filter !== 'done' ? next : null;
     var shown = list.filter(function (m) {
-      return (kindF === 'all' || kindOf(m.e) === kindF) &&
+      return m !== hero && (kindF === 'all' || kindOf(m.e) === kindF) &&
         (filter === 'all' ? true : filter === 'done' ? m.st === 'done' : (m.st === 'open' || m.st === 'testing'));
     });
     var cnt = function (k) { return list.filter(function (m) { return kindOf(m.e) === k; }).length; };
@@ -578,6 +591,7 @@
     document.getElementById('app').innerHTML = '<div class="wrap">' + header('mocks') +
       '<div class="cap">' + esc(todayLine()) + '</div>' +
       '<h1 class="hello">Mocks</h1><p class="sub">A new full SAT every day. Pick one to start, continue or review.</p>' +
+      (hero ? heroCard(hero) : '') +
       (guest() ? unlockCard() : '') +
       '<section class="mstats">' +
         stat('Done', done.length + '<small>/' + list.length + '</small>', '<div class="mc-bar one"><i class="rw" style="width:' + pct + '%"></i></div>') +
@@ -586,10 +600,10 @@
         stat('To do', todo.length, '<small>' + (next ? 'Next: Mock ' + pad2(next.e.n) : 'All caught up') + '</small>') +
       '</section>' +
       '<div class="mfilt"><div class="chips" role="group" aria-label="Type">' + chip('data-kind', 'all', 'All <i>' + list.length + '</i>', kindF === 'all') +
-        KINDS.filter(function (k) { return cnt(k[0]); }).map(function (k) { return chip('data-kind', k[0], k[1] + ' <i>' + cnt(k[0]) + '</i>', kindF === k[0]); }).join('') + '</div>' +
+        KINDS.filter(function (k) { return cnt(k[0]); }).map(function (k) { return chip('data-kind', k[0], '<b class="kd kd-' + k[0] + '" aria-hidden="true"></b>' + k[1] + ' <i>' + cnt(k[0]) + '</i>', kindF === k[0]); }).join('') + '</div>' +
       '<div class="chips" role="group" aria-label="Status">' + chip('data-filter', 'all', 'Any', filter === 'all') + chip('data-filter', 'todo', 'To do', filter === 'todo') + chip('data-filter', 'done', 'Done', filter === 'done') + '</div></div>' +
-      (shown.length ? '<div class="mgrid">' + shown.map(function (m) { return mockCard(m, m === newest || m.st === 'testing'); }).join('') + '</div>'
-        : '<div class="empty">' + (filter === 'done' ? 'Nothing finished here yet. Start with the newest mock.' : filter === 'todo' ? 'You’re all caught up here. A new mock opens every day.' : 'No mocks of this type yet.') + '</div>') +
+      (shown.length ? '<div class="mgrid">' + shown.map(function (m) { return mockCard(m, !hero && (m === newest || m.st === 'testing')); }).join('') + '</div>'
+        : hero ? '' : '<div class="empty">' + (filter === 'done' ? 'Nothing finished here yet. Start with the newest mock.' : filter === 'todo' ? 'You’re all caught up here. A new mock opens every day.' : 'No mocks of this type yet.') + '</div>') +
       (done.length ? '<p class="mlegend"><i class="rw"></i>Reading and Writing <i class="ma"></i>Math <span>each out of 800</span></p>' : '') +
       '<p class="foot">Every mock link you’ve shared before still works.</p></div>';
   }

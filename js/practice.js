@@ -533,9 +533,9 @@
       side = (window.IsatShorts ? '<button type="button" class="pw-tile pw-shorts" data-action="shorts"><span class="pw-sh-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg></span>' +
           '<span class="pw-sh-t"><b>Shorts</b><span>Swipe through quick questions, solutions and words</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></button>' : '') +
         '<section class="pw-tile" id="pwWeak"></section>' +
-        '<div class="pw-links"><button type="button" class="pw-tile pw-link" data-action="skills">' + I.target + '<b>Choose skills</b><span>Practice only the ones you pick</span></button>' +
-        '<button type="button" class="pw-tile pw-link" data-action="report">' + I.chart + '<b>My report</b><span>Your accuracy, skill by skill</span></button>' +
-        (lsOn() ? '<a class="pw-tile pw-link pw-lessons" href="lessons.html?sec=' + (P.sec === 'math' ? 'math' : 'rw') + '">' + PLAY.replace('aria-hidden', 'class="pw-play" aria-hidden') + '<b>Lessons</b><span>Videos that stop to ask you</span></a>' : '') + '</div>';
+        '<div class="pw-links"><button type="button" class="pw-tile pw-link pw-k-blue" data-action="skills"><span class="pw-ic">' + I.target + '</span><b>Choose skills</b><span>Practice only the ones you pick</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</button>' +
+        '<button type="button" class="pw-tile pw-link pw-k-purp" data-action="report"><span class="pw-ic">' + I.chart + '</span><b>My report</b><span>Your accuracy, skill by skill</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</button>' +
+        (lsOn() ? '<a class="pw-tile pw-link pw-lessons pw-k-red" href="lessons.html?sec=' + (P.sec === 'math' ? 'math' : 'rw') + '"><span class="pw-ic">' + PLAY + '</span><b>Lessons</b><span>Videos that stop to ask you</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</a>' : '') + '</div>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
       var rules = [
