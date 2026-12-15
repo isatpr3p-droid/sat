@@ -140,6 +140,23 @@
     vol: (function () { var v = parseFloat(sget(VK)); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.35; })() };
   function savePos() { var a = M.t[M.cur]; if (a && a.i === M.idx) try { sessionStorage.setItem(TK, TRACKS[M.idx].id + '|' + a.el.currentTime); } catch (e) { } }
   function musicWanted() { return sget(MK) !== 'off'; }
+  // A heads-up the first time music would start: "Play music" or "No music". Nothing plays before an answer
+  // (isatprep:music-asked). Turning music on or off any other way counts as an answer too.
+  var AK = 'isatprep:music-asked';
+  function asked() { return sget(AK) === '1' || sget(MK) === 'off'; }
+  function markAsked() { sset(AK, '1'); dropAsk(); }
+  function dropAsk() { var h = document.querySelector('.xm-ask'); if (h && h.parentNode) h.parentNode.removeChild(h); }
+  function askMusic() {
+    if (asked() || !document.body || document.querySelector('.xm-ask')) return;
+    var d = document.createElement('div'); d.className = 'xm-ask'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-labelledby', 'xmAskT');
+    d.innerHTML = '<span class="xm-ask-i">' + NOTE + '</span>' +
+      '<div class="xm-ask-t"><b id="xmAskT">This site plays music</b><p>Calm winter music plays while you look around. It stops during tests and questions. Turn it off any time with the music button.</p></div>' +
+      '<div class="xm-ask-b"><button type="button" class="xm-ask-no">No music</button><button type="button" class="xm-ask-yes">Play music</button></div>';
+    d.querySelector('.xm-ask-no').addEventListener('click', function () { markAsked(); sset(MK, 'off'); pause(); paintMusic(); paintDock(); });
+    d.querySelector('.xm-ask-yes').addEventListener('click', function () { markAsked(); sset(MK, null); play(); paintMusic(); paintDock(); });
+    document.body.appendChild(d);
+    requestAnimationFrame(function () { d.classList.add('in'); });
+  }
   var shellOK = true;                                    // set by the page inside the frame
   function musicAllowed() {
     if (!IsatXmas.on() || !document.body) return false;
@@ -200,7 +217,7 @@
     if (!M.t.length || !M.playing) {
       if (M.t.length) { M.tok = (M.tok || 0) + 1; M.crossing = false; M.t.forEach(function (tr) { tr.el.pause(); }); M.cur = 0; load(M.t[0], i); M.t[0].el.currentTime = 0; }
       if (!musicWanted()) sset(MK, null);
-      play(); paintMusic(); return;
+      markAsked(); play(); paintMusic(); return;
     }
     var a = M.t[M.cur], b = M.t[1 - M.cur];
     var tok = M.tok = (M.tok || 0) + 1; M.crossing = true;
@@ -211,6 +228,7 @@
   }
   function play() {
     if (M.playing || !musicWanted() || !musicAllowed() || document.hidden) return;
+    if (!asked()) { askMusic(); return; }
     setup();
     if (M.ctx && M.ctx.state === 'suspended') { M.ctx.resume(); }
     var a = M.t[M.cur], p = a.el.play();
@@ -293,8 +311,9 @@
       if (i === M.idx && M.playing) return;           // already playing: leave it
       go(i);
     });
-    vol.addEventListener('input', function () { setVol(vol.value / 100); if (!M.playing && musicWanted()) play(); });
+    vol.addEventListener('input', function () { setVol(vol.value / 100); if (!M.playing && musicWanted()) { markAsked(); play(); } });
     w.querySelector('.xm-msw').addEventListener('click', function () {
+      markAsked();
       if (musicWanted()) { sset(MK, 'off'); pause(); } else { sset(MK, null); play(); }
       paintMusic();
     });
@@ -371,6 +390,7 @@
   // Word Run's one sound button turns the music on or off with the game's own sounds
   IsatXmas.musicSet = function (on) {
     if (SH) { try { SH.musicSet(on); } catch (e) { } return; }
+    markAsked();
     if (on) { sset(MK, null); play(); } else { sset(MK, 'off'); pause(); }
     paintMusic(); paintDock();
   };
@@ -392,6 +412,7 @@
     if (ok && !M.ui) buildMusic();
     if (M.ui) M.ui.hidden = !ok;
     setDocked();
+    if (!ok) dropAsk(); else if (musicWanted() && !asked()) askMusic();
     if (!ok || document.hidden) pause(); else if (musicWanted() && (M.t.length || navigator.userActivation && navigator.userActivation.hasBeenActive)) play();
   }
   IsatXmas.kick = function () { onGesture(); };

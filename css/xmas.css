@@ -83,6 +83,23 @@ html.xmas[data-theme="dark"] .boot { color: #a3a39c; }
 .xm-mhint { display: block; color: var(--xm-s); font-size: 12px; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .xm-eq i { animation: none; transform: scaleY(.7); } }
 @media print { .xm-music { display: none; } }
+/* the first-time music heads-up (js/xmas.js askMusic) */
+.xm-ask { --xa-p: #fff; --xa-i: #0d0d0c; --xa-s: #62625d; --xa-h: #e4e4df; --xa-a: #0f5c3e; --xa-at: #fff; --xa-t: #f1f1ee;
+  position: fixed; z-index: 70; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(380px, calc(100% - 24px));
+  transform: translate(-50%, 16px); opacity: 0; transition: transform .25s ease-out, opacity .25s ease-out;
+  display: grid; grid-template-columns: 40px 1fr; gap: 12px 12px; padding: 16px; border-radius: 20px; background: var(--xa-p); color: var(--xa-i);
+  border: 1px solid var(--xa-h); box-shadow: 0 14px 40px rgba(0, 0, 0, .16); font-family: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.xm-ask.in { transform: translate(-50%, 0); opacity: 1; }
+[data-theme="dark"] .xm-ask { --xa-p: #1a1b1a; --xa-i: #ededea; --xa-s: #a3a39c; --xa-h: #30312f; --xa-a: #6cc79a; --xa-at: #0b0b0a; --xa-t: #262725; box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.xm-ask-i { width: 40px; height: 40px; border-radius: 12px; background: var(--xa-t); color: var(--xa-a); display: grid; place-items: center; }
+.xm-ask-i svg { width: 20px; height: 20px; }
+.xm-ask-t b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.xm-ask-t p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--xa-s); }
+.xm-ask-b { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.xm-ask-b button { height: 44px; border-radius: 999px; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; border: 1px solid var(--xa-h); background: transparent; color: var(--xa-i); }
+.xm-ask-b .xm-ask-yes { background: var(--xa-a); border-color: var(--xa-a); color: var(--xa-at); }
+@media (prefers-reduced-motion: reduce) { .xm-ask { transition: none; } }
+@media print { .xm-ask { display: none; } }
 /* docked: the music button is in the page header (js/xmas.js dock); this box only holds the panel under it */
 .xm-music.docked { width: 34px; height: 34px; pointer-events: none; }
 .xm-music.docked .xm-mbtn { visibility: hidden; }
