@@ -539,7 +539,7 @@ const SFX = {
 /* ------------------------------------------------------------ game state */
 const S = { mode: 'idle', z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, t: 0,
   score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, fromX: 0, slowT: 0, dieT: 0,
-  again: [], daily: false };
+  again: [], daily: false, wpts: 0, bonus: 0 };
 let deck = [];
 function buildDeck() {
   if (S.daily) {
@@ -584,7 +584,7 @@ function placeRow(row, z) {
 function resetWorld() {
   Object.assign(S, { z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, score: 0, coins: 0, right: 0, wrong: 0,
     streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, fromX: 0, slowT: 0, dieT: 0, chance: false, lastMissed: -1,
-    again: [], mag: 0, shield: false, think: false, thinkOn: 0, slowMo: 0, counted: false });
+    again: [], mag: 0, shield: false, think: false, thinkOn: 0, slowMo: 0, counted: false, wpts: 0, bonus: 0 });
   Object.values(PW).forEach(p => { p.visible = false; p.userData.on = false; });
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
   coins.forEach(c => { c.visible = false; c.userData.on = false; });
@@ -949,7 +949,7 @@ function start() {
 function finish() {
   if (S.mode === 'over') return;
   S.mode = 'over'; V.save(); SFX.end();
-  const r = { score: Math.floor(S.score), right: S.right, dist: Math.floor(-S.z), coins: S.coins, streak: S.bestStreak, lv: S.lv, daily: S.daily };
+  const r = { score: Math.floor(S.score), right: S.right, dist: Math.floor(-S.z), coins: S.coins, streak: S.bestStreak, lv: S.lv, daily: S.daily, wpts: S.wpts, bonus: S.bonus };
   S.mag = 0; S.shield = false; S.think = false; paintPw();
   r.nb = V.setBest('run', r.score) && r.score > 0;
   r.missed = Object.keys(S.missed).map(i => WORDS[+i]).filter(Boolean);
@@ -962,61 +962,78 @@ function finish() {
   if (GUEST) keepGuest(r);
   endCard(r);
 }
-// The end card. Signed in: the run goes on this week's board (sent: it already went, after logging in on this page).
+// The end card: a green score band, then a score list that adds up to the score with the game's own rules
+// (words, coins, metres, streak bonus), then the board, the streak goal and the words to review.
+// Signed in: the run goes on this week's board (sent: it already went, after logging in on this page).
 // Guests: where it would land, and the way to log in.
+const CUP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 0 1-10 0z" fill="#f3c34d"/><path d="M7 5H4v1.5A3.5 3.5 0 0 0 7.5 10M17 5h3v1.5A3.5 3.5 0 0 1 16.5 10" fill="none" stroke="#f3c34d" stroke-width="1.6"/><path d="M10.5 13h3l.5 4h-4z" fill="#f3c34d"/><rect x="7.5" y="17" width="9" height="3" rx="1" fill="#f3c34d"/></svg>';
+const RICON = {
+  word: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>',
+  run: '<svg viewBox="0 0 24 24"><path d="M3 16l1-8 5 2 3 3 6 1a3 3 0 0 1 3 3v1H3z"/><path d="M3 19h18"/></svg>'
+};
+function plural(n, one, many) { return fmt(n) + ' ' + (n === 1 ? one : many || one + 's'); }
 function endCard(r, sent) {
   const old = $('endSheet'); if (old) old.remove();
-  const board = signedIn(), miss = board || GUEST ? r.missed.slice(0, 3) : r.missed;
+  const board = signedIn(), miss = board || GUEST ? r.missed.slice(0, 3) : r.missed, best = V.best('run');
+  const wp = r.wpts || 0, bn = r.bonus || 0, cp = r.coins * 10, dp = Math.max(0, r.score - wp - bn - cp);
+  const row = (cls, ic, name, how, pts) => '<li class="' + cls + '"><i>' + ic + '</i><p>' + name + '<span>' + how + '</span></p><b class="wr-num">+' + fmt(pts) + '</b></li>';
   const el = document.createElement('div'); el.className = 'wr-sheet wr-end'; el.id = 'endSheet';
   // wr-endb scrolls on a short screen; wr-endf (Run again, Share) always stays in sight under it
-  el.innerHTML = '<div class="wr-sheet-in"><div class="wr-endb"><span class="cap">' + (r.daily ? 'Today’s Run' : LVN[r.lv] + ' words') + ' · run over</span>' +
-    '<div class="wr-big mono">' + fmt(r.score) + '</div>' + (r.nb ? '<span class="wr-nb">New best!</span>' : '<span class="wr-pb mono">Best ' + fmt(V.best('run')) + '</span>') +
-    '<div class="wr-stats"><div><b class="mono">' + r.right + '</b><span>right words</span></div><div><b class="mono">' + r.streak + '</b><span>best streak</span></div>' +
-    '<div><b class="mono">' + r.coins + '</b><span>coins</span></div><div><b class="mono">' + fmt(r.dist) + ' m</b><span>distance</span></div></div>' +
-    (board ? '<div class="wr-week" id="wrWeek"><div class="wr-wh"><b>' + (r.daily ? 'Today’s Run' : 'This week') + '</b><span id="wrWeekPos"></span></div>' +
-      '<p class="wr-wait">Putting your run on the board…</p></div><div class="wr-after" id="wrAfter" hidden></div>' : '') +
-    (GUEST ? '<p class="wr-guest" id="wrGuest">Log in to keep your score and join this week’s board.</p>' +
+  el.innerHTML = '<div class="wr-sheet-in"><div class="wr-endb">' +
+    '<div class="wr-band"><i class="wr-cup">' + CUP + '</i><span>' + (r.daily ? 'Today’s Run' : LVN[r.lv] + ' words') + ' · run over</span>' +
+      '<div class="wr-big wr-num" aria-label="Score ' + r.score + '">' + fmt(r.score) + '</div>' +
+      (r.nb ? '<em class="wr-nb">New best!</em>' : '<em class="wr-pb">Best <b class="wr-num">' + fmt(best) + '</b> · ' + fmt(best - r.score + 1) + ' to beat it</em>') + '</div>' +
+    '<ul class="wr-rcpt" aria-label="How your score adds up">' +
+      row('w', RICON.word, plural(r.right, 'right word'), r.daily ? 'Easy 100, Medium 150, Hard 200 each' : LVN[r.lv] + ' words: ' + PTS[r.lv] + ' each', wp) +
+      row('c', '<i class="wr-ci"></i>', plural(r.coins, 'coin'), '10 points each', cp) +
+      row('d', RICON.run, fmt(r.dist) + ' m run', 'Half a point per metre', dp) +
+      row('s' + (bn ? '' : ' zero'), ICON.flame, 'Streak bonus', bn ? 'Best streak: ' + r.streak + ' right in a row' : '3 right in a row doubles word points', bn) +
+      '<li class="tot"><p>Total</p><b class="wr-num">' + fmt(r.score) + '</b></li></ul>' +
+    (board ? '<div class="wr-week" id="wrWeek"><p class="wr-wait">Putting your run on the board…</p></div><div class="wr-after" id="wrAfter" hidden></div>' : '') +
+    (GUEST ? '<div class="wr-gbox"><p class="wr-guest" id="wrGuest">Log in to keep your score and join this week’s board.</p>' +
       (ACC && ACC.google ? '<button class="wr-gb dark" type="button" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>' : '') +
-      '<button class="wr-gb light" type="button" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>' : '') +
-    (miss.length ? '<div class="wr-miss"><span class="cap">Words to review</span>' + miss.map(w => '<p><b>' + esc(w.w) + '</b> ' + esc(short(w.m)) + '</p>').join('') +
+      '<button class="wr-gb light" type="button" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button></div>' : '') +
+    (miss.length ? '<div class="wr-miss"><b class="wr-mh">Words to review</b>' + miss.map(w => '<p><b>' + esc(w.w) + '</b>' + esc(short(w.m)) + '</p>').join('') +
       (r.missed.length > miss.length ? '<p class="wr-more">and ' + (r.missed.length - miss.length) + ' more</p>' : '') + '</div>' : '') + '</div><div class="wr-endf">' +
     (GUEST ? '<button class="wr-link wr-again" type="button" id="againBtn">Run again as a guest</button>'
       : '<div class="wr-btns"><button class="wr-go" id="againBtn">' + ICON.play + 'Run again</button>' +
-        (board ? '<button class="wr-share" type="button" id="shareBtn">' + ICON.share + 'Share</button>' : '') + '</div>' +
+        (board ? '<button class="wr-share" type="button" id="shareBtn" aria-label="Share">' + ICON.share + '</button>' : '') + '</div>' +
         '<a class="wr-link" href="vocab.html">Back to Vocabulary</a>') + '</div></div>';
   app.appendChild(el);
   if (board) {
     const prev = r.daily ? (ME && ME.day && ME.day.me ? ME.day.me.pos : 0) : BOARD && BOARD.me ? BOARD.me.pos : 0;
-    (sent ? Promise.resolve(BOARD) : sendRun(r)).then(b => { paintWeek(r, r.daily ? b && b.day : b, prev); paintAfter(r, b); },
+    (sent ? Promise.resolve(BOARD) : sendRun(r)).then(b => { paintWeek(r, r.daily ? b && b.day : b, prev, b); paintAfter(r, b); },
       () => { const w = $('wrWeek'); if (w) w.remove(); });
   }
   if (GUEST && r.score > 0) rpc('wr_place', { p_score: r.score }).then(p => {
     const g = $('wrGuest'); if (g && p && p.pos) g.innerHTML = 'That would be <b>#' + p.pos + ' this week</b>. Log in to keep your score and join the board.';
   }, () => { });
 }
-function paintWeek(r, b, prev) {
+// two tiles: the place on the board, and the coins to spend on looks (a button to the shop)
+function paintWeek(r, b, prev, all) {
   const w = $('wrWeek'); if (!w) return;
   const me = b && b.me; if (!me) { w.remove(); return; }
-  const head = '#' + me.pos + ' of ' + b.n + (prev && me.pos < prev ? ' · up ' + (prev - me.pos) : '');
-  const rows = (b.top || []).slice(0, 3);
-  if (!rows.some(x => x.me)) rows.push({ pos: me.pos, score: me.score, me: true });
   const first = n => esc(String(n).split(' ')[0]);
   const when = r.daily ? 'today' : 'this week';
   let note = r.score < me.score ? 'Your best ' + when + ' is ' + fmt(me.score) + '. ' : '';
   note += b.above ? fmt(b.above.score - me.score + 1) + ' more to pass ' + (b.above.name ? first(b.above.name) : 'the next student') + '. ' : 'You’re first ' + when + '. ';
-  w.innerHTML = '<div class="wr-wh"><b>' + (r.daily ? 'Today’s Run' : 'This week') + '</b><span>' + head + '</span></div><ol>' + rows.map(x =>
-    '<li' + (x.me ? ' class="is-me"' : '') + '><span class="wr-p' + (x.pos <= 3 ? ' p' + x.pos : '') + '">' + x.pos + '</span><span class="wr-n">' +
-    (x.me ? 'You' : x.name ? esc(x.name) : 'Hidden student') + '</span><b class="mono">' + fmt(x.score) + '</b></li>').join('') + '</ol>' +
+  const up = prev && me.pos < prev ? '<em>up ' + (prev - me.pos) + '</em>' : '';
+  const coins = V2 && all && all.coins != null ? '<button class="wr-tile coin" type="button" id="toLooks"><b class="wr-num"><i class="wr-ci"></i>' + fmt(all.coins) + '</b>coins to spend on looks</button>' : '';
+  w.innerHTML = '<div class="wr-tiles"><div class="wr-tile' + (me.pos === 1 ? ' is-first' : '') + '"><b class="wr-num">#' + me.pos + up + '</b>' + (r.daily ? 'today' : 'this week') + ' · of ' + fmt(b.n) + '</div>' + coins + '</div>' +
     '<small>' + note + (r.daily ? 'A new road tomorrow.' : 'The board starts over on Monday.') + '</small>';
 }
-// under the board: the streak, and the coins to spend
+// under the board: today's streak goal (10 right words in one run)
 function paintAfter(r, b) {
   const el = $('wrAfter'); if (!el || !V2 || !b || b.coins == null) return;
-  const st = b.streak || {}, bits = [];
-  if (r.right >= 10 && st.done) bits.push('<p class="wr-chip fire">' + ICON.flame + 'Today counts for your streak' + (st.streak ? ' · ' + st.streak + ' day' + (st.streak === 1 ? '' : 's') : '') + '</p>');
-  else if (!st.done) bits.push('<p class="wr-chip">' + ICON.flame + 'Get 10 words right in one run and today counts for your streak.</p>');
-  bits.push('<button class="wr-chip coin" type="button" id="toLooks"><i class="wr-ci"></i><b class="mono">' + fmt(b.coins) + '</b>coins · Spend them on looks</button>');
-  el.innerHTML = bits.join(''); el.hidden = false;
+  const st = b.streak || {};
+  if (r.right >= 10 && st.done) el.innerHTML = '<p class="wr-chip fire">' + ICON.flame + 'Today counts for your streak' + (st.streak ? ' · ' + plural(st.streak, 'day') : '') + '</p>';
+  else if (!st.done) {
+    const n = Math.min(10, r.right);
+    el.innerHTML = '<div class="wr-goal"><div><b>' + ICON.flame + 'Today’s streak</b><span>' + n + ' of 10 words</span></div>' +
+      '<i role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="' + n + '" aria-label="Right words toward today’s streak"><s style="width:' + n * 10 + '%"></s></i>' +
+      '<small>Get 10 words right in one run and today counts.</small></div>';
+  } else return;
+  el.hidden = false;
 }
 // back to the start screen (from the end card), to open the shop
 function toStart(shop) {
@@ -1184,7 +1201,8 @@ function judge(row) {
   V.record(ud.target.i, ok);
   if (ok) {
     S.right++; S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak);
-    const pts = PTS[ud.target.l || S.lv] * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
+    const base = PTS[ud.target.l || S.lv], pts = base * Math.min(5, 1 + Math.floor(S.streak / 3)); S.score += pts;
+    S.wpts += base; S.bonus += pts - base;          // kept apart for the end card's score list
     g.t = 0; g.kind = 'right'; SFX.right(); pop('+' + pts, 'good');
     if (ud.again) setTimeout(() => pop('Got it this time', 'chip'), 420);
     else if (S.right === 10 && streakOpen()) { S.counted = true; setTimeout(() => pop('10 words: today counts for your streak', 'chip'), 420); }
