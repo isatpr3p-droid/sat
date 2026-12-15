@@ -1,0 +1,42 @@
+Word Run: art credits
+=====================
+
+The models in this folder were made from free model kits. All of the kits below are
+CC0 1.0 (public domain, https://creativecommons.org/publicdomain/zero/1.0/): free to use,
+no credit required. We list them anyway, with thanks.
+
+worlds/city.wrp  (city street world: buildings, cars, street things, skyline, tram)
+  - KayKit City Builder Bits 1.0, by Kay Lousberg (www.kaylousberg.com)
+    https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0
+    Licence: CC0 1.0
+    Used for: street buildings, cars, street light, traffic light, bench, bush
+    (the street trees' leaves), fire hydrant, dumpster, boxes.
+  - City Kit (Commercial) 2.1, by Kenney (www.kenney.nl)
+    https://kenney.nl/assets/city-kit-commercial
+    Licence: CC0 1.0
+    Used for: far skyline blocks, glass towers, parasols.
+  - Train Kit 1.1, by Kenney (www.kenney.nl)
+    https://kenney.nl/assets/train-kit
+    Licence: CC0 1.0
+    Used for: one tram and two goods wagons (their boxes).
+  The pieces were resized, their colours were painted onto the model corners, and
+  they were packed into one file by build/wordrun/pack_world.py.
+
+
+runner/body-*.glb, runner/anims.glb  (the runner: body models and movement clips)
+  - Animated Characters Protagonists 1.2, by Kenney (www.kenney.nl)
+    https://kenney.nl/assets/animated-characters-protagonists
+    Licence: CC0 1.0
+    Used for: the medium and feminine body models, and the Idle, Run, Jump, Crouch
+    and Death clips.
+  The models were made smaller and set up on one shared set of 32 bones by
+  build/wordrun/pack_runner.py. The kit's sample skins are not used: the characters'
+  skins, hair, hats and bags are our own, drawn and built in js/wr/runner.js.
+
+Code (not CC0)
+  - three.js r187 add-ons, by the three.js authors: GLTFLoader.js, BufferGeometryUtils.js,
+    SkeletonUtils.js, in vendor/three/addons/
+    https://github.com/mrdoob/three.js/tree/r187/examples/jsm
+    Licence: MIT (the text is in vendor/three/LICENSE)
+    Changed only where they import three itself ('three' became '../../three.module.js'),
+    plus a one-line note at the top of each file.

@@ -1,11 +1,15 @@
-/* isatprep · Word Run. A 3D runner (three.js, vendor/three) through "Paper City": a notebook-paper road on a giant book,
-   with stacked books, pencils and paper planes around it. A card at the top shows a meaning; three gates ahead show three
-   words. Run through the right one. Everything is modelled in code (no downloaded models). Words and progress come from
+/* isatprep · Word Run. A 3D runner (three.js, vendor/three) down a bright city street on the way to school. A card at
+   the top shows a meaning; three gates ahead show three words. Run through the right one. The street and its obstacles
+   are built in js/wr/city.js from a pack of ready-made models, the runner is a small animated model (js/wr/runner.js);
+   their files are listed in word-run.html under <template id="wrAssets">. Words and progress come from
    window.IsatVocab (js/vocab.js).
    Signed in: every run goes on this week's board (wr_submit / wr_board in supabase/wordrun.sql) and can be shared as a
    picture (js/sharecard.js). Signed out: guests play Easy words; their best run of the week waits on the device and goes
    on the board once after they log in. Losing the last heart gives one last chance per run: a word to answer in 6 seconds. */
 import * as THREE from '../vendor/three/three.module.js';
+import { makeSimpleRunner } from './wr/runner-simple.js?v=4f0fda3a97';
+import { loadPack, assetUrl } from './wr/pack.js?v=162fc5b02b';
+import { makeCity, plainPack, OBSTACLES } from './wr/city.js?v=c4713efd33';
 
 const V = window.IsatVocab, WORDS = (V && V.words) || [], ACC = window.IsatAccount;
 const PTS = [0, 100, 150, 200];                      // points per right word on Easy, Medium, Hard (times the streak bonus)
@@ -14,7 +18,7 @@ let GUEST = false, BOARD = null, LAST = null;
 // ME: coins, looks, today's board and the streak (supabase/wordrun2.sql, wr_me); V2 once that answers. Until the file
 // is run, the game keeps to what wordrun.sql offers: no Today's Run, no looks.
 let ME = null, V2 = false;
-const MKEY = 'isatprep:run:mode', LKEY = 'isatprep:run:look';
+const MKEY = 'isatprep:run:mode', LKEY = 'isatprep:run:look', CKEY = 'isatprep:run:char';
 let MODE = get('isatprep:run:mode') === 'day' ? 'day' : 'free';
 // Today's Run: the same road and words for everyone, from the Tashkent date
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -22,15 +26,11 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 function todayKey() { return new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); }
 let roadR = Math.random, wordR = Math.random;
 const app = document.getElementById('app');
-const LANE = 2.4, TW = LANE * 3, SEG = 40, NSEG = 7, SLAB = 0.68, GROUND = -0.8;
+const LANE = 2.4;
 const GATE_GAP = 84, PROMPT_AT = 110, START_SPEED = 13, MAX_SPEED = 21;
 const SUN = new THREE.Vector3(-0.38, 0.82, -0.44).normalize();
-const C = { paper: '#f8f2e4', green: '#0f5c3e', ink: '#22252a', pages: '#f3ecdc', ground: '#ecdfc6', sky: '#5fa8e4', hor: '#f4e4c6' };
-const BOOKS = ['#2f6fb5', '#c4552e', '#e7c15a', '#0f5c3e', '#efe6d2', '#7b5ea7', '#e58a9a', '#3a8f8a', '#d9733b', '#2b3a55'];
-
-let seed = 11;
-const srand = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
-const spick = a => a[Math.floor(srand(0, a.length - 1e-6))];
+const C = { green: '#0f5c3e', ink: '#22252a', pages: '#f3ecdc', sky: '#5aa9ea', hor: '#f7e6c9' };
+const PARTY = ['#2f6fb5', '#c4552e', '#e7c15a', '#0f5c3e', '#efe6d2', '#7b5ea7', '#e58a9a', '#3a8f8a', '#d9733b', '#2b3a55'];   // confetti colours
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
@@ -89,28 +89,27 @@ function merge(parts) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
   return g;
 }
-function canvasTex(w, h, draw, rep) {
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
-  return t;
-}
-
 /* ------------------------------------------------------------ renderer, scene, light */
 const canvas = document.getElementById('wrc');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
-catch (e) { app.innerHTML = '<p class="wr-err">Your browser can’t show 3D graphics. Try Chrome or Safari.</p>'; throw e; }
+// Phones get the light settings from the start: no shadow picture (the soft dark patches under the runner, the
+// gates and the obstacles stay), a picture that is a little less sharp, and no edge smoothing on sharp screens.
 const LOWQ = /Android|iPhone|iPad/i.test(navigator.userAgent) && Math.min(screen.width, screen.height) < 500;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOWQ ? 1.75 : 2));
+const WEAK = LOWQ && ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3);   // a small phone with little power
+const DPR = window.devicePixelRatio || 1;
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !(LOWQ && DPR >= 2), powerPreference: 'high-performance' }); }
+catch (e) { app.innerHTML = '<p class="wr-err">Your browser can’t show 3D graphics. Try Chrome or Safari.</p>'; throw e; }
+renderer.setPixelRatio(Math.min(DPR, LOWQ ? (WEAK ? 1.25 : 1.5) : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.92;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const ANISO = renderer.capabilities.getMaxAnisotropy();
+renderer.shadowMap.enabled = !LOWQ; renderer.shadowMap.type = THREE.PCFShadowMap;
+let shadowOn = !LOWQ;                                 // is the shadow picture being drawn right now
+const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(C.hor, 55, 250);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
+const VIEW = [210, 195, 170, 150];                    // how far the street is drawn (m), by quality level
+scene.fog = new THREE.Fog(C.hor, 60, VIEW[0]);        // a soft haze into the warm horizon; the street ends inside it
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 900);
 
 // sky: a gradient dome with a soft sun, drawn behind everything
 const skyMat = new THREE.ShaderMaterial({
@@ -124,373 +123,280 @@ const skyMat = new THREE.ShaderMaterial({
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
 
-// image-based light from the same sky (gives the gold and the paper a soft sheen)
+// image-based light from the same sky (gives the coins and the runner a soft sheen)
 {
   const env = new THREE.Scene(); env.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat));
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.03).texture; scene.environmentIntensity = 0.4; pm.dispose();
 }
-scene.add(new THREE.HemisphereLight('#dceaf8', '#d9c29a', 0.85));
-const sun = new THREE.DirectionalLight('#ffeccc', 2.6);
-sun.castShadow = true; sun.shadow.mapSize.set(LOWQ ? 1024 : 2048, LOWQ ? 1024 : 2048);
+scene.add(new THREE.HemisphereLight('#e2eefb', '#e3cfa8', 1.05));
+const sun = new THREE.DirectionalLight('#ffeccc', 2.5);
+sun.castShadow = !LOWQ; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 18, bottom: -12, near: 1, far: 70 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 
-/* ------------------------------------------------------------ materials */
-const sceneryMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
-const trackTex = canvasTex(512, 512, (x, w, h) => {
-  x.fillStyle = C.paper; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 5200; i++) { x.fillStyle = 'rgba(120,96,60,' + (Math.random() * 0.05).toFixed(3) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4); }
-  for (let i = 0; i < 8; i++) { x.fillStyle = 'rgba(96,146,206,.6)'; x.fillRect(0, i * 64 + 31, w, 3); }   // ruled lines, one per metre
-  x.fillStyle = 'rgba(214,96,96,.55)'; x.fillRect(30, 0, 2.5, h); x.fillRect(w - 33, 0, 2.5, h);              // margin lines
-  x.fillStyle = 'rgba(70,70,70,.42)';
-  for (const lx of [w / 3, 2 * w / 3]) for (let y = 0; y < h; y += 64) x.fillRect(lx - 2.5, y + 10, 5, 38);    // pencil lane dashes
-}, [1, SEG / 8]);
-trackTex.anisotropy = ANISO;
-const trackMat = new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.92 });
-const pageTex = canvasTex(256, 64, (x, w, h) => {
-  x.fillStyle = C.pages; x.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 3) { x.fillStyle = y % 6 ? 'rgba(150,130,95,.18)' : 'rgba(255,255,255,.5)'; x.fillRect(0, y, w, 1); }
-}, [SEG / 4, 1]);
-pageTex.anisotropy = ANISO;
-const pageMat = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.95 });
-
-/* ------------------------------------------------------------ scenery pieces (merged per chunk) */
-function book(parts, x, y, z, w, h, d, yaw, color) {          // lying flat; spine on -x side
-  const base = M4(x, y + h / 2, z, 0, yaw, 0);
-  parts.push({ g: rbox(w, h, d, Math.min(0.07, h * 0.28), 2), m: base, c: color });
-  parts.push({ g: rbox(w - 0.03, h * 0.72, d + 0.008, 0.012, 1), m: base.clone().multiply(M4(0.018)), c: C.pages });
-  parts.push({ g: rbox(0.012, h * 0.5, d * 0.55, 0.004, 1), m: base.clone().multiply(M4(-w / 2 - 0.002)), c: '#f4e3b0' });   // spine label
+/* ------------------------------------------------------------ the street */
+// The city street (js/wr/city.js): road pieces that are moved to the front again, a skyline, clouds and birds. Its
+// models come in one pack file that loads while the start screen is up; the Run button waits for it. If the file does
+// not come (or takes more than 10 seconds) the same street is built from plain blocks, so a run can always start.
+// A pack that arrives late takes over on the start screen or when the run ends, never during a run.
+const CITY = makeCity({ horizon: C.hor }); scene.add(CITY.group, CITY.far);
+const LITE = [55, 50, 45, 40];                        // from how far (m) a road piece shows its lighter version, by quality level
+const stepOf = lv => Math.min(3, lv + (WEAK ? 1 : 0));               // a small phone with little power starts one step lower
+scene.fog.far = CITY.view = VIEW[stepOf(0)]; CITY.liteAt = LITE[stepOf(0)];
+const segs = CITY.segs;
+const WORLD = { ready: false, plain: false, busy: false, late: null, wait: null };
+const sceneryMat = CITY.mat;
+// the slow work (joining models) is done in small steps, and stops while a run is on
+const worldPause = () => new Promise(r => { const go = () => (canSwap() ? r() : setTimeout(go, 400)); setTimeout(go, 0); });
+function worldFrom(pack) {
+  const real = !!pack;
+  if (WORLD.busy) { if (real) WORLD.wait = pack; return; }
+  if (WORLD.ready && (!real || !WORLD.plain)) return;
+  WORLD.busy = true;
+  CITY.build(pack || plainPack(), worldPause).then(set => { if (canSwap()) useWorld(set); else WORLD.late = set; return true; }, () => false).then(ok => {
+    WORLD.busy = false; const next = WORLD.wait; WORLD.wait = null;
+    if (next) worldFrom(next); else if (!ok && real && !WORLD.ready) worldFrom(null);      // a pack that cannot be used: the plain street instead
+  });
 }
-function standing(parts, x, z, t, H, d, color, side) {     // upright, spine facing the road
-  const base = M4(x, GROUND + H / 2, z);
-  parts.push({ g: rbox(d, H, t, Math.min(0.06, t * 0.3), 2), m: base, c: color });
-  parts.push({ g: rbox(d - 0.03, H + 0.006, t * 0.72, 0.01, 1), m: base.clone().multiply(M4(side * 0.018)), c: C.pages });
-  for (const yy of [0.32, 0.22]) parts.push({ g: rbox(0.012, 0.06, t * 0.78, 0.004, 1), m: base.clone().multiply(M4(-side * (d / 2 + 0.002), H * yy)), c: '#f2d58a' });
+function useWorld(set) {
+  WORLD.late = null; CITY.install(set, S.mode === 'idle'); WORLD.ready = true; WORLD.plain = set.plain;
+  for (const b of OB_BATCH) b.mesh.geometry = set.ob[b.kind][b.vi];
+  warmAll(); paintGo();
 }
-function stack(parts, x, z, big) {
-  let y = GROUND; const n = Math.round(srand(big ? 5 : 3, big ? 9 : 7));
-  for (let i = 0; i < n; i++) {
-    const w = srand(1.7, 2.7) * (big ? 1.6 : 1), d = srand(1.15, 1.7) * (big ? 1.6 : 1), h = srand(0.28, 0.5) * (big ? 1.7 : 1);
-    book(parts, x + srand(-0.14, 0.14), y, z + srand(-0.14, 0.14), w, h, d, srand(-0.2, 0.2) + (srand(0, 1) < 0.5 ? 0 : Math.PI), spick(BOOKS));
-    y += h;
-  }
+// The shadow picture (runner, gates and obstacles on the road) can be switched off on slow phones without building
+// any shader again; the soft patches under the runner and the obstacles stay.
+function shadows(on) { if (LOWQ) return; shadowOn = on; renderer.shadowMap.autoUpdate = on; renderer.shadowMap.needsUpdate = true; CITY.shadows(on); }
+// Getting ready: every shader is built and every model is sent to the graphics card before the Run button opens,
+// so nothing has to be prepared in the middle of a run. Two steps:
+// 1. the shaders are built in the background (the page stays usable; the 3D picture holds still for that moment);
+// 2. everything is drawn once for real, on a single pixel in the corner of the real picture. Drawing into a
+//    hidden picture instead would build other shaders than the ones the game uses.
+const WARM = { busy: false, again: false };
+function withAll(fn) {
+  const keep = [], extra = [];
+  scene.traverse(o => { keep.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+  for (const g of CITY.geometries()) { const m = new THREE.Mesh(g, CITY.mat); m.frustumCulled = false; scene.add(m); extra.push(m); }
+  const counts = BATCHES.map(b => b.count); for (const b of BATCHES) b.count = Math.max(1, b.count);
+  let out = null; try { out = fn(); } catch (e) { }
+  BATCHES.forEach((b, i) => { b.count = counts[i]; });
+  for (const m of extra) scene.remove(m);
+  for (let i = 0; i < keep.length; i += 3) { keep[i].visible = keep[i + 1]; keep[i].frustumCulled = keep[i + 2]; }
+  return out;
 }
-function pencil(parts, x, z, L) {
-  const b = GROUND;
-  parts.push({ g: new THREE.CylinderGeometry(0.15, 0.15, 0.26, 18), m: M4(x, b + 0.13, z), c: '#ec8f9e' });
-  parts.push({ g: new THREE.CylinderGeometry(0.157, 0.157, 0.2, 18), m: M4(x, b + 0.36, z), c: '#c9c5ba' });
-  parts.push({ g: new THREE.CylinderGeometry(0.15, 0.15, L, 6), m: M4(x, b + 0.46 + L / 2, z, 0, Math.PI / 6), c: '#f2c230' });
-  parts.push({ g: new THREE.ConeGeometry(0.15, 0.5, 6), m: M4(x, b + 0.46 + L + 0.25, z, 0, Math.PI / 6), c: '#f0d2a4' });
-  parts.push({ g: new THREE.ConeGeometry(0.05, 0.17, 6), m: M4(x, b + 0.46 + L + 0.43, z, 0, Math.PI / 6), c: '#3a3a3a' });
+function warmDraw() {
+  withAll(() => { renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.render(scene, camera); });
+  renderer.setScissorTest(false);
 }
-function note(parts, x, z) {
-  parts.push({ g: rbox(1.1, 0.02, 1.1, 0.008, 1), m: M4(x, GROUND + 0.01, z, 0, srand(-0.6, 0.6)), c: spick(['#f7e27c', '#f4a7b9', '#a8dcc6', '#a9c8f0']) });
-}
-function paperBall(parts, x, z) {
-  const r = srand(0.25, 0.45);
-  parts.push({ g: new THREE.IcosahedronGeometry(r, 1), m: M4(x, GROUND + r * 0.8, z, srand(0, 3), srand(0, 3), 0, 1, 0.85, 1), c: '#f7f3ea' });
-}
-function chunkScenery(si) {
-  seed = 1000 + si * 97;
-  const parts = [];
-  // the road's book: green cover under the pages and a raised green trim along both edges
-  parts.push({ g: new THREE.BoxGeometry(TW + 0.7, 0.12, SEG), m: M4(0, GROUND + 0.06, -SEG / 2), c: C.green });
-  for (const s of [-1, 1]) parts.push({ g: new THREE.BoxGeometry(0.2, 0.09, SEG), m: M4(s * (TW / 2 + 0.06), 0.03, -SEG / 2), c: C.green });
-  for (const s of [-1, 1]) {
-    const edge = TW / 2 + 0.6;
-    for (let z = -3; z > -SEG + 2;) {
-      const r = srand(0, 1), x = s * (edge + srand(1.4, 3.2));
-      if (r < 0.42) { stack(parts, x - s * 0.4, z, false); z -= srand(4.5, 7); }
-      else if (r < 0.7) {
-        let zz = z; const n = Math.round(srand(4, 8));
-        for (let i = 0; i < n; i++) { const t = srand(0.24, 0.42); standing(parts, s * (edge + 2.1), zz - t / 2, t, srand(1.6, 2.6), 1.25, spick(BOOKS), s); zz -= t + 0.015; }
-        z = zz - srand(2, 4);
-      }
-      else if (r < 0.84) { pencil(parts, s * (edge + srand(0.9, 1.6)), z, srand(2.4, 4.2)); z -= srand(3, 5); }
-      else { note(parts, s * (edge + srand(0.8, 3)), z); if (srand(0, 1) < 0.6) paperBall(parts, s * (edge + srand(1, 3.5)), z - 1.2); z -= srand(2.5, 4); }
-    }
-    for (let z = -6; z > -SEG; z -= srand(11, 17)) stack(parts, s * srand(9, 15), z, true);
-  }
-  const mesh = new THREE.Mesh(merge(parts), sceneryMat); mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+function warmAll() {
+  if (WARM.busy) { WARM.again = true; return; }
+  WARM.busy = true;
+  const done = () => { if (!WARM.busy) return; warmDraw(); WARM.busy = false; if (WARM.again) { WARM.again = false; warmAll(); } paintGo(); };
+  // outside the start screen (a street or runner that came late, at the end of a run) it is done in one go
+  if (S.mode !== 'idle' || !renderer.compileAsync) { done(); return; }
+  const p = withAll(() => renderer.compileAsync(scene, camera));
+  if (!p) { done(); return; }
+  p.then(done, done); setTimeout(done, 8000);
 }
 
-/* ------------------------------------------------------------ road chunks (recycled forever) */
-const segs = [];
-for (let i = 0; i < NSEG; i++) {
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(TW, SEG), trackMat); top.rotation.x = -Math.PI / 2; top.position.z = -SEG / 2; top.receiveShadow = true;
-  g.add(top);
-  for (const s of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(SEG, SLAB), pageMat);
-    side.rotation.y = s * Math.PI / 2; side.position.set(s * TW / 2, -SLAB / 2, -SEG / 2); side.receiveShadow = true; g.add(side);
-  }
-  g.add(chunkScenery(i));
-  g.position.z = SEG - i * SEG;
-  scene.add(g); segs.push(g);
+/* ------------------------------------------------------------ the runner */
+// The runner is a small animated model (js/wr/runner.js). Its files load while the start screen is up, and the Run
+// button waits for them. R starts as an empty stand-in that is never drawn. If the files do not come (or take more
+// than 10 seconds) a plain runner built from simple shapes takes over (js/wr/runner-simple.js), so a run can always start.
+// The game moves R.root and R.shadow and keeps the numbers run, air, sl, sq, trip and fall; R.update() poses the body.
+let R = { root: new THREE.Object3D(), shadow: new THREE.Mesh(), height: 1.9, run: 0, air: 0, sl: 0, sq: 0, trip: 0, fall: 0, setLook() { }, update() { } };
+const RST = { phase: 0, running: 0, air: 0, slide: 0, trip: 0, fall: 0, vx: 0, vy: 0, y: 0, t: 0, sq: 0, yaw: 0, idle: true };   // what R.update reads, refilled every frame
+// ready: a runner is on the road; busy: another body is loading; late: the model that came after the plain runner
+// took over; dress: the saved look came in the middle of a run
+const RUN = { ready: false, busy: false, late: null, dress: false };
+// The model's code (js/wr/runner.js and the model reader it needs) is fetched after the page is up, so a slow or
+// failed download of it never holds up the start screen: RM is that code once it is here.
+let RM = null;
+let CHAR = get(CKEY) || 'timur', CHAR_OK = CHAR;      // which runner the player picked (kept on this device); the one on screen
+function useRunner(n) {
+  n.root.position.copy(R.root.position); n.shadow.position.copy(R.shadow.position);
+  for (const k of ['run', 'air', 'sl', 'sq', 'trip', 'fall']) n[k] = R[k] || 0;
+  scene.remove(R.root, R.shadow); R = n; scene.add(R.root, R.shadow);
+  RUN.ready = true; RUN.late = null;
+  applyLook(SHOP.open ? shopLook() : LOOK); warmAll();      // build its shaders now, not in the middle of a run
+  paintGo(); if (SHOP.open) paintShop(true);
 }
-
-/* ------------------------------------------------------------ the far world (moves with the runner) */
-const far = new THREE.Group(); scene.add(far);
-{
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: C.ground, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND; ground.receiveShadow = true; far.add(ground);
-  seed = 4242; const parts = [];
-  for (let i = 0; i < 16; i++) {                                         // skyline: towers of giant books
-    const s = i % 2 ? 1 : -1, x = s * srand(26, 80), z = -srand(110, 230); let y = GROUND;
-    const n = Math.round(srand(6, 13));
-    for (let k = 0; k < n; k++) { const h = srand(1.2, 2.2); book(parts, x + srand(-0.5, 0.5), y, z, srand(7, 11), h, srand(5, 8), srand(-0.3, 0.3), spick(BOOKS)); y += h; }
-  }
-  for (let i = 0; i < 10; i++) {                                          // soft paper hills
-    const s = i % 2 ? 1 : -1;
-    parts.push({ g: new THREE.IcosahedronGeometry(1, 2), m: M4(s * srand(40, 140), GROUND - 4, -srand(160, 300), 0, srand(0, 3), 0, srand(30, 60), srand(9, 18), srand(20, 40)), c: spick(['#dfd2b6', '#d5dcc0', '#e6d9bd']) });
-  }
-  const m = new THREE.Mesh(merge(parts), sceneryMat); far.add(m);
-  const cloudParts = [];                                                  // puffy paper clouds
-  for (let i = 0; i < 9; i++) {
-    const cx = srand(-90, 90), cy = srand(22, 42), cz = -srand(90, 260), k = Math.round(srand(4, 7));
-    for (let j = 0; j < k; j++) { const r = srand(2.5, 5); cloudParts.push({ g: new THREE.IcosahedronGeometry(r, 2), m: M4(cx + j * r * 0.9 - k * 1.6, cy + srand(-0.6, 1.4), cz + srand(-1.5, 1.5), 0, 0, 0, 1, 0.62, 0.8), c: '#ffffff' }); }
-  }
-  const clouds = new THREE.Mesh(merge(cloudParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: '#fff6e6', emissiveIntensity: 0.55 }));
-  far.add(clouds); far.userData.clouds = clouds;
-}
-// paper planes gliding over the city
-const planes = [];
-{
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.9, -0.62, 0.06, 0.6, 0, 0, 0.6, 0, 0, -0.9, 0, 0, 0.6, 0.62, 0.06, 0.6, 0, 0, -0.9, 0, -0.2, 0.6, 0, 0, 0.6], 3));
-  g.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, side: THREE.DoubleSide });
-  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(g, mat); p.scale.setScalar(1.6); p.castShadow = false; p.userData = { ph: i * 1.7, x: (i % 2 ? 1 : -1) * (7 + i * 3), y: 7 + i * 1.6, z: -30 - i * 18 }; far.add(p); planes.push(p); }
-}
-
-/* ------------------------------------------------------------ the runner (built from simple shapes, animated in code) */
-function makeRunner() {
-  const M = (c, r = 0.7, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r }, o));
-  const mHood = M('#12704b', 0.86), mHoodD = M('#0d5a3c', 0.86), mSkin = M('#e9b892', 0.55), mHair = M('#2a1f18', 0.9),
-    mPants = M('#2c3039', 0.85), mShoe = M('#f8f6f1', 0.5), mSole = M('#1f2226', 0.7), mPack = M('#e9bf3c', 0.55), mPackD = M('#c99a26', 0.6), mStrap = M('#1f2226', 0.7);
-  const add = (parent, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
-  };
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const hips = new THREE.Group(); hips.position.y = 0.86; body.add(hips);
-  const torso = new THREE.Group(); hips.add(torso);
-  add(torso, new THREE.CapsuleGeometry(0.2, 0.3, 8, 20), mHood, 0, 0.32, 0, 1.12, 1, 0.84);
-  add(torso, new THREE.TorusGeometry(0.19, 0.035, 8, 24), mHoodD, 0, 0.08, 0, 1.16, 0.86, 1).rotation.x = Math.PI / 2;   // hoodie hem
-  add(hips, new THREE.CapsuleGeometry(0.17, 0.08, 6, 16), mPants, 0, 0.02, 0, 1.18, 1, 0.86);
-  add(torso, new THREE.SphereGeometry(0.16, 20, 14), mHoodD, 0, 0.58, 0.12, 1.32, 0.72, 0.8);                           // the hood resting on the back
-  const pack = new THREE.Group(); pack.position.set(0, 0.34, 0.2); torso.add(pack);
-  add(pack, rbox(0.36, 0.42, 0.2, 0.08, 3), mPack);
-  add(pack, rbox(0.26, 0.15, 0.07, 0.03, 2), mPackD, 0, -0.08, 0.11);
-  add(pack, new THREE.TorusGeometry(0.06, 0.016, 6, 16, Math.PI), mStrap, 0, 0.22, 0);
-  for (const s of [-1, 1]) add(torso, rbox(0.045, 0.36, 0.03, 0.012, 1), mStrap, s * 0.13, 0.4, -0.15).rotation.x = -0.12;
-  // the rocket bag's two thrusters, with flames that flicker while running
-  const rocket = new THREE.Group(); rocket.visible = false; pack.add(rocket);
-  const mJet = M('#7d848f', 0.35, { metalness: 0.7 }), mFlame = new THREE.MeshBasicMaterial({ color: '#ffb23e', transparent: true, opacity: 0.9 });
-  const flames = [];
-  for (const s of [-1, 1]) {
-    add(rocket, new THREE.CylinderGeometry(0.06, 0.075, 0.26, 16), mJet, s * 0.12, -0.2, 0.06);
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 14), mFlame); f.rotation.x = Math.PI; f.position.set(s * 0.12, -0.44, 0.06); rocket.add(f); flames.push(f);
-  }
-  // a red nose, red fins and a round window, so it reads as a rocket from behind
-  const mRed = M('#d8382c', 0.4), mGold = M('#e7c15a', 0.3, { metalness: 0.6 }), mGlass = M('#7fc4f0', 0.15, { emissive: '#2f6fb5', emissiveIntensity: 0.25 });
-  add(rocket, new THREE.ConeGeometry(0.12, 0.16, 24), mRed, 0, 0.29, 0.01);
-  for (const s of [-1, 1]) add(rocket, rbox(0.03, 0.17, 0.13, 0.012, 1), mRed, s * 0.2, -0.13, 0.01).rotation.z = s * 0.35;
-  add(rocket, new THREE.TorusGeometry(0.066, 0.016, 8, 24), mGold, 0, 0.08, 0.104);
-  add(rocket, new THREE.CylinderGeometry(0.06, 0.06, 0.02, 24), mGlass, 0, 0.08, 0.1).rotation.x = Math.PI / 2;
-  add(torso, new THREE.CylinderGeometry(0.07, 0.08, 0.1, 14), mSkin, 0, 0.6, 0);
-  const head = new THREE.Group(); head.position.y = 0.66; torso.add(head);
-  add(head, new THREE.SphereGeometry(0.24, 32, 24), mSkin, 0, 0.2, 0);
-  const hair = add(head, new THREE.SphereGeometry(0.255, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.6), mHair, 0, 0.21, 0.015);
-  hair.rotation.x = 0.5;
-  const tuft = add(head, new THREE.SphereGeometry(0.16, 20, 14), mHair, 0, 0.36, 0.04, 1.3, 0.55, 1.2);                // tuft on top
-  for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.055, 12, 10), mSkin, s * 0.235, 0.19, 0.02, 0.6, 1, 1);
-  const mEye = M('#1d1a17', 0.3), mWhite = M('#ffffff', 0.2), mBlush = M('#f2a28c', 0.8);
-  add(head, new THREE.SphereGeometry(0.2, 24, 16), mHair, 0, 0.35, -0.1, 1.22, 0.46, 0.78);                             // fringe
-  for (const s of [-1, 1]) {
-    add(head, new THREE.SphereGeometry(0.034, 16, 12), mEye, s * 0.085, 0.215, -0.222, 1, 1.35, 0.6);
-    add(head, new THREE.SphereGeometry(0.01, 8, 6), mWhite, s * 0.085 - 0.01, 0.232, -0.243);
-    add(head, new THREE.SphereGeometry(0.04, 12, 10), mBlush, s * 0.14, 0.15, -0.2, 1.4, 0.75, 0.35);
-    add(head, rbox(0.075, 0.018, 0.02, 0.008, 1), mHair, s * 0.088, 0.288, -0.218).rotation.z = s * -0.12;
-  }
-  add(head, new THREE.TorusGeometry(0.038, 0.009, 6, 16, Math.PI), mEye, 0, 0.135, -0.232).rotation.z = Math.PI;      // smile
-  // hats (the face looks toward -z); one shows at a time
-  const hats = {}, hat = name => { const g = new THREE.Group(); g.visible = false; head.add(g); hats[name] = g; return g; };
-  const dome = new THREE.SphereGeometry(0.268, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  { const g = hat('beanie'), knit = M('#c4552e', 0.95), rim = M('#9e3f22', 0.95);
-    add(g, dome, knit, 0, 0.25, 0.01, 1, 1.08, 1);
-    add(g, new THREE.TorusGeometry(0.262, 0.045, 10, 32), rim, 0, 0.27, 0.01).rotation.x = Math.PI / 2;
-    add(g, new THREE.SphereGeometry(0.075, 14, 10), M('#f3ecdc', 1), 0, 0.55, 0.01); }
-  { const g = hat('cap'), blue = M('#2f6fb5', 0.7);
-    add(g, dome, blue, 0, 0.26, 0.01, 1, 0.92, 1);
-    add(g, new THREE.CylinderGeometry(0.19, 0.19, 0.025, 28), M('#24406e', 0.7), 0, 0.27, -0.25, 1, 1, 1.15);
-    add(g, new THREE.SphereGeometry(0.03, 10, 8), blue, 0, 0.51, 0.01); }
-  { const g = hat('santa'), red = M('#d8382c', 0.85), white = M('#fbf8f2', 1);
-    add(g, new THREE.TorusGeometry(0.255, 0.06, 12, 32), white, 0, 0.29, 0.02).rotation.x = Math.PI / 2;
-    const tip = new THREE.Group(); tip.position.set(0, 0.3, 0.03); tip.rotation.x = 0.55; g.add(tip);
-    add(tip, new THREE.ConeGeometry(0.25, 0.48, 28), red, 0, 0.24, 0);
-    add(tip, new THREE.SphereGeometry(0.07, 14, 10), white, 0, 0.5, 0); }
-  { const g = hat('phones'), band = M('#1f2226', 0.5), cup = M('#e2453a', 0.4);
-    add(g, new THREE.TorusGeometry(0.275, 0.028, 10, 36, Math.PI), band, 0, 0.22, 0.02);
-    for (const s of [-1, 1]) { const c = add(g, new THREE.CylinderGeometry(0.09, 0.09, 0.07, 22), cup, s * 0.272, 0.2, 0.02); c.rotation.z = Math.PI / 2; } }
-  { const g = hat('crown'), gold = M('#e7b92f', 0.3, { metalness: 0.75 });
-    add(g, new THREE.CylinderGeometry(0.17, 0.155, 0.13, 24, 1, true), gold, 0, 0.47, 0.03).material.side = THREE.DoubleSide;
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(g, new THREE.ConeGeometry(0.035, 0.1, 10), gold, Math.sin(a) * 0.165, 0.58, 0.03 + Math.cos(a) * 0.165); }
-    add(g, new THREE.SphereGeometry(0.028, 10, 8), M('#d8382c', 0.2), 0, 0.47, -0.135); }
-  const arms = [], legs = [];
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * 0.29, 0.5, 0); torso.add(sh);
-    add(sh, new THREE.CapsuleGeometry(0.075, 0.16, 6, 14), mHood, 0, -0.13, 0);
-    const el = new THREE.Group(); el.position.y = -0.28; sh.add(el);
-    add(el, new THREE.CapsuleGeometry(0.068, 0.13, 6, 14), mHood, 0, -0.1, 0);
-    add(el, new THREE.SphereGeometry(0.072, 14, 10), mSkin, 0, -0.23, 0);
-    arms.push({ s, sh, el });
-    const hip = new THREE.Group(); hip.position.set(s * 0.11, -0.02, 0); hips.add(hip);
-    add(hip, new THREE.CapsuleGeometry(0.088, 0.24, 6, 14), mPants, 0, -0.2, 0);
-    const knee = new THREE.Group(); knee.position.y = -0.41; hip.add(knee);
-    add(knee, new THREE.CapsuleGeometry(0.078, 0.22, 6, 14), mPants, 0, -0.18, 0);
-    const foot = new THREE.Group(); foot.position.y = -0.38; knee.add(foot);
-    add(foot, rbox(0.16, 0.12, 0.3, 0.055, 3), mShoe, 0, 0, -0.05);
-    add(foot, rbox(0.165, 0.04, 0.31, 0.018, 1), mSole, 0, -0.058, -0.05);
-    legs.push({ s, hip, knee, foot });
-  }
-  const blob = canvasTex(128, 128, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(50,34,12,.55)'); g.addColorStop(0.55, 'rgba(50,34,12,.22)'); g.addColorStop(1, 'rgba(50,34,12,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, opacity: 0.6, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
-  const R = { root, body, hips, torso, head, arms, legs, shadow, run: 0, air: 0, sl: 0, sq: 0,
-    mats: { hood: mHood, hoodD: mHoodD, pack: mPack, packD: mPackD }, hats, tuft, rocket, flames };
-  return R;
-}
-const R = makeRunner(); scene.add(R.root, R.shadow);
+const canSwap = () => S.mode === 'idle' || S.mode === 'over';
+import(assetUrl('runner-code') || './wr/runner.js').then(m => {
+  RM = m; if (!m.CHARACTERS[CHAR]) CHAR = m.DEFAULT_CHARACTER; CHAR_OK = CHAR;
+  return m.loadRunner({ character: CHAR });
+}).then(n => { if (!RUN.ready || canSwap()) useRunner(n); else RUN.late = n; },
+  () => { if (!RUN.ready) useRunner(makeSimpleRunner()); });
+setTimeout(() => { if (!RUN.ready) useRunner(makeSimpleRunner()); }, 10000);
+loadPack(assetUrl('city'), { gz: assetUrl('city-gz') }).then(worldFrom, () => worldFrom(null));
+setTimeout(() => { if (!WORLD.ready && !WORLD.busy) worldFrom(null); }, 10000);
 
 /* ------------------------------------------------------------ gates */
-const postMat = new THREE.MeshStandardMaterial({ color: C.ink, roughness: 0.45, metalness: 0.1 });
+const postMat = new THREE.MeshLambertMaterial({ color: C.ink });
 const postGeo = (() => {
   const parts = [];
   for (const g of [-1, 0, 1]) {
-    for (const s of [-1, 1]) parts.push({ g: rbox(0.12, 3.15, 0.12, 0.05, 2), m: M4(g * LANE + s * 1.06, 1.575, 0), c: '#ffffff' });
-    parts.push({ g: rbox(2.26, 0.12, 0.16, 0.05, 2), m: M4(g * LANE, 3.15, 0), c: '#ffffff' });
-    for (const s of [-1, 1]) parts.push({ g: new THREE.CylinderGeometry(0.16, 0.2, 0.1, 16), m: M4(g * LANE + s * 1.06, 0.05, 0), c: '#ffffff' });
+    for (const s of [-1, 1]) parts.push({ g: new THREE.BoxGeometry(0.12, 3.15, 0.12), m: M4(g * LANE + s * 1.06, 1.575, 0), c: '#ffffff' });
+    parts.push({ g: new THREE.BoxGeometry(2.26, 0.12, 0.16), m: M4(g * LANE, 3.15, 0), c: '#ffffff' });
+    for (const s of [-1, 1]) parts.push({ g: new THREE.CylinderGeometry(0.16, 0.2, 0.1, 8), m: M4(g * LANE + s * 1.06, 0.05, 0), c: '#ffffff' });
   }
   return merge(parts);
 })();
-const cardGeo = rbox(2.04, 1.02, 0.08, 0.06, 3), faceGeo = new THREE.PlaneGeometry(1.96, 0.94);
-let fontReady = false;
+// A word card: one flat shape with rounded corners. The picture of the word covers the front; the back and the edge
+// take their colour from the picture's plain border.
+const cardGeo = (() => {
+  const w = 2.04, h = 1.02, d = 0.08, r = 0.07, n = 4, ring = [];
+  for (const [cx, cy, a0] of [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 1], [-w / 2 + r, -h / 2 + r, 2], [w / 2 - r, -h / 2 + r, 3]])
+    for (let k = 0; k <= n; k++) { const a = (a0 + k / n) * Math.PI / 2; ring.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  const P = [], N = [], U = [], I = [], N0 = ring.length;
+  const v = (x, y, z, nx, ny, nz, u, t) => { P.push(x, y, z); N.push(nx, ny, nz); U.push(u, t); return P.length / 3 - 1; };
+  const f0 = v(0, 0, d / 2, 0, 0, 1, 0.5, 0.5); for (const [x, y] of ring) v(x, y, d / 2, 0, 0, 1, x / w + 0.5, y / h + 0.5);
+  for (let k = 0; k < N0; k++) I.push(f0, f0 + 1 + k, f0 + 1 + (k + 1) % N0);
+  const b0 = v(0, 0, -d / 2, 0, 0, -1, 0.5, 0.012); for (const [x, y] of ring) v(x, y, -d / 2, 0, 0, -1, 0.5, 0.012);
+  for (let k = 0; k < N0; k++) I.push(b0, b0 + 1 + (k + 1) % N0, b0 + 1 + k);
+  for (let k = 0; k < N0; k++) {
+    const [x0, y0] = ring[k], [x1, y1] = ring[(k + 1) % N0], l = Math.hypot(y1 - y0, x0 - x1) || 1, nx = (y1 - y0) / l, ny = (x0 - x1) / l;
+    const a = v(x0, y0, d / 2, nx, ny, 0, 0.5, 0.012), b = v(x1, y1, d / 2, nx, ny, 0, 0.5, 0.012), c = v(x1, y1, -d / 2, nx, ny, 0, 0.5, 0.012), e = v(x0, y0, -d / 2, nx, ny, 0, 0.5, 0.012);
+    I.push(a, e, c, a, c, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  return g;
+})();
+const GLOW = 0.42, CARD = new THREE.Color('#ffffff'), CARD_ON = new THREE.Color('#d6f5e4');   // a card's own light; its colour, and when the runner is heading for it
+const CARD_RIGHT = new THREE.Color('#c9f2da'), CARD_WRONG = new THREE.Color('#f6b9ad'), CARD_SHOW = new THREE.Color('#bfeed3');
+const CARD_W = 512, CARD_H = 256, CARD_FONT = 'px Geist, system-ui, sans-serif';
+// The word on a card. Short words are not allowed to get huge and long words are drawn a little narrower rather than
+// tiny, so the three cards of a row read alike. The word is measured once; its size follows from that one width.
 function drawWord(gate, word) {
-  const x = gate.cv.getContext('2d'), w = gate.cv.width, h = gate.cv.height;
-  x.clearRect(0, 0, w, h);
+  const x = gate.cx, w = CARD_W, h = CARD_H;
   x.fillStyle = '#fffdf8'; x.fillRect(0, 0, w, h);
-  x.strokeStyle = '#0f5c3e'; x.lineWidth = 6; x.beginPath(); x.roundRect(14, 14, w - 28, h - 28, 28); x.stroke();
-  let fs = 150; x.font = '600 ' + fs + 'px Geist, system-ui, sans-serif';
-  while (x.measureText(word).width > w - 80 && fs > 40) { fs -= 4; x.font = '600 ' + fs + 'px Geist, system-ui, sans-serif'; }
-  x.font = '700 ' + fs + 'px Geist, system-ui, sans-serif'; x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, w / 2, h / 2 + 6);
+  x.strokeStyle = '#0f5c3e'; x.lineWidth = 5; x.beginPath(); x.roundRect(11, 11, w - 22, h - 22, 22); x.stroke();
+  x.font = '700 100' + CARD_FONT;
+  const fit = w * 0.84 / (x.measureText(word).width || 1) * 100;       // the size at which the word fills the card, with room left and right
+  let fs = Math.min(94, fit), squeeze = 1;
+  if (fit < 72) { fs = Math.min(72, fit / 0.8); squeeze = fit / fs; }
+  x.save(); x.translate(w / 2, h / 2 + 5); x.scale(squeeze, 1);
+  x.font = '700 ' + Math.round(fs) + CARD_FONT; x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, 0, 0);
+  x.restore();
   gate.tex.needsUpdate = true;
 }
+// Cards waiting for their word. In a run one card is drawn per frame (a new row stands far away in the haze, so there
+// is time): three cards drawn and sent to the graphics card in one frame was the longest frame of the whole run.
+const cardQ = [];
+function drawCards(all) { while (cardQ.length) { const g = cardQ.shift(); drawWord(g, g.word.w); if (!all) return; } }
 function makeRow() {
   const row = new THREE.Group(), posts = new THREE.Mesh(postGeo, postMat); posts.castShadow = true; row.add(posts);
   row.userData.gates = [-1, 0, 1].map(g => {
     const pivot = new THREE.Group(); pivot.position.set(g * LANE, 3.06, 0); row.add(pivot);
-    const cardMat = new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.6, emissive: '#000000' });
-    const card = new THREE.Mesh(cardGeo, cardMat); card.position.y = -0.6; card.castShadow = true; pivot.add(card);
-    const cv = document.createElement('canvas'); cv.width = 640; cv.height = 307;
+    const cv = document.createElement('canvas'); cv.width = CARD_W; cv.height = CARD_H;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = ANISO;
-    const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.32 });
-    const face = new THREE.Mesh(faceGeo, faceMat); face.position.set(0, -0.6, 0.045); pivot.add(face);
-    return { pivot, card, cardMat, faceMat, cv, tex, word: null, t: -1, kind: '' };
+    // the card lights itself a little, so the word reads the same in sun and in shade
+    const cardMat = new THREE.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: GLOW });
+    const card = new THREE.Mesh(cardGeo, cardMat); card.position.y = -0.6; card.castShadow = true; pivot.add(card);
+    return { pivot, card, cardMat, cv, cx: cv.getContext('2d'), tex, word: null, t: -1, kind: '' };
   });
   scene.add(row); return row;
 }
 const rows = [makeRow(), makeRow(), makeRow()];
-const marker = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 24), new THREE.MeshStandardMaterial({ color: '#16a06a', roughness: 0.35, emissive: '#0f5c3e', emissiveIntensity: 0.6 }));
+const marker = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.36, 12), new THREE.MeshStandardMaterial({ color: '#16a06a', roughness: 0.35, emissive: '#0f5c3e', emissiveIntensity: 0.6 }));
 marker.rotation.x = Math.PI; marker.castShadow = true; marker.visible = false; scene.add(marker);
 
 /* ------------------------------------------------------------ coins and confetti */
-const coinGeo = merge([{ g: new THREE.CylinderGeometry(0.3, 0.3, 0.07, 32), m: M4(0, 0, 0, Math.PI / 2), c: '#fff' },
-  { g: new THREE.CylinderGeometry(0.2, 0.2, 0.1, 32), m: M4(0, 0, 0, Math.PI / 2), c: '#fff' }]);
-const coinMat = new THREE.MeshStandardMaterial({ color: '#f3c234', metalness: 0.85, roughness: 0.28, emissive: '#5a3c00', emissiveIntensity: 0.25 });
+// Many copies of one model drawn in one go. The game keeps a light handle for each copy (where it is, how it is
+// turned, whether it shows); once a frame the handles that show are written out with put().
+const BATCHES = [];
+function makeBatch(geo, mat, max, shadow) {
+  const m = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.frustumCulled = false; m.castShadow = !!shadow; scene.add(m); BATCHES.push(m); return m;
+}
+function put(batch, o) { o.updateMatrix(); batch.setMatrixAt(batch.count++, o.matrix); }
+// a coin: a bright yellow rim, a paler face with a small raised dot, and a warm light of its own
+const coinGeo = merge([{ g: new THREE.CylinderGeometry(0.32, 0.32, 0.07, 14), m: M4(0, 0, 0, Math.PI / 2), c: '#ffb81c' }].concat(...[1, -1].map(s => [
+  { g: new THREE.CircleGeometry(0.235, 12), m: M4(0, 0, s * 0.05, 0, s > 0 ? 0 : Math.PI), c: '#ffe27a' }, { g: new THREE.CircleGeometry(0.1, 8), m: M4(0, 0, s * 0.065, 0, s > 0 ? 0 : Math.PI), c: '#fff3b8' }])));
+const coinMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.3, emissive: '#e08a00', emissiveIntensity: 0.6 });
+const coinBatch = makeBatch(coinGeo, coinMat, 90, false);
 const coins = [];
-for (let i = 0; i < 90; i++) { const c = new THREE.Mesh(coinGeo, coinMat); c.castShadow = true; c.visible = false; c.userData = { on: false, t: -1 }; scene.add(c); coins.push(c); }
+for (let i = 0; i < 90; i++) { const c = new THREE.Object3D(); c.visible = false; c.userData = { on: false, t: -1 }; coins.push(c); }
 const CONF = 220, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), CONF);
-conf.frustumCulled = false; scene.add(conf);
+conf.frustumCulled = false; conf.visible = false; scene.add(conf);
 const cp = []; const dummy = new THREE.Object3D(), tmpC = new THREE.Color();
-for (let i = 0; i < CONF; i++) { cp.push({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3() }); conf.setColorAt(i, tmpC.set(BOOKS[i % BOOKS.length])); }
+for (let i = 0; i < CONF; i++) { cp.push({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3() }); conf.setColorAt(i, tmpC.set(PARTY[i % PARTY.length])); }
 function burst(x, y, z, n, colors) {
   let k = 0;
   for (let i = 0; i < CONF && k < n; i++) {
     const q = cp[i]; if (q.life > 0) continue;
-    q.life = 1.4 + Math.random() * 0.6; q.p.set(x + (Math.random() - 0.5) * 1.6, y + Math.random() * 0.6, z);
-    q.v.set((Math.random() - 0.5) * 6, 2.5 + Math.random() * 5, -S.speed * (1.05 + Math.random() * 0.25));
+    q.life = 1.4 + Math.random() * 0.6; q.p.set(x + (Math.random() - 0.5) * 2.6, y + Math.random() * 0.8, z);
+    q.v.set((Math.random() - 0.5) * 8, 2.5 + Math.random() * 5, -S.speed * (1.05 + Math.random() * 0.25));
     q.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.w.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
     if (colors) conf.setColorAt(i, tmpC.set(colors[k % colors.length]));
     k++;
   }
-  conf.instanceColor.needsUpdate = true;
+  conf.instanceColor.needsUpdate = true; conf.userData.live = true; conf.visible = true;
 }
 
 /* ------------------------------------------------------------ dust, sparkles and speed lines */
-const PUFF = 90, puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), PUFF);
-puffs.frustumCulled = false; scene.add(puffs);
-const pp = []; for (let i = 0; i < PUFF; i++) { pp.push({ life: 0, max: 1, s: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 }); puffs.setColorAt(i, tmpC.set('#efe3c8')); }
-function puff(x, y, z, n, o = {}) {
-  let k = 0;
+// Dust and sparkles are soft round dots that always face the camera: pale, see-through, quick to grow and gone in
+// a third of a second. They travel along with the runner and fall back slowly, so none of them reaches the camera.
+const softDot = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+})();
+const DUST = '#d9dce6';
+const PUFF = 90, puffs = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: softDot, transparent: true, opacity: 0.5, depthWrite: false }), PUFF);
+puffs.frustumCulled = false; puffs.renderOrder = 2; puffs.visible = false; scene.add(puffs);
+const pp = []; for (let i = 0; i < PUFF; i++) { pp.push({ life: 0, max: 1, s: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0 }); puffs.setColorAt(i, tmpC.set(DUST)); }
+function puff(x, y, z, n, o) {
+  let k = 0; const life = o.life || 0.34, size = o.size || 1, spread = o.spread || 0.6, speed = o.speed || 1.6, up = o.up || 0.8;
   for (let i = 0; i < PUFF && k < n; i++) {
     const q = pp[i]; if (q.life > 0) continue;
-    q.max = q.life = (o.life || 0.55) * (0.7 + Math.random() * 0.6); q.s = (o.size || 1) * (0.7 + Math.random() * 0.7); q.g = o.gravity || 0;
-    q.p.set(x + (Math.random() - 0.5) * (o.spread || 0.6), y + Math.random() * 0.1, z + (Math.random() - 0.5) * 0.4);
-    const a = Math.random() * Math.PI * 2, sp = (o.speed || 1.6) * (0.5 + Math.random());
-    q.v.set(Math.cos(a) * sp, (o.up || 0.8) * (0.5 + Math.random()), Math.sin(a) * sp * 0.5 + (o.vz || 0));
-    puffs.setColorAt(i, tmpC.set(o.color || '#efe3c8')); k++;
+    q.max = q.life = life * (0.7 + Math.random() * 0.6); q.s = size * (0.7 + Math.random() * 0.7); q.g = o.gravity || 0;
+    q.p.set(x + (Math.random() - 0.5) * spread, y + Math.random() * 0.1, z + (Math.random() - 0.5) * 0.4);
+    const a = Math.random() * Math.PI * 2, sp = speed * (0.5 + Math.random());
+    q.v.set(Math.cos(a) * sp, up * (0.5 + Math.random()), Math.sin(a) * sp * 0.4 - S.speed * 0.8);
+    puffs.setColorAt(i, tmpC.set(o.color || DUST)); k++;
   }
-  puffs.instanceColor.needsUpdate = true;
+  puffs.instanceColor.needsUpdate = true; puffs.userData.live = true; puffs.visible = true;
 }
+const P_LAND = { speed: 2.2, up: 0.5, size: 1.1 }, P_SLIDE = { speed: 0.7, up: 0.35, size: 0.8, life: 0.26 }, P_HIT = { speed: 3, up: 1.4, size: 1.5, life: 0.42, spread: 1.6 },
+  P_SHIELD = { color: '#8cc8ff', size: 1.1, speed: 3.4, up: 2, life: 0.4 }, P_COIN = { color: '#ffe27a', size: 0.55, speed: 2.4, up: 2.2, life: 0.3 },
+  P_HEART = { color: '#ff8f82', size: 0.9, speed: 2.6, up: 2.4, life: 0.4 }, P_PW = { magnet: { color: '#ff8a7a', size: 0.85, speed: 2.8, up: 2.4, life: 0.4 },
+    shield: { color: '#8cc8ff', size: 0.85, speed: 2.8, up: 2.4, life: 0.4 }, think: { color: '#b9a6ff', size: 0.85, speed: 2.8, up: 2.4, life: 0.4 } };
 const LINES = 36, lines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 3), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false }), LINES);
 lines.frustumCulled = false; scene.add(lines);
 const lp = []; for (let i = 0; i < LINES; i++) lp.push(new THREE.Vector3(1e4, 0, 0));
 
 /* ------------------------------------------------------------ obstacles and the heart pickup */
-// low: a fallen book (jump over), bar: a ruler with a hanging note (slide under), tall: a tower of books (change lanes)
-const OBH = { low: 0.5, bar: 0.18, tall: 0.85 };                       // half-depth of each obstacle along the road
-const obGeos = { low: [], bar: [], tall: [] };
-seed = 777;
-for (const c of ['#c4552e', '#2f6fb5', '#7b5ea7']) {
-  const p = []; book(p, 0, 0, 0, 2.1, 0.56, 0.95, 0, c);
-  p.push({ g: rbox(0.07, 0.44, 0.012, 0.004, 1), m: M4(0.55, 0.3, 0.484), c: '#e7c15a' });       // bookmark ribbon
-  obGeos.low.push(merge(p));
-}
-for (const note of ['#f4a7b9', '#f7e27c']) {
-  const p = [];
-  for (const s of [-1, 1]) {
-    p.push({ g: new THREE.CylinderGeometry(0.12, 0.12, 0.22, 16), m: M4(s * 1.12, 0.11, 0), c: '#ec8f9e' });
-    p.push({ g: new THREE.CylinderGeometry(0.125, 0.125, 0.14, 16), m: M4(s * 1.12, 0.29, 0), c: '#c9c5ba' });
-    p.push({ g: new THREE.CylinderGeometry(0.12, 0.12, 2.3, 6), m: M4(s * 1.12, 1.51, 0, 0, Math.PI / 6), c: '#f2c230' });
-    p.push({ g: new THREE.ConeGeometry(0.12, 0.4, 6), m: M4(s * 1.12, 2.86, 0, 0, Math.PI / 6), c: '#f0d2a4' });
-    p.push({ g: new THREE.ConeGeometry(0.04, 0.13, 6), m: M4(s * 1.12, 3.0, 0, 0, Math.PI / 6), c: '#3a3a3a' });
+// low: a road barrier, boxes or a planter (jump over); bar: a barrier arm or a hanging board (slide under);
+// tall: a tram, a stack of boxes or a big goods box (change lanes). The models are made in js/wr/city.js.
+// Every look is drawn as one batch. Each obstacle on the road is a handle: its spot, and in userData its kind,
+// its look, and how far it reaches along the road: hz toward the runner coming up to it, hb on the far side.
+// A tram or a goods box is long, but its nose stands where a tall obstacle always began, so the time to get out
+// of its lane is the same as ever; its length lies behind the nose.
+const nothing = new THREE.BufferGeometry();
+for (const k of ['position', 'normal', 'color']) nothing.setAttribute(k, new THREE.Float32BufferAttribute(9, 3));
+const OBS = [], OB_BATCH = [], POOL = { low: 8, bar: 8, tall: 7 };
+for (const kind of ['low', 'bar', 'tall']) OBSTACLES[kind].forEach((def, vi) => {
+  const mesh = makeBatch(nothing, CITY.obMat, POOL[kind], true); OB_BATCH.push({ mesh, kind, vi });
+  const hb = def.hb == null ? def.hz : def.hb;
+  for (let i = 0; i < POOL[kind]; i++) {
+    const o = new THREE.Object3D(); o.visible = false;
+    o.userData = { kind, vi, hz: def.hz, hb, oz: (def.hz - hb) / 2, heavy: !!def.heavy, sw: def.w, sd: def.d, batch: mesh, on: false, k: -1, hit: false, side: false, v: new THREE.Vector3(), w: new THREE.Vector3() }; OBS.push(o);
   }
-  p.push({ g: rbox(2.5, 0.28, 0.1, 0.03, 2), m: M4(0, 1.32, 0), c: '#efc867' });                  // the ruler
-  for (let i = 0; i <= 24; i++) { const h = i % 5 ? 0.07 : 0.13; p.push({ g: new THREE.BoxGeometry(0.014, h, 0.012), m: M4(-1.2 + i * 0.1, 1.46 - h / 2, 0.052), c: '#5b4a2a' }); }
-  p.push({ g: rbox(2.04, 1.06, 0.04, 0.03, 2), m: M4(0, 2.03, -0.02, 0, 0, 0.015), c: note });     // the note hanging above it
-  p.push({ g: rbox(0.5, 0.13, 0.05, 0.02, 1), m: M4(0, 2.55, 0.01, 0, 0, -0.04), c: '#f7f3ea' });
-  const arrow = note === '#f4a7b9' ? '#b8476a' : '#a07d12';
-  p.push({ g: rbox(0.13, 0.46, 0.02, 0.03, 1), m: M4(0, 2.12, 0.012), c: arrow });
-  p.push({ g: rbox(0.13, 0.4, 0.02, 0.03, 1), m: M4(-0.11, 1.9, 0.012, 0, 0, 0.8), c: arrow });
-  p.push({ g: rbox(0.13, 0.4, 0.02, 0.03, 1), m: M4(0.11, 1.9, 0.012, 0, 0, -0.8), c: arrow });
-  obGeos.bar.push(merge(p));
-}
-for (let v = 0; v < 3; v++) {
-  const p = []; let y = 0;
-  for (let i = 0; i < 5; i++) { const h = srand(0.46, 0.6); book(p, srand(-0.08, 0.08), y, srand(-0.08, 0.08), srand(1.95, 2.2), h, srand(1.4, 1.7), srand(-0.14, 0.14) + (i % 2 ? Math.PI : 0), spick(['#2f6fb5', '#0f5c3e', '#3a8f8a', '#2b3a55', '#7b5ea7', '#c4552e'])); y += h; }
-  obGeos.tall.push(merge(p));
-}
-const OBS = [];
-for (const [kind, n] of [['low', 14], ['bar', 10], ['tall', 14]]) for (let i = 0; i < n; i++) {
-  const m = new THREE.Mesh(obGeos[kind][i % obGeos[kind].length], sceneryMat); m.castShadow = m.receiveShadow = true; m.visible = false;
-  m.userData = { kind, on: false, k: -1, hit: false, v: new THREE.Vector3(), w: new THREE.Vector3() }; scene.add(m); OBS.push(m);
-}
+});
+// a soft dark patch on the road under every obstacle (and, without the shadow picture, under every row of gates)
+const blobBatch = (() => {
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  return makeBatch(geo, new THREE.MeshBasicMaterial({ map: softDot, color: '#1a2030', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), OBS.length + 12, false);
+})();
 function spawnOb(kind, lane, z) {
-  const m = OBS.find(o => o.userData.kind === kind && !o.userData.on); if (!m) return;
-  m.position.set((lane - 1) * LANE, 0, z); m.rotation.set(0, kind === 'low' ? (Math.random() - 0.5) * 0.14 + (Math.random() < 0.5 ? Math.PI : 0) : 0, 0);
-  m.visible = true; Object.assign(m.userData, { on: true, k: -1, hit: false });
+  // which look: fixed by the spot on the road, so on Today's Run everyone meets the same obstacle there
+  const n = OBSTACLES[kind].length, vi = (((Math.round(-z * 2) * 7 + lane * 5) % n) + n) % n;
+  let m = null;
+  for (let i = 0; i < OBS.length; i++) { const u = OBS[i].userData; if (u.kind === kind && !u.on && (u.vi === vi || !m)) { m = OBS[i]; if (u.vi === vi) break; } }
+  if (!m) return;
+  m.position.set((lane - 1) * LANE, 0, z); m.rotation.set(0, kind === 'low' ? (Math.random() - 0.5) * 0.14 + (Math.random() < 0.5 ? Math.PI : 0) : 0, 0); m.scale.setScalar(1);
+  const u = m.userData; m.visible = true; u.on = true; u.k = -1; u.hit = false; u.side = false;
 }
 const heartP = (() => {
   const h = new THREE.Shape();
@@ -501,35 +407,31 @@ const heartP = (() => {
   m.castShadow = true; m.visible = false; m.userData = { on: false, t: -1 }; scene.add(m); return m;
 })();
 function placeHeart(lane, z) { heartP.position.set((lane - 1) * LANE, 1.15, z); heartP.visible = true; heartP.scale.setScalar(1); Object.assign(heartP.userData, { on: true, t: -1 }); }
-// power-ups: a magnet pulls coins in for 10 seconds, a book shield takes one hit, think time slows the next gate down
-const PW_KINDS = ['magnet', 'shield', 'think'];
+// power-ups: a magnet pulls coins in for 10 seconds, a shield takes one hit, think time slows the next gate down
+const PW_KINDS = ['magnet', 'shield', 'think'], PW_SIZE = 1.3;
 const PW = (() => {
-  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.4 }, o));
-  const add = (g, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  const out = {}, glowGeo = new THREE.TorusGeometry(0.62, 0.035, 8, 40);
-  const make = (kind, glow, build) => {
-    const g = new THREE.Group(); build(g);
-    add(g, glowGeo, new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.55 }));
+  // each power-up is one painted model and a ring of light around it: two draws, whatever it is made of
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12 });
+  const out = {}, glowGeo = new THREE.TorusGeometry(0.62, 0.035, 6, 32);
+  const part = (g, c, x = 0, y = 0, z = 0, rx = 0) => ({ g, c, m: M4(x, y, z, rx) });
+  const make = (kind, glow, parts) => {
+    const g = new THREE.Group(), body = new THREE.Mesh(merge(parts), mat); body.castShadow = true;
+    g.add(body, new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.55 })));
     g.visible = false; g.userData = { kind, on: false, t: -1 }; scene.add(g); out[kind] = g;
   };
-  make('magnet', '#ff8a7a', g => {
-    const red = M('#d8382c', { roughness: 0.35 }), steel = M('#dfe3e8', { metalness: 0.7, roughness: 0.25 });
-    add(g, new THREE.TorusGeometry(0.24, 0.1, 14, 28, Math.PI), red, 0, 0.06, 0);
-    for (const s of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.1, 0.1, 0.2, 18), red, s * 0.24, -0.04, 0); add(g, new THREE.CylinderGeometry(0.1, 0.1, 0.13, 18), steel, s * 0.24, -0.2, 0); }
-  });
-  make('shield', '#8cc8ff', g => {
-    add(g, rbox(0.56, 0.74, 0.16, 0.04, 2), M('#2f6fb5', { roughness: 0.5 }));
-    add(g, rbox(0.5, 0.68, 0.12, 0.02, 1), M('#f3ecdc', { roughness: 0.9 }), 0.035, 0, 0);
-    add(g, new THREE.CylinderGeometry(0.13, 0.13, 0.03, 24), M('#e7c15a', { metalness: 0.6, roughness: 0.3 }), 0, 0.04, -0.09).rotation.x = Math.PI / 2;
-  });
-  make('think', '#b9a6ff', g => {
-    const wood = M('#8a5a2b', { roughness: 0.7 }), glass = M('#cfe9f5', { transparent: true, opacity: 0.55, roughness: 0.1 }), sand = M('#e7c15a', { roughness: 0.8 });
-    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.24, 0.24, 0.06, 20), wood, 0, s * 0.33, 0);
-    add(g, new THREE.ConeGeometry(0.2, 0.3, 20), glass, 0, 0.15, 0).rotation.x = Math.PI;
-    add(g, new THREE.ConeGeometry(0.2, 0.3, 20), glass, 0, -0.15, 0);
-    add(g, new THREE.ConeGeometry(0.15, 0.13, 20), sand, 0, -0.235, 0);
-    for (const s of [-1, 1]) add(g, new THREE.CylinderGeometry(0.025, 0.025, 0.66, 8), wood, s * 0.2, 0, 0.04);
-  });
+  const red = '#d8382c', steel = '#dfe3e8', wood = '#8a5a2b';
+  make('magnet', '#ff8a7a', [part(new THREE.TorusGeometry(0.24, 0.1, 10, 20, Math.PI), red, 0, 0.06, 0)].concat(...[-1, 1].map(s =>
+    [part(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 14), red, s * 0.24, -0.04, 0), part(new THREE.CylinderGeometry(0.1, 0.1, 0.13, 14), steel, s * 0.24, -0.2, 0)])));
+  const shieldGeo = (k, depth) => {                    // a shield: flat on top, round shoulders, a point at the bottom
+    const s = new THREE.Shape(); s.moveTo(0, -0.44 * k); s.bezierCurveTo(-0.2 * k, -0.34 * k, -0.36 * k, -0.16 * k, -0.36 * k, 0.1 * k); s.lineTo(-0.36 * k, 0.3 * k);
+    s.quadraticCurveTo(-0.18 * k, 0.4 * k, 0, 0.34 * k); s.quadraticCurveTo(0.18 * k, 0.4 * k, 0.36 * k, 0.3 * k); s.lineTo(0.36 * k, 0.1 * k); s.bezierCurveTo(0.36 * k, -0.16 * k, 0.2 * k, -0.34 * k, 0, -0.44 * k);
+    const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, -depth / 2); return g;
+  };
+  make('shield', '#8cc8ff', [part(shieldGeo(1, 0.1), '#2f6fb5'), part(shieldGeo(0.74, 0.17), '#8cc8ff'),
+    part(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 5), '#ffe27a', 0, 0, 0, Math.PI / 2)]);
+  make('think', '#b9a6ff', [-1, 1].map(s => part(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 18), wood, 0, s * 0.33, 0)).concat(
+    [part(new THREE.ConeGeometry(0.2, 0.3, 18), '#cfe9f5', 0, 0.15, 0, Math.PI), part(new THREE.ConeGeometry(0.2, 0.3, 18), '#e7c15a', 0, -0.15, 0)],
+    [-1, 1].map(s => part(new THREE.CylinderGeometry(0.025, 0.025, 0.66, 6), wood, s * 0.2, 0, 0.04))));
   return out;
 })();
 const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshStandardMaterial({ color: '#a8d6ff', transparent: true, opacity: 0.17, roughness: 0.15,
@@ -537,10 +439,10 @@ const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.Mes
 bubble.visible = false; scene.add(bubble);
 function placePw(kind, lane, z) {
   const p = PW[kind]; if (!p || p.userData.on) return false;
-  p.position.set((lane - 1) * LANE, 1.15, z); p.visible = true; p.scale.setScalar(1); Object.assign(p.userData, { on: true, t: -1 }); return true;
+  p.position.set((lane - 1) * LANE, 1.2, z); p.visible = true; p.scale.setScalar(PW_SIZE); p.userData.on = true; p.userData.t = -1; return true;
 }
-function freeCoin() { return coins.find(c => !c.userData.on); }
-function coinAt(x, y, z) { const c = freeCoin(); if (!c) return; c.position.set(x, y, z); c.visible = true; c.scale.setScalar(1); Object.assign(c.userData, { on: true, t: -1, y0: y }); }
+function freeCoin() { for (let i = 0; i < coins.length; i++) if (!coins[i].userData.on) return coins[i]; return null; }
+function coinAt(x, y, z) { const c = freeCoin(); if (!c) return; c.position.set(x, y, z); c.visible = true; c.scale.setScalar(1); const u = c.userData; u.on = true; u.t = -1; u.y0 = y; }
 function coinLine(lane, z0, n) { for (let k = 0; k < n; k++) coinAt((lane - 1) * LANE, 0.95, z0 - k * 2.4); }
 function coinArc(lane, z) { for (let k = -2; k <= 2; k++) coinAt((lane - 1) * LANE, 0.95 + 1.3 * (1 - (k / 2.5) ** 2), z - k * 1.5); }
 // One stretch of road between two gate rows: a few waves of obstacles (always with a way through), coins, now and then
@@ -573,10 +475,15 @@ function buildSection(z0, z1) {
 /* ------------------------------------------------------------ sound (Web Audio, no files) */
 const SKEY = 'isatprep:vocab:sound'; let actx = null;
 const soundOn = () => get(SKEY) !== 'off';
+// The sound engine is set up a moment after the page opens and woken by the first touch or key, so the tap on Run
+// does not have to wait for it.
+function audio() { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
+setTimeout(() => { try { if (soundOn() && !actx) actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }, 1200);
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { try { if (actx && actx.state === 'suspended') actx.resume(); } catch (e) { } }, { capture: true, passive: true });
 function tone(f, d, type, vol, when, slide) {
   if (!soundOn()) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    audio();
     const t = actx.currentTime + (when || 0), o = actx.createOscillator(), g = actx.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.07, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -586,7 +493,7 @@ function tone(f, d, type, vol, when, slide) {
 function noise(d, f0, f1, vol, type) {
   if (!soundOn()) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+    audio();
     if (!noise.buf) { const b = actx.createBuffer(1, actx.sampleRate, actx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; noise.buf = b; }
     const t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
     src.buffer = noise.buf; f.type = type || 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
@@ -654,8 +561,8 @@ function placeRow(row, z) {
   Object.assign(row.userData, { z, answer: r.answer, target: r.target, again: !!r.again, done: false, sink: -1, id: ++rowId }); row.position.y = 0;
   row.userData.gates.forEach((g, k) => {
     g.word = r.words[k]; g.t = -1; g.kind = ''; g.hl = 0;
-    g.pivot.rotation.set(0, 0, 0); g.pivot.position.y = 3.06; g.pivot.scale.setScalar(1); g.cardMat.color.set('#fffdf8'); g.cardMat.emissive.set('#000000'); g.faceMat.emissiveIntensity = 0.32;
-    drawWord(g, r.words[k].w);
+    g.pivot.rotation.set(0, 0, 0); g.pivot.position.y = 3.06; g.pivot.scale.setScalar(1); g.cardMat.color.copy(CARD); g.cardMat.emissiveIntensity = GLOW;
+    if (cardQ.indexOf(g) < 0) cardQ.push(g);
   });
 }
 function resetWorld() {
@@ -666,12 +573,14 @@ function resetWorld() {
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
   coins.forEach(c => { c.visible = false; c.userData.on = false; });
   OBS.forEach(o => { o.visible = false; o.userData.on = false; }); heartP.visible = false; heartP.userData.on = false;
-  R.fall = 0; R.trip = 0; R.root.visible = true;
-  segs.forEach((g, i) => { g.position.z = SEG - i * SEG; });
-  camera.position.set(0, 3, 5.4); chase.set(0, 3, 5.4); look.set(0, 1.6, -10); far.position.z = 0; S.shown = 0; S.near = null;
+  R.fall = 0; R.trip = 0; R.root.visible = true; cardQ.length = 0; HUDV.sc = HUDV.pb = HUDV.lane = -1; HUDV.pon = false;
+  // the street's own numbers: Today's Run shows everyone the same street, any other run starts with a new one
+  CITY.reset(S.daily ? hashStr('street:' + todayKey()) : (Math.random() * 0x7fffffff) | 0);
+  camera.position.set(0, 3, 5.4); chase.set(0, 3, 5.4); look.set(0, 1.6, -10); S.shown = 0; S.near = null;
   buildDeck();
   buildSection(-22, S.nextGate + 18);
   placeRow(rows[0], S.nextGate); S.nextGate -= GATE_GAP;         // the first gates are already standing on the start screen
+  drawCards(true);
 }
 
 /* ------------------------------------------------------------ input */
@@ -723,7 +632,7 @@ const ICON = {
   mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   share: '<svg viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>',
   magnet: '<svg viewBox="0 0 24 24"><path d="M5 4h5v7a2 2 0 0 0 4 0V4h5v7a7 7 0 0 1-14 0z"/><path d="M5 8h5M14 8h5"/></svg>',
-  shield: '<svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7.5 2.6v5.6c0 4.4-3 7.9-7.5 9.8-4.5-1.9-7.5-5.4-7.5-9.8V5.6z"/></svg>',
   think: '<svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7.5 3v2.5a4.5 4.5 0 0 0 9 0V3M7.5 21v-2.5a4.5 4.5 0 0 1 9 0V21"/></svg>',
   flame: '<svg viewBox="0 0 24 24" class="f"><path d="M12.5 2.5c.6 3.2 4.9 5.4 4.9 10.3a5.4 5.4 0 0 1-10.8.2c0-2.2 1-3.8 2.3-5 .2 1.5.9 2.6 2 3.1-.6-3.3.4-6.2 1.6-8.6z"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
@@ -782,24 +691,36 @@ function startHtml() {
         '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(lv).join('') + '</div>') +
     (GUEST ? '<p class="wr-lvnote" id="lvNote" hidden></p>' : '') + streak +
     '<div class="wr-keys"><span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> slide</span><span class="wr-touch">or swipe</span></div>' +
-    '<button class="wr-go" id="goBtn">' + ICON.play + (day ? 'Run today’s road' : 'Run') + '</button>' +
+    '<button class="wr-go" id="goBtn"' + (canRun() ? '' : ' disabled') + '>' + goLabel(day) + '</button>' +
     '<div class="wr-foot"><span id="wrBest">' + footText(best) + '</span>' +
-    (me || GUEST ? '<button class="wr-looksb" id="looksBtn" type="button"><i class="wr-ci"></i>' + (me ? '<b class="mono">' + fmt(ME.coins || 0) + '</b>' : '') + 'Looks</button>' : '') +
+    '<button class="wr-looksb" id="looksBtn" type="button">' + (me ? '<i class="wr-ci"></i><b class="mono">' + fmt(ME.coins || 0) + '</b>' : '') + 'Looks</button>' +
     '</div></div></div>';
 }
+// The Run button waits until the runner is on the road (its files load while the start screen is up).
+// The Run button also waits for the street.
+const canRun = () => RUN.ready && !RUN.busy && WORLD.ready && !WARM.busy;
+function goLabel(day) { return canRun() ? ICON.play + (day ? 'Run today’s road' : 'Run') : RUN.ready && !RUN.busy ? 'Getting the street ready…' : 'Getting the runner ready…'; }
+function paintGo() { const b = $('goBtn'); if (b) { b.disabled = !canRun(); b.innerHTML = goLabel(MODE === 'day' && V2 && !GUEST); } }
 function footText(best) {
   const me = BOARD && BOARD.me; if (me) best = Math.max(best, me.score);      // a new phone still shows this week's run
   return (best ? 'Best <b class="mono">' + fmt(best) + '</b>' : 'No best yet') + (me ? ' · <b class="mono">#' + me.pos + '</b> this week' : '');
 }
+// The HUD's elements are looked up once, and a number or a class is only written when it has changed: a write on
+// every frame made the browser lay the page out again on every frame.
+const HUDE = {}, HUDV = { sc: -1, pb: -1, lane: -1, pon: false, mb: -1 };
 function render() {
   app.innerHTML = hudHtml() + startHtml();
   app.className = 'wr is-idle';
-  document.querySelectorAll('[data-snd]').forEach(paintSnd);
+  for (const id of ['score', 'coins', 'hearts', 'streak', 'prompt', 'ptext', 'pcap', 'opts', 'pbar']) HUDE[id] = $(id);
+  HUDE.opt = [...HUDE.opts.children]; HUDE.heart = [...HUDE.hearts.children]; HUDE.mag = null;
+  HUDV.sc = HUDV.pb = HUDV.lane = -1; HUDV.pon = false;
+  document.querySelectorAll('[data-snd]').forEach(paintSnd); aimSoon();
 }
 // the start screen again, with what came back from the server
 function refreshStart() {
-  if (S.mode !== 'idle' || SHOP.open) return;
-  const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml();
+  if (SHOP.open) { paintShop(true); return; }
+  if (S.mode !== 'idle') return;
+  const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml(); aimSoon();
 }
 function guestNote(html) { const n = $('lvNote'); if (n) { n.innerHTML = html + ' <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a>'; n.hidden = false; } }
 
@@ -824,29 +745,66 @@ function wornFrom(l) {
   for (const k of ['hood', 'hat', 'pack']) if (l && l[k] && lookOf(l[k]) && String(l[k]).split(':')[0] === k) out[k] = l[k];
   return out;
 }
-function setLook(l, save) { LOOK = wornFrom(l); applyLook(LOOK); if (save) set(LKEY, JSON.stringify(LOOK)); }
+function setLook(l, save) {
+  LOOK = wornFrom(l); if (save) set(LKEY, JSON.stringify(LOOK));
+  if (S.mode === 'idle' || S.mode === 'over' || S.mode === 'count') applyLook(LOOK); else RUN.dress = true;      // never repaint the runner in the middle of a run
+}
+// Dress the runner: l is a look ({ hood, hat, pack } ids). Shows at once; picking a runner with another body first
+// loads one more small file, and the Run button waits for it.
 function applyLook(l) {
   const hood = lookOf(l.hood) || LOOKS.hood[0], pack = lookOf(l.pack) || LOOKS.pack[0], hat = String(l.hat).split(':')[1];
-  R.mats.hood.color.set(hood[3]); R.mats.hoodD.color.set(hood[3]).multiplyScalar(0.78);
-  const rocket = pack[0] === 'rocket';
-  R.mats.pack.color.set(pack[3]); R.mats.packD.color.set(pack[3]).multiplyScalar(0.8);
-  R.mats.pack.metalness = rocket ? 0.6 : 0; R.mats.pack.roughness = rocket ? 0.3 : 0.55; R.rocket.visible = rocket;
-  for (const k in R.hats) R.hats[k].visible = k === hat;
-  R.tuft.visible = hat === 'none' || hat === 'phones';
+  let p; try { p = R.setLook({ character: CHAR, hood: hood[3], hat, pack: pack[3], rocket: pack[0] === 'rocket' }); } catch (e) { p = Promise.reject(e); }
+  return Promise.resolve(p).then(() => true, () => false);
+}
+const shopLook = () => Object.assign({}, LOOK, { [SHOP.tab]: SHOP.sel || LOOK[SHOP.tab] });      // what the shop is showing: worn things plus the one being tried on
+// Another runner can be picked while one is still loading: the last pick wins. A file that does not come within
+// 12 seconds counts as failed (js/wr/runner.js), and the runner that was on screen stays.
+let pickNo = 0;
+function pickChar(id) {
+  if (!RM || !RM.CHARACTERS[id] || id === CHAR || !R.rig) return;
+  const no = ++pickNo; CHAR = id; RUN.busy = true; SHOP.msg = ''; paintShop(true);
+  applyLook(shopLook()).then(ok => {
+    if (no !== pickNo) return;
+    RUN.busy = false;
+    if (ok) { CHAR_OK = id; set(CKEY, id); warmAll(); SFX.lane(); }
+    else {
+      CHAR = CHAR_OK; applyLook(shopLook()); SHOP.msg = 'That runner didn’t load. Check your connection and try again.';
+      setTimeout(() => { SHOP.msg = ''; paintShop(true); }, 2600);
+    }
+    paintShop(true); paintGo();
+  });
+}
+// small round pictures of the runners' faces for the shop, cut from the same painted skins the models wear
+const FACES = {};
+function faceOf(id) {
+  if (!FACES[id]) {
+    const big = faceOf.cv || (faceOf.cv = document.createElement('canvas')), cv = document.createElement('canvas'); big.width = big.height = 512; cv.width = cv.height = 96;
+    RM.paintSkin(big, RM.CHARACTERS[id], { hood: lookOf(LOOK.hood)[3] });
+    cv.getContext('2d').drawImage(big, 97, 38, 128, 128, 0, 0, 96, 96);
+    FACES[id] = cv.toDataURL('image/png');
+  }
+  return FACES[id];
 }
 function coinsLeft() { return ME ? ME.coins || 0 : 0; }
+// The Looks sheet. On top: the row of runners, free for everyone. Under it: the hoodies, hats and bags bought with
+// coins (only with an account; guests see the way to log in).
 function shopHtml() {
-  const tab = SHOP.tab, sel = SHOP.sel || LOOK[tab];
+  const tab = SHOP.tab, sel = SHOP.sel || LOOK[tab], buy = !GUEST && !!ME;
   const item = it => { const id = tab + ':' + it[0], worn = LOOK[tab] === id, own = owns(id);
     return '<button type="button" class="wr-item" data-item="' + id + '" aria-pressed="' + (id === sel) + '">' +
       (tab === 'hat' ? '<span class="wr-hico">' + HAT_ICON[it[0]] + '</span>' : '<span class="wr-sw' + (it[0] === 'rocket' ? ' rocket' : '') + '" style="background:' + it[3] + '"></span>') +
       '<b>' + esc(it[1]) + '</b><small>' + (worn ? 'Wearing' : own ? 'Yours' : '<i class="wr-ci"></i>' + fmt(it[2])) + '</small></button>'; };
+  const chars = R.rig && RM ? '<div class="wr-chars" role="radiogroup" aria-label="Runner">' + Object.keys(RM.CHARACTERS).map(id =>
+    '<button type="button" role="radio" data-char="' + id + '" aria-checked="' + (id === CHAR) + '"' + (RUN.busy && id === CHAR ? ' class="is-wait"' : '') + '>' +
+    '<img src="' + faceOf(id) + '" alt="" width="28" height="28"><b>' + esc(RM.CHARACTERS[id].name) + '</b></button>').join('') + '</div>' : '';
   return '<div class="wr-sheet wr-shop" id="shopSheet"><div class="wr-sheet-in">' +
-    '<div class="wr-shead"><h2>Looks</h2><span class="wr-wallet" aria-label="Coins"><i class="wr-ci"></i><b class="mono">' + fmt(coinsLeft()) + '</b></span></div>' +
-    '<div class="wr-tabs" role="tablist">' + [['hood', 'Hoodie'], ['hat', 'Hat'], ['pack', 'Bag']].map(([k, n]) =>
-      '<button role="tab" type="button" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + n + '</button>').join('') + '</div>' +
-    '<div class="wr-items">' + LOOKS[tab].map(item).join('') + '</div>' +
-    '<div class="wr-sact">' + shopAct(sel) + '</div>' +
+    '<div class="wr-shead"><h2>Looks</h2>' + (buy ? '<span class="wr-wallet" aria-label="Coins"><i class="wr-ci"></i><b class="mono">' + fmt(coinsLeft()) + '</b></span>' : '') + '</div>' + chars +
+    (buy ? '<div class="wr-tabs" role="tablist">' + [['hood', 'Hoodie'], ['hat', 'Hat'], ['pack', 'Bag']].map(([k, n]) =>
+        '<button role="tab" type="button" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="wr-items t-' + tab + '">' + LOOKS[tab].map(item).join('') + '</div>' +
+      '<div class="wr-sact">' + shopAct(sel) + '</div>'
+      : (SHOP.msg ? '<p class="wr-smsg">' + esc(SHOP.msg) + '</p>' : '') +
+        (GUEST ? '<p class="wr-snote">Hoodies, hats and bags are bought with the coins you pick up. <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a> to keep your coins.</p>' : '')) +
     '<button class="wr-link" type="button" id="shopDone">Done</button></div></div>';
 }
 function shopAct(sel) {
@@ -859,18 +817,18 @@ function shopAct(sel) {
     : '<button class="wr-go" type="button" id="buyBtn">Buy for <i class="wr-ci"></i>' + fmt(it[2]) + '</button>';
 }
 function openShop() {
-  if (GUEST) { guestNote('Log in to keep your coins and buy looks for the runner.'); return; }
-  if (!ME) return;
+  if (!RUN.ready) return;
   SHOP.open = true; SHOP.tab = SHOP.tab || 'hood'; SHOP.sel = LOOK[SHOP.tab]; SHOP.msg = '';
   const sh = $('startSheet'); if (sh) sh.hidden = true;
   const old = $('shopSheet'); if (old) old.remove();
-  app.insertAdjacentHTML('beforeend', shopHtml()); app.classList.add('is-shop');
+  app.insertAdjacentHTML('beforeend', shopHtml()); app.classList.add('is-shop'); aimSoon();
 }
-function paintShop() { const el = $('shopSheet'); if (el) { el.outerHTML = shopHtml(); } applyLook(Object.assign({}, LOOK, { [SHOP.tab]: SHOP.sel || LOOK[SHOP.tab] })); }
+// draw the sheet again and show what is picked on the runner (keep: only the sheet, the runner is already dressed)
+function paintShop(keep) { const el = $('shopSheet'); if (el) el.outerHTML = shopHtml(); if (!keep) applyLook(shopLook()); aimSoon(); }
 function closeShop() {
   SHOP.open = false; SHOP.sel = null; applyLook(LOOK);
   const el = $('shopSheet'); if (el) el.remove(); app.classList.remove('is-shop');
-  const sh = $('startSheet'); if (sh) { sh.outerHTML = startHtml(); }
+  const sh = $('startSheet'); if (sh) { sh.outerHTML = startHtml(); } aimSoon();
 }
 function shopCall(fn, id) {
   if (SHOP.busy) return; SHOP.busy = true;
@@ -892,17 +850,18 @@ function loadMe() {
 
 /* ------------------------------------------------------------ power-ups on screen */
 function paintPw() {
-  const el = $('pw'); if (!el) return;
+  const el = $('pw'); HUDE.mag = null; HUDV.mb = -1; if (!el) return;
   el.innerHTML = (S.mag > 0 ? '<span class="wr-pwc mag">' + ICON.magnet + 'Magnet<i><b id="magBar"></b></i></span>' : '') +
     (S.shield ? '<span class="wr-pwc sh">' + ICON.shield + 'Shield</span>' : '') +
     (S.think ? '<span class="wr-pwc th' + (S.thinkOn ? ' on' : '') + '">' + ICON.think + (S.thinkOn ? 'Think time' : 'Think time next gate') + '</span>' : '');
+  HUDE.mag = $('magBar');
 }
 function streakOpen() { return signedIn() && V2 && !!(ME && ME.streak) && !ME.streak.done && !S.counted; }
 const $ = id => document.getElementById(id);
 function hud() {
-  $('score').textContent = fmt(Math.floor(S.score)); $('coins').textContent = S.coins;
-  [...$('hearts').children].forEach((h, k) => h.classList.toggle('off', k >= S.hearts));
-  const st = $('streak'); st.textContent = S.streak >= 2 ? 'Streak ×' + S.streak : ''; st.classList.toggle('on', S.streak >= 2);
+  HUDV.sc = Math.floor(S.score); HUDE.score.textContent = fmt(HUDV.sc); HUDE.coins.textContent = S.coins;
+  for (let k = 0; k < 3; k++) HUDE.heart[k].classList.toggle('off', k >= S.hearts);
+  const st = HUDE.streak; st.textContent = S.streak >= 2 ? 'Streak ×' + S.streak : ''; st.classList.toggle('on', S.streak >= 2);
 }
 function pop(text, cls) {
   const p = document.createElement('span'); p.className = 'wr-pop ' + (cls || ''); p.textContent = text; $('pops').appendChild(p);
@@ -918,11 +877,12 @@ function pause(on) {
   } else if (!on && S.mode === 'paused') { S.mode = 'run'; app.classList.remove('is-paused'); const ov = $('pauseOv'); if (ov) ov.remove(); }
 }
 function start() {
+  if (!canRun()) return;
   if (SHOP.open) closeShop();
   S.daily = MODE === 'day' && V2 && signedIn(); S.lv = S.daily ? 0 : PICK;
   roadR = S.daily ? mulberry(hashStr('road:' + todayKey())) : Math.random;
   wordR = S.daily ? mulberry(hashStr('words:' + todayKey())) : Math.random;
-  resetWorld(); V.load(); snapWant = true;
+  resetWorld(); V.load(); if (S.shot && /^blob:/.test(S.shot.src)) URL.revokeObjectURL(S.shot.src); S.shot = null; snapWant = signedIn() ? 3 : 0;      // the picture for the share card: only for players who can share, and a few frames after the tap, not in it
   app.className = 'wr is-count'; const sh = $('startSheet'); if (sh) sh.remove();
   const end = $('endSheet'); if (end) end.remove();
   hud(); paintPw(); S.mode = 'count';
@@ -941,6 +901,11 @@ function finish() {
   r.nb = V.setBest('run', r.score) && r.score > 0;
   r.missed = Object.keys(S.missed).map(i => WORDS[+i]).filter(Boolean);
   LAST = r; app.className = 'wr is-over';
+  if (r.dist > 150) keepQ();
+  if (WORLD.late) useWorld(WORLD.late);              // the street's models came in during the run: they take over now
+  if (RUN.late) useRunner(RUN.late);                 // so did the runner's
+  else if (RUN.dress) applyLook(LOOK);               // so did the saved look
+  RUN.dress = false;
   if (GUEST) keepGuest(r);
   endCard(r);
 }
@@ -1038,7 +1003,7 @@ function sendGuest() {
 // Logged in with Telegram on this page: the levels open, and the end card shows the board.
 function afterLogin() {
   const c = $('closeBtn'); if (c) { c.href = home(); c.setAttribute('aria-label', 'Back to Vocabulary'); }
-  if (S.mode === 'idle') { const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml(); }
+  if (S.mode === 'idle') { const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml(); aimSoon(); }
   else if (S.mode === 'over' && LAST) endCard(LAST, true);
 }
 function shareRun() {
@@ -1106,6 +1071,7 @@ app.addEventListener('click', e => {
     MODE = md.dataset.mode; set(MKEY, MODE); refreshStart(); return;
   }
   if (t.closest('#looksBtn')) { openShop(); return; }
+  const cb = t.closest('[data-char]'); if (cb) { pickChar(cb.dataset.char); return; }
   if (t.closest('#toLooks')) { toStart(true); return; }
   const tb = t.closest('[data-tab]'); if (tb) { SHOP.tab = tb.dataset.tab; SHOP.sel = LOOK[SHOP.tab]; SHOP.msg = ''; paintShop(); return; }
   const it = t.closest('[data-item]'); if (it) { SHOP.sel = it.dataset.item; SHOP.msg = ''; paintShop(); return; }
@@ -1123,6 +1089,22 @@ app.addEventListener('click', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 /* ------------------------------------------------------------ the loop */
+// The phone's start-screen camera. It stands low, so the houses and trees of the little square are behind the runner
+// (not the road), and it is aimed so that the whole runner stands between the top buttons and the card or sheet
+// that is open: rr is its distance, h its height, ly the height it looks at. aimIdle() works these out from where
+// the top edge of the card is on the screen.
+const IDLE = { rr: 5.4, h: 0.8, ly: 0.3 };
+function aimIdle(sheetTop) {
+  const T = Math.tan(26 * Math.PI / 180), want = sheetTop - 0.035, sf = want >= 0.36 ? Math.min(want, 0.66) : 0.5,      // no room above a tall card on a small phone: the runner stands big, behind its top edge
+     tf = (0.5 - sf) * 2 * T, th = (0.5 - 0.115) * 2 * T, h = IDLE.h, H = 2.1;
+  let lo = 2.5, hi = 16;
+  for (let i = 0; i < 24; i++) { const D = (lo + hi) / 2, p = Math.atan2(-h, D) - Math.atan(tf); if (Math.tan(Math.atan2(H - h, D) - p) > th) lo = D; else hi = D; }
+  const D = (lo + hi) / 2; IDLE.rr = D; IDLE.ly = h + D * Math.tan(Math.atan2(-h, D) - Math.atan(tf));
+}
+function aimSoon() {
+  requestAnimationFrame(() => { const el = $('shopSheet') || $('startSheet'); if (el && !el.hidden && el.offsetHeight) aimIdle(1 - el.offsetHeight / window.innerHeight); });
+}
+const CAMP = { a: 0.8, b: 0.6, k: 11 };      // the phone's run camera: how much it follows the runner's lane, where it looks, how quickly it follows
 const camPos = new THREE.Vector3(0, 3.4, 7), camLook = new THREE.Vector3(0, 1, -8), look = new THREE.Vector3();
 const chase = new THREE.Vector3(0, 3, 5.4), orbit = new THREE.Vector3(), orbitLook = new THREE.Vector3(), lookNow = new THREE.Vector3();
 function judge(row) {
@@ -1136,7 +1118,7 @@ function judge(row) {
     g.t = 0; g.kind = 'right'; SFX.right(); pop('+' + pts, 'good');
     if (ud.again) setTimeout(() => pop('Got it this time', 'chip'), 420);
     else if (S.right === 10 && streakOpen()) { S.counted = true; setTimeout(() => pop('10 words: today counts for your streak', 'chip'), 420); }
-    burst(g.pivot.position.x, 1.6, S.z - 1.5, 80, ['#0f5c3e', '#2fb37a', '#e7c15a', '#ffffff', '#2f6fb5']);
+    burst(g.pivot.position.x, 2.6, S.z - 1.5, 80, RIGHT_COLS);
   } else {
     S.wrong++; S.streak = 0; S.hearts--; S.missed[ud.target.i] = 1; S.lastMissed = ud.target.i; S.shake = 1;
     S.again = S.again.filter(a => a.i !== ud.target.i); S.again.push({ i: ud.target.i, due: rowId + 1 });
@@ -1146,6 +1128,7 @@ function judge(row) {
   hud();
   if (S.hearts <= 0) lastChance();
 }
+const RIGHT_COLS = ['#0f5c3e', '#2fb37a', '#e7c15a', '#ffffff', '#2f6fb5'];
 const TIPKEY = 'isatprep:run:tips', TOUCH = window.matchMedia && matchMedia('(hover: none)').matches;
 const TIPS = { low: TOUCH ? 'Swipe up to jump' : 'Press ↑ to jump', bar: TOUCH ? 'Swipe down to slide' : 'Press ↓ to slide', tall: TOUCH ? 'Swipe left or right to dodge' : 'Press ← or → to dodge' };
 let tipsSeen = {}; try { tipsSeen = JSON.parse(get(TIPKEY) || '{}'); } catch (e) { }
@@ -1158,8 +1141,11 @@ function die() {
   if (S.mode !== 'run') return;
   S.mode = 'dying'; S.dieT = 0; S.shake = 1.4; R.trip = 0;
 }
+// A hit obstacle is knocked off the road and tumbles away. A tram or a goods box is too heavy for that: it is
+// shoved on a little, rocks and is gone in a puff.
 function knock(o) {
   const u = o.userData; u.k = 0;
+  if (u.heavy) { u.v.set(0, 0, -(S.speed + 8)); u.w.set(0, 0, Math.random() < 0.5 ? -1 : 1); return; }
   u.v.set((o.position.x - S.x) * 2 + (Math.random() - 0.5) * 3, 5 + Math.random() * 2, -(S.speed + 7));
   u.w.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8);
 }
@@ -1168,10 +1154,10 @@ function crash(o) {
   if (S.inv > 0) return;
   if (S.shield) {
     S.shield = false; S.inv = 0.8; S.shake = 0.5; SFX.shield(); pop('The shield took it', 'chip'); paintPw();
-    puff(S.x, 1, S.z - 0.4, 16, { color: '#8cc8ff', size: 0.5, speed: 3.4, up: 2, life: 0.5 });
+    puff(S.x, 1, S.z - 0.4, 14, P_SHIELD);
     return;
   }
-  puff(o.position.x, 0.3, o.position.z + 0.6, 14, { speed: 3, up: 2, size: 1.4, life: 0.8, spread: 1.6 });
+  puff(o.position.x, 0.4, S.z - 0.9, 12, P_HIT);
   S.hearts--; S.inv = 1.6; S.shake = 1.2; R.trip = 1; S.speed = Math.max(START_SPEED * 0.8, S.speed * 0.7);
   SFX.crash(); pop('Ouch!', 'bad'); try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) { }
   S.lastMissed = -1; hud();
@@ -1179,21 +1165,23 @@ function crash(o) {
 }
 function collide() {
   const sliding = S.slide > 0 && S.y < 0.05;
-  for (const o of OBS) {
-    const u = o.userData; if (!u.on || u.k >= 0) continue;
-    if (o.position.z > S.z + 14) { u.on = false; o.visible = false; continue; }
+  for (let i = 0; i < OBS.length; i++) {
+    const o = OBS[i], u = o.userData; if (!u.on || u.k >= 0) continue;
+    if (o.position.z > S.z + 14 + u.hb) { u.on = false; o.visible = false; continue; }
     if (!tipsSeen[u.kind] && o.position.z < S.z && S.z - o.position.z < 22 && Math.abs(o.position.x - S.x) < 1.3) showTip(u.kind);
     if (u.hit) continue;
-    const dz = Math.abs(o.position.z - S.z), dx = Math.abs(o.position.x - S.x);
-    if (dz > OBH[u.kind] + 0.3 || dx > 1.3) continue;
+    const ahead = S.z - o.position.z, dx = Math.abs(o.position.x - S.x);          // ahead: how far the obstacle's spot still is in front of the runner
+    if (ahead > u.hz + 0.3 || ahead < -(u.hb + 0.3) || dx > 1.3) { u.side = false; continue; }
+    const obLane = Math.round(o.position.x / LANE) + 1;
+    // It was clipped from the side a moment ago and the runner is still next to it: no heart is lost on the way
+    // back to its lane, however long a frame takes. Steering into it again is a new clip.
+    if (u.side && obLane !== S.lane) continue;
     const hit = u.kind === 'low' ? S.y < 0.5 : u.kind === 'bar' ? !sliding : true;
     if (!hit) continue;
-    u.hit = true;
-    const obLane = Math.round(o.position.x / LANE) + 1;
     if (dx > 0.6 && obLane === S.lane && obLane !== S.prevLane) {             // clipped it from the side while changing lanes: bounce back
-      S.lane = S.prevLane; S.vx *= -0.4; S.shake = 0.5; R.trip = 0.45; SFX.bump(); u.hit = false; continue;
+      S.lane = S.prevLane; S.vx *= -0.4; S.shake = 0.5; R.trip = 0.45; SFX.bump(); u.side = true; continue;
     }
-    crash(o);
+    u.hit = true; crash(o);
   }
 }
 // think time: the next gate (at least 10 m away) comes up in slow motion, until it's passed
@@ -1225,13 +1213,19 @@ function step(dt) {
   }
   if (running) {
     S.speed = Math.min(MAX_SPEED, S.speed + dt * 0.09);
-    S.z -= S.speed * dt; S.score += S.speed * dt * 0.5; S.phase += dt * S.speed * 0.6;
+    S.z -= S.speed * dt; S.score += S.speed * dt * 0.5;
+    // the legs: about four steps a second at the starting speed, a little quicker (not much) as the run speeds up
+    S.phase += dt * (S.speed < START_SPEED ? S.speed : START_SPEED + (S.speed - START_SPEED) * 0.3);
     // lanes on a critically damped spring
     const tx = (S.lane - 1) * LANE, k = 190; S.vx += (k * (tx - S.x) - 2 * Math.sqrt(k) * S.vx) * dt; S.x += S.vx * dt;
-    if (S.y > 0 || S.vy > 0) { S.vy -= 27 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; R.sq = 1; puff(S.x, 0.05, S.z, 9, { speed: 2.2, up: 0.6 }); SFX.land(); } }
-    if (S.slide > 0) { S.slide -= dt; if (S.y < 0.05 && Math.random() < 0.6) puff(S.x, 0.05, S.z + 0.4, 1, { speed: 0.8, up: 0.5, vz: 2 }); }
+    if (S.y > 0 || S.vy > 0) { S.vy -= 27 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; R.sq = 1; puff(S.x, 0.1, S.z + 0.1, 7, P_LAND); SFX.land(); } }
+    if (S.slide > 0) { S.slide -= dt; if (S.y < 0.05 && Math.random() < 0.6) puff(S.x, 0.1, S.z + 0.5, 1, P_SLIDE); }
     if (S.inv > 0) S.inv -= dt;
-    if (S.mag > 0) { S.mag -= dt; const mb = $('magBar'); if (mb) mb.style.transform = 'scaleX(' + Math.max(0, S.mag / 10).toFixed(3) + ')'; if (S.mag <= 0) { S.mag = 0; paintPw(); } }
+    if (S.mag > 0) {
+      S.mag -= dt; const v = Math.max(0, S.mag / 10);
+      if (HUDE.mag && Math.abs(v - HUDV.mb) > 0.01) { HUDV.mb = v; HUDE.mag.style.transform = 'scaleX(' + v.toFixed(3) + ')'; }
+      if (S.mag <= 0) { S.mag = 0; paintPw(); }
+    }
     collide();
     // gates: spawn ahead, judge on pass, show the nearest prompt
     while (S.nextGate > S.z - 190) {
@@ -1241,151 +1235,174 @@ function step(dt) {
       placeRow(free, S.nextGate); S.nextGate -= GATE_GAP;
     }
     let near = null;
-    for (const r of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       if (!r.visible) continue;
       if (!r.userData.done && S.z < r.userData.z) judge(r);
       if (!r.userData.done && (!near || r.userData.z > near.userData.z)) near = r;
       if (r.userData.z > S.z + 25) r.visible = false;
     }
-    const pr = $('prompt');
+    const pr = HUDE.prompt;
     S.near = near && near.userData.z - S.z > -PROMPT_AT ? near : null;
     if (S.near) {
       const d = near.userData.z - S.z;
       if (S.shown !== near.userData.id) {                     // a new row: meaning plus its three words, left to right like the gates
         S.shown = near.userData.id;
-        $('ptext').textContent = short(near.userData.target.m);
-        $('pcap').textContent = near.userData.again ? 'Back again · find the word' : 'Find the word'; pr.classList.toggle('again', near.userData.again);
-        [...$('opts').children].forEach((el, k) => { el.textContent = near.userData.gates[k].word.w; });
-        pr.classList.remove('in'); void pr.offsetWidth; pr.classList.add('in');
+        HUDE.ptext.textContent = short(near.userData.target.m);
+        HUDE.pcap.textContent = near.userData.again ? 'Back again · find the word' : 'Find the word'; pr.classList.toggle('again', near.userData.again);
+        for (let k = 0; k < 3; k++) HUDE.opt[k].textContent = near.userData.gates[k].word.w;
+        pr.classList.remove('in'); void pr.offsetWidth; pr.classList.add('in'); HUDV.lane = -1;
       }
-      [...$('opts').children].forEach((el, k) => el.classList.toggle('on', k === S.lane));
-      pr.classList.add('on'); $('pbar').style.transform = 'scaleX(' + clamp(1 + d / PROMPT_AT, 0, 1).toFixed(3) + ')';
-    } else pr.classList.remove('on');
+      if (HUDV.lane !== S.lane) { HUDV.lane = S.lane; for (let k = 0; k < 3; k++) HUDE.opt[k].classList.toggle('on', k === S.lane); }
+      if (!HUDV.pon) { HUDV.pon = true; pr.classList.add('on'); }
+      const v = clamp(1 + d / PROMPT_AT, 0, 1);
+      if (Math.abs(v - HUDV.pb) > 0.004) { HUDV.pb = v; HUDE.pbar.style.transform = 'scaleX(' + v.toFixed(3) + ')'; }
+    } else if (HUDV.pon) { HUDV.pon = false; pr.classList.remove('on'); }
     // coins
-    for (const c of coins) {
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
       if (!c.userData.on) continue;
       if (S.mag > 0 && c.userData.t < 0 && c.position.z < S.z + 1 && c.position.z > S.z - 16 && Math.abs(c.position.x - S.x) < 7.5) {
         const k = 1 - Math.exp(-8 * dt); c.position.x += (S.x - c.position.x) * k; c.position.y += (S.y + 1 - c.position.y) * k; c.position.z += (S.z - c.position.z) * k;
       }
-      if (c.userData.t < 0 && Math.abs(c.position.z - S.z) < 0.8 && Math.abs(c.position.x - S.x) < 1 && Math.abs(c.position.y - (S.y + 1)) < 1.1) { c.userData.t = 0; S.coins++; S.score += 10; SFX.coin(); hud(); puff(c.position.x, c.position.y, c.position.z - 0.6, 5, { color: '#ffd84a', size: 0.28, speed: 2.4, up: 2.2, life: 0.35, vz: -S.speed * 0.9 }); }
-      if (c.position.z > S.z + 12) { c.userData.on = false; c.visible = false; }
+      if (c.userData.t < 0 && Math.abs(c.position.z - S.z) < 0.8 && Math.abs(c.position.x - S.x) < 1 && Math.abs(c.position.y - (S.y + 1)) < 1.1) { c.userData.t = 0; S.coins++; S.score += 10; SFX.coin(); HUDE.coins.textContent = S.coins; puff(c.position.x, c.position.y, c.position.z - 0.6, 4, P_COIN); }
+      if (c.position.z > S.z + 3) { c.userData.on = false; c.visible = false; }
     }
     const hp = heartP.userData;
     if (hp.on && hp.t < 0 && Math.abs(heartP.position.z - S.z) < 0.9 && Math.abs(heartP.position.x - S.x) < 1 && S.y < 1.8) {
-      hp.t = 0; puff(heartP.position.x, 1.2, heartP.position.z - 0.6, 10, { color: '#ff7a6b', size: 0.5, speed: 2.6, up: 2.4, life: 0.5, vz: -S.speed * 0.9 }); S.hearts = Math.min(3, S.hearts + 1); SFX.heart(); pop('+1 heart', 'heart'); hud();
+      hp.t = 0; puff(heartP.position.x, 1.2, heartP.position.z - 0.6, 10, P_HEART); S.hearts = Math.min(3, S.hearts + 1); SFX.heart(); pop('+1 heart', 'heart'); hud();
     }
-    if (hp.on && heartP.position.z > S.z + 12) { hp.on = false; heartP.visible = false; }
-    for (const k of PW_KINDS) {
-      const p = PW[k], u = p.userData; if (!u.on || u.t >= 0) continue;
+    if (hp.on && heartP.position.z > S.z + 3) { hp.on = false; heartP.visible = false; }
+    for (let i = 0; i < 3; i++) {
+      const k = PW_KINDS[i], p = PW[k], u = p.userData; if (!u.on || u.t >= 0) continue;
       if (Math.abs(p.position.z - S.z) < 0.9 && Math.abs(p.position.x - S.x) < 1 && S.y < 1.8) {
-        u.t = 0; getPw(k); puff(p.position.x, 1.2, p.position.z - 0.6, 12, { color: k === 'magnet' ? '#ff8a7a' : k === 'shield' ? '#8cc8ff' : '#b9a6ff', size: 0.45, speed: 2.8, up: 2.4, life: 0.5, vz: -S.speed * 0.9 });
-      } else if (p.position.z > S.z + 12) { u.on = false; p.visible = false; }
+        u.t = 0; getPw(k); puff(p.position.x, 1.2, p.position.z - 0.6, 12, P_PW[k]);
+      } else if (p.position.z > S.z + 3) { u.on = false; p.visible = false; }
     }
-    $('score').textContent = fmt(Math.floor(S.score));
-  }
-  // knocked-over obstacles tumble away
-  for (const o of OBS) {
-    const u = o.userData; if (!u.on || u.k < 0) continue;
-    u.k += dt; u.v.y -= 22 * dt; o.position.addScaledVector(u.v, dt); o.rotation.x += u.w.x * dt; o.rotation.y += u.w.y * dt; o.rotation.z += u.w.z * dt;
+    const sc = Math.floor(S.score); if (sc !== HUDV.sc) { HUDV.sc = sc; HUDE.score.textContent = fmt(sc); }
+    if (cardQ.length) drawCards(false);
+  } else if (cardQ.length) drawCards(true);
+  // knocked-over obstacles tumble away; the heavy ones are shoved on, rock and shrink to nothing
+  for (let i = 0; i < OBS.length; i++) {
+    const o = OBS[i], u = o.userData; if (!u.on || u.k < 0) continue;
+    u.k += dt;
+    if (u.heavy) {
+      u.v.z *= 1 - Math.min(1, 1.2 * dt); o.position.z += u.v.z * dt; o.rotation.z = u.w.z * 0.07 * Math.sin(u.k * 30) * Math.max(0, 1 - u.k * 2.4);
+      const q = clamp((u.k - 0.12) / 0.3, 0, 1); o.scale.setScalar(Math.max(0.001, 1 - q * q));
+      if (u.k > 0.42) { u.on = false; o.visible = false; }
+      continue;
+    }
+    u.v.y -= 22 * dt; o.position.addScaledVector(u.v, dt); o.rotation.x += u.w.x * dt; o.rotation.y += u.w.y * dt; o.rotation.z += u.w.z * dt;
     if (u.k > 1.6) { u.on = false; o.visible = false; }
   }
   if (heartP.userData.on) {
     const hp = heartP.userData; heartP.rotation.y = S.t * 2.4; heartP.position.y = (hp.t < 0 ? 1.15 + Math.sin(S.t * 3) * 0.12 : heartP.position.y);
+    if (hp.t < 0 && heartP.position.z > S.z + 1.2) heartP.scale.setScalar(Math.max(0.001, 1 - (heartP.position.z - S.z - 1.2) / 1.6));      // missed: it shrinks away behind the runner
     if (hp.t >= 0) { hp.t += dt; heartP.position.z = S.z - 0.4; heartP.position.y = 1.2 + hp.t * 4; heartP.scale.setScalar(Math.max(0.001, 1 + hp.t * 2 - hp.t * hp.t * 14)); if (hp.t > 0.4) { hp.on = false; heartP.visible = false; } }
   }
-  for (const k of PW_KINDS) {
-    const p = PW[k], u = p.userData; if (!u.on) continue;
-    if (u.t < 0) { p.rotation.y = S.t * 2.2; p.position.y = 1.15 + Math.sin(S.t * 3 + p.position.z) * 0.12; }
-    else { u.t += dt; p.position.z = S.z - 0.4; p.position.y = 1.2 + u.t * 4; p.scale.setScalar(Math.max(0.001, 1 + u.t * 2 - u.t * u.t * 14)); if (u.t > 0.4) { u.on = false; p.visible = false; } }
+  for (let i = 0; i < 3; i++) {
+    const p = PW[PW_KINDS[i]], u = p.userData; if (!u.on) continue;
+    // it rocks from side to side instead of turning all the way round, so its face always shows
+    if (u.t < 0) { p.rotation.y = Math.sin(S.t * 2.6 + p.position.z) * 0.6; p.position.y = 1.2 + Math.sin(S.t * 3 + p.position.z) * 0.12; if (p.position.z > S.z + 1.2) p.scale.setScalar(Math.max(0.001, PW_SIZE * (1 - (p.position.z - S.z - 1.2) / 1.6))); }
+    else { u.t += dt; p.position.z = S.z - 0.4; p.position.y = 1.2 + u.t * 4; p.scale.setScalar(Math.max(0.001, PW_SIZE * (1 + u.t * 2 - u.t * u.t * 14))); if (u.t > 0.4) { u.on = false; p.visible = false; } }
   }
   bubble.visible = !!S.shield && S.mode !== 'idle';
   if (bubble.visible) { bubble.position.set(S.x, S.y + 0.95 - (R.sl || 0) * 0.4, S.z); bubble.scale.set(0.72, 1.02, 0.72).multiplyScalar(1 + Math.sin(S.t * 6) * 0.03); }
-  // recycle road chunks behind the camera
-  for (const g of segs) if (g.position.z - SEG > S.z + 12) g.position.z -= NSEG * SEG;
+  // the street: pieces behind the camera move to the front; clouds drift and birds fly
+  CITY.update(S.z, S.t, S.camB > 0.98);
 
   // runner
   R.root.position.set(S.x, S.y, S.z); R.shadow.position.set(S.x, 0.012, S.z);
-  const sc = 1 - clamp(S.y / 3, 0, 0.55); R.shadow.scale.setScalar(sc); R.shadow.material.opacity = 0.6 * sc;
+  const sc = 1 - clamp(S.y / 3, 0, 0.55); R.shadow.scale.setScalar(shadowOn ? sc : 0.3 + 0.9 * sc);
+  R.shadow.material.opacity = shadowOn ? 0.6 * sc : Math.max(0.5, 0.85 * sc);      // without the shadow picture this patch is all that ties the runner to the road, so it stays strong in a jump
   R.run = damp(R.run, running || S.mode === 'paused' ? 1 : 0, 6, dt);
   R.air = damp(R.air, S.y > 0.05 ? 1 : 0, 16, dt);
   R.sl = damp(R.sl, S.slide > 0 && S.y <= 0.001 ? 1 : 0, 18, dt);
   R.sq = damp(R.sq, 0, 10, dt); R.trip = damp(R.trip || 0, 0, 3.2, dt); const fall = R.fall || 0, trip = R.trip;
-  const p = S.phase, run = R.run;
-  for (const L of R.legs) {
-    const q = p + (L.s < 0 ? 0 : Math.PI);
-    let th = 0.9 * Math.sin(q) * run, kn = 0.06 + (0.18 + 1.35 * Math.pow(Math.max(0, Math.cos(q)), 1.4)) * run;
-    th = lerp(th, L.s < 0 ? 1.0 : -0.3, R.air); kn = lerp(kn, L.s < 0 ? 1.5 : 0.5, R.air);
-    th = lerp(th, L.s < 0 ? 1.5 : 1.2, R.sl); kn = lerp(kn, L.s < 0 ? 0.1 : 0.8, R.sl);
-    th = lerp(th, 0.15, fall); kn = lerp(kn, 0.1, fall);
-    L.hip.rotation.x = th; L.knee.rotation.x = -kn; L.foot.rotation.x = 0.25 * Math.sin(q) * run * (1 - R.sl);
-  }
-  for (const A of R.arms) {
-    const q = p + (A.s < 0 ? Math.PI : 0);
-    let sh = 0.85 * Math.sin(q) * run, el = lerp(0.12, 1.3 + 0.25 * Math.sin(q), run), shz = A.s * 0.1;
-    sh = lerp(sh, -0.5, R.air); shz = lerp(shz, A.s * 0.95, R.air); el = lerp(el, 0.6, R.air);
-    sh = lerp(sh, -0.6, R.sl); shz = lerp(shz, A.s * 0.5, R.sl);
-    sh = lerp(sh, -0.4, trip) ; shz += A.s * 1.0 * trip; sh = lerp(sh, -2.6, fall); shz = lerp(shz, A.s * 0.3, fall);
-    A.sh.rotation.set(sh, 0, shz); A.el.rotation.x = el;
-  }
-  R.hips.position.y = 0.86 + Math.abs(Math.sin(p)) * 0.07 * run * (1 - R.air) - R.sl * 0.52;
-  R.torso.rotation.set(lerp(-0.02, -0.2, run) + R.sl * 0.95 + R.air * 0.1 - trip * 0.55, 0.15 * Math.sin(p) * run * (1 - R.sl), 0);
-  R.torso.scale.y = 1 + 0.012 * Math.sin(S.t * 2.4) * (1 - run);
-  R.head.rotation.set(-R.sl * 0.75 + 0.1 * run, -0.12 * Math.sin(p) * run, 0);
-  R.body.rotation.set(-1.4 * fall, clamp(-S.vx * 0.02, -0.25, 0.25) + (1 - (S.camB || 0)) * 0.5 * (1 - run), clamp(-S.vx * 0.045, -0.32, 0.32));
-  R.root.visible = !(S.inv > 0 && S.mode === 'run' && Math.floor(S.t * 14) % 2 === 0);
-  const sq = R.sq; R.body.scale.set(1 + 0.08 * sq, 1 - 0.14 * sq, 1 + 0.08 * sq);
-  if (R.rocket.visible) for (const f of R.flames) f.scale.set(1, (running ? 1.1 : 0.55) + Math.random() * 0.45, 1);
+  RST.phase = S.phase; RST.running = R.run; RST.air = R.air; RST.slide = R.sl; RST.trip = trip; RST.fall = fall; RST.vx = S.vx; RST.vy = S.vy; RST.y = S.y; RST.t = S.t; RST.sq = R.sq;
+  RST.idle = S.mode === 'idle'; RST.yaw = (1 - (S.camB || 0)) * 0.5 * (1 - R.run);      // on the start screen the runner turns toward the camera
+  R.update(RST, dt);
+  R.root.visible = !(S.inv > 0 && S.mode === 'run' && Math.floor(S.t * 14) % 2 === 0);   // blinks while nothing can hurt it
 
   // passed rows fold down into the road so the camera glides over them
-  for (const r of rows) if (r.userData.sink >= 0) { r.userData.sink += dt; const u = clamp((r.userData.sink - 0.1) / 0.3, 0, 1); r.position.y = -3.6 * u * u; }
+  for (let i = 0; i < rows.length; i++) { const r = rows[i]; if (r.userData.sink >= 0) { r.userData.sink += dt; const u = clamp((r.userData.sink - 0.1) / 0.3, 0, 1); r.position.y = -3.6 * u * u; } }
   // gate cards: swing open when you pass the right one, shake red on a wrong one
   const nr = S.mode === 'run' || S.mode === 'paused' ? S.near : null;
-  for (const r of rows) r.userData.gates.forEach((g, k) => {
-    if (g.t >= 0) return;
-    g.hl = damp(g.hl || 0, nr === r && k === S.lane ? 1 : 0, 12, dt);
-    g.pivot.position.y = 3.06 + 0.12 * g.hl; g.pivot.scale.setScalar(1 + 0.07 * g.hl);
-    g.cardMat.emissive.set('#0f5c3e').multiplyScalar(0.3 * g.hl); g.faceMat.emissiveIntensity = 0.32 + 0.15 * g.hl;
-  });
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i], gs = r.userData.gates; if (!r.visible) continue;
+    for (let k = 0; k < 3; k++) {
+      const g = gs[k]; if (g.t >= 0) continue;
+      g.hl = damp(g.hl || 0, nr === r && k === S.lane ? 1 : 0, 12, dt);
+      g.pivot.position.y = 3.06 + 0.12 * g.hl; g.pivot.scale.setScalar(1 + 0.07 * g.hl);
+      g.cardMat.color.lerpColors(CARD, CARD_ON, g.hl); g.cardMat.emissiveIntensity = GLOW + 0.14 * g.hl;
+    }
+  }
   marker.visible = !!nr && nr.userData.z - S.z > -70;
   if (marker.visible) {
     marker.position.set(damp(marker.position.x, (S.lane - 1) * LANE, 14, dt), 3.75 + Math.sin(S.t * 5) * 0.1, nr.userData.z);
     marker.rotation.y = S.t * 2;
   }
-  for (const r of rows) for (const g of r.userData.gates) {
-    if (g.t < 0) continue; g.t += dt; const t = g.t;
-    if (g.kind === 'right') { g.pivot.rotation.x = 1.45 * (1 - Math.exp(-t * 7) * Math.cos(t * 13)); g.cardMat.emissive.set('#0f5c3e').multiplyScalar(Math.max(0, 0.6 - t)); }
-    else if (g.kind === 'wrong') { g.pivot.rotation.z = Math.sin(t * 40) * 0.12 * Math.exp(-t * 5); g.cardMat.color.set('#f6c9bf'); g.faceMat.emissiveIntensity = 0.2; }
-    else if (g.kind === 'show') { g.cardMat.color.set('#cfeedd'); g.cardMat.emissive.set('#0f5c3e').multiplyScalar(0.25 + 0.15 * Math.sin(t * 8)); }
+  for (let i = 0; i < rows.length; i++) {
+    const gs = rows[i].userData.gates;
+    for (let k = 0; k < 3; k++) {
+      const g = gs[k]; if (g.t < 0) continue; g.t += dt; const t = g.t;
+      if (g.kind === 'right') { g.pivot.rotation.x = 1.45 * (1 - Math.exp(-t * 7) * Math.cos(t * 13)); g.cardMat.color.copy(CARD_RIGHT); }
+      else if (g.kind === 'wrong') { g.pivot.rotation.z = Math.sin(t * 40) * 0.12 * Math.exp(-t * 5); g.cardMat.color.copy(CARD_WRONG); g.cardMat.emissiveIntensity = 0.3; }
+      else if (g.kind === 'show') { g.cardMat.color.copy(CARD_SHOW); g.cardMat.emissiveIntensity = GLOW + 0.16 + 0.14 * Math.sin(t * 8); }
+    }
   }
   // coins spin; collected ones fly up and shrink
-  for (const c of coins) {
+  for (let i = 0; i < coins.length; i++) {
+    const c = coins[i];
     if (!c.userData.on) continue;
     c.rotation.y = S.t * 3 + c.position.z * 0.3;
+    // a coin that was not picked up shrinks away just behind the runner, before it can fly past the camera
+    if (c.userData.t < 0 && c.position.z > S.z + 1.2) c.scale.setScalar(Math.max(0.001, 1 - (c.position.z - S.z - 1.2) / 1.6));
     if (c.userData.t >= 0) { c.userData.t += dt; const t = c.userData.t; c.position.y = (c.userData.y0 || 0.95) + t * 5; c.position.z = S.z - 0.5; c.scale.setScalar(Math.max(0.001, 1 - t * 3)); if (t > 0.35) { c.visible = false; c.userData.on = false; } }
   }
-  // confetti
-  let live = false;
-  for (let i = 0; i < CONF; i++) {
-    const q = cp[i];
-    if (q.life > 0) {
-      live = true; q.life -= dt; q.v.y -= 7 * dt; q.v.x *= 1 - 1.5 * dt; q.v.y *= 1 - 1.2 * dt; q.v.z = lerp(q.v.z, -S.speed * 0.7, 1 - Math.exp(-1.2 * dt)); q.p.addScaledVector(q.v, dt); q.r.addScaledVector(q.w, dt);
-      dummy.position.copy(q.p); dummy.rotation.set(q.r.x, q.r.y, q.r.z); dummy.scale.setScalar(q.life > 0.3 ? 1 : q.life / 0.3);
-    } else dummy.scale.setScalar(0);
-    dummy.updateMatrix(); conf.setMatrixAt(i, dummy.matrix);
+  // write out the coins and obstacles that show (one draw for all coins, one for each obstacle look)
+  for (let i = 0; i < BATCHES.length; i++) BATCHES[i].count = 0;
+  for (let i = 0; i < coins.length; i++) { const c = coins[i]; if (c.userData.on && c.visible) put(coinBatch, c); }
+  for (let i = 0; i < OBS.length; i++) {
+    const o = OBS[i], u = o.userData; if (!u.on || !o.visible) continue;
+    // a bar that has been passed drops into the road like the gates do, so it never hangs between the camera and the runner
+    let q = 0;
+    if (u.kind === 'bar' && u.k < 0) { q = clamp((o.position.z - S.z - 0.5) / 1.2, 0, 1); o.position.y = -3.2 * q * q; if (q >= 1) continue; }
+    put(u.batch, o);
+    if (u.k < 0 && q < 0.15) { dummy.position.set(o.position.x, 0.03, o.position.z + u.oz); dummy.rotation.set(0, o.rotation.y, 0); dummy.scale.set(u.sw, 1, u.sd); put(blobBatch, dummy); }
   }
-  if (live || conf.userData.live) conf.instanceMatrix.needsUpdate = true; conf.userData.live = live;
-
-  // dust and sparkles
-  let anyP = false;
-  for (let i = 0; i < PUFF; i++) {
-    const q = pp[i];
-    if (q.life > 0) {
-      anyP = true; q.life -= dt; q.v.multiplyScalar(1 - 2.2 * dt); q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt);
-      const u = 1 - q.life / q.max; dummy.position.copy(q.p); dummy.rotation.set(u * 2, u * 3, 0); dummy.scale.setScalar(Math.max(0.001, q.s * (0.6 + u * 1.4) * Math.pow(1 - u, 0.7)));
-    } else dummy.scale.setScalar(0);
-    dummy.updateMatrix(); puffs.setMatrixAt(i, dummy.matrix);
+  if (!shadowOn) for (let i = 0; i < rows.length; i++) {         // no shadow picture: a soft dark strip under each row of gates
+    const r = rows[i]; if (!r.visible || r.userData.sink >= 0.1) continue;
+    dummy.position.set(0, 0.03, r.position.z + 0.15); dummy.rotation.set(0, 0, 0); dummy.scale.set(8.6, 1, 1.5); put(blobBatch, dummy);
   }
-  if (anyP || puffs.userData.live) puffs.instanceMatrix.needsUpdate = true; puffs.userData.live = anyP;
+  // only the batches that show something (or just stopped showing it) are sent to the graphics card
+  for (let i = 0; i < BATCHES.length; i++) { const b = BATCHES[i]; b.visible = b.count > 0; if (b.count > 0) b.instanceMatrix.needsUpdate = true; }
+  // confetti (nothing in the air: nothing to work out and nothing to draw)
+  if (conf.userData.live) {
+    let live = false;
+    for (let i = 0; i < CONF; i++) {
+      const q = cp[i];
+      if (q.life > 0) {
+        live = true; q.life -= dt; q.v.y -= 7 * dt; q.v.x *= 1 - 1.5 * dt; q.v.y *= 1 - 1.2 * dt; q.v.z = lerp(q.v.z, -S.speed * 0.7, 1 - Math.exp(-1.2 * dt)); q.p.addScaledVector(q.v, dt); q.r.addScaledVector(q.w, dt);
+        dummy.position.copy(q.p); dummy.rotation.set(q.r.x, q.r.y, q.r.z); dummy.scale.setScalar(q.life > 0.3 ? 1 : q.life / 0.3);
+      } else dummy.scale.setScalar(0);
+      dummy.updateMatrix(); conf.setMatrixAt(i, dummy.matrix);
+    }
+    conf.instanceMatrix.needsUpdate = true; conf.userData.live = live; conf.visible = live;
+  }
+  // dust and sparkles: soft dots that face the camera, grow quickly and shrink away
+  if (puffs.userData.live) {
+    let live = false;
+    for (let i = 0; i < PUFF; i++) {
+      const q = pp[i];
+      if (q.life > 0) {
+        live = true; q.life -= dt; q.v.x *= 1 - 2.2 * dt; q.v.y *= 1 - 2.2 * dt; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt);
+        const u = 1 - q.life / q.max; dummy.position.copy(q.p); dummy.quaternion.copy(camera.quaternion); dummy.scale.setScalar(Math.max(0.001, q.s * (0.5 + u * 1.3) * (1 - u * u)));
+      } else dummy.scale.setScalar(0);
+      dummy.updateMatrix(); puffs.setMatrixAt(i, dummy.matrix);
+    }
+    puffs.instanceMatrix.needsUpdate = true; puffs.userData.live = live; puffs.visible = live;
+  }
   // speed lines: faint streaks past the camera once you're going fast
   const sp = running ? clamp((S.speed - 15) / 5, 0, 1) : 0;
   lines.material.opacity = damp(lines.material.opacity, sp * 0.35, 3, dt);
@@ -1397,26 +1414,24 @@ function step(dt) {
     }
     lines.instanceMatrix.needsUpdate = true; lines.visible = true;
   } else lines.visible = false;
-  // far world, planes and clouds
-  far.position.z = S.z; far.userData.clouds.position.x = (S.t * 0.6) % 40;
-  for (const pl of planes) {
-    const u = pl.userData, t = S.t * 0.5 + u.ph;
-    pl.position.set(u.x + Math.sin(t) * 4, u.y + Math.sin(t * 1.7) * 0.8, u.z + Math.cos(t * 0.7) * 6);
-    pl.rotation.set(Math.sin(t * 1.7) * 0.2, Math.cos(t) * 0.5, -Math.cos(t) * 0.4);
-  }
-
   // camera: trails the runner on a spring, widens a little with speed, shakes only on a hit
   S.shake = damp(S.shake, 0, 6, dt);
   const portrait = camera.aspect < 0.8;
-  camPos.set(S.x * 0.55, (portrait ? 3.0 : 2.9) + S.y * 0.35 - R.sl * 0.35, S.z + (portrait ? 5.3 : 5.6));
-  camLook.set(S.x * 0.75, (portrait ? 1.75 : 1.4) + S.y * 0.3, S.z - 10);
-  chase.x = damp(chase.x, camPos.x, 7, dt); chase.y = damp(chase.y, camPos.y, 5, dt); chase.z = camPos.z;
-  look.set(damp(look.x, camLook.x, 7, dt), damp(look.y, camLook.y, 5, dt), camLook.z);
+  // on a phone the camera follows the runner's lane more closely and looks a little back toward the middle: the
+  // runner stays well inside the narrow picture, and all three gates stay in it for longer
+  camPos.set(S.x * (portrait ? CAMP.a : 0.55), (portrait ? 3.0 : 2.9) + S.y * 0.35 - R.sl * 0.35, S.z + (portrait ? 5.3 : 5.6));
+  camLook.set(S.x * (portrait ? CAMP.b : 0.75), (portrait ? 1.75 : 1.4) + S.y * 0.3, S.z - 10);
+  const follow = portrait ? CAMP.k : 7;
+  chase.x = damp(chase.x, camPos.x, follow, dt); chase.y = damp(chase.y, camPos.y, 5, dt); chase.z = camPos.z;
+  look.set(damp(look.x, camLook.x, follow, dt), damp(look.y, camLook.y, 5, dt), camLook.z);
   // on the start screen the camera circles in front of the runner, then swoops behind when the run starts
   S.camB = S.mode === 'idle' ? 0 : damp(S.camB || 0, 1, 2.4, dt);
   S.orb = damp(S.orb == null ? 2.55 : S.orb, SHOP.open && SHOP.tab === 'pack' ? 0.75 : 2.55, 2.6, dt);
-  const e = S.camB * S.camB * (3 - 2 * S.camB), th = S.orb + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? 4.4 : 4.0;
-  orbit.set(S.x + rr * Math.sin(th), portrait ? 2.5 : 1.9, S.z + rr * Math.cos(th)); orbitLook.set(S.x, portrait ? 0.35 : 1.0, S.z);
+  // the runner stays clear of the sheets: on a wide screen it stands to the left of them, on a phone above them (see IDLE)
+  S.iR = damp(S.iR || IDLE.rr, IDLE.rr, 4, dt); S.iL = damp(S.iL == null ? IDLE.ly : S.iL, IDLE.ly, 4, dt);
+  const e = S.camB * S.camB * (3 - 2 * S.camB), th = S.orb + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? S.iR : 4.0, side = portrait ? 0 : Math.min(1.35, 0.9 * camera.aspect);
+  orbit.set(S.x + rr * Math.sin(th) + side * Math.cos(th), portrait ? IDLE.h : 1.9, S.z + rr * Math.cos(th) - side * Math.sin(th));
+  orbitLook.set(S.x + side * Math.cos(th), portrait ? S.iL : 1.0, S.z - side * Math.sin(th));
   camera.position.lerpVectors(orbit, chase, e); lookNow.lerpVectors(orbitLook, look, e);
   camera.lookAt(lookNow);
   if (S.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * 0.25 * S.shake; camera.position.y += (Math.random() - 0.5) * 0.2 * S.shake; }
@@ -1431,34 +1446,50 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 68 : 56; camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); aimSoon(); });
 
 let last = performance.now();
-const Q = { lv: 0, n: 0, t: 0, base: renderer.getPixelRatio() };
+const Q = { lv: 0, n: 0, t: 0, base: renderer.getPixelRatio() }, QKEY = 'isatprep:run:q';
+// Two seconds under 48 frames a second in a run: one step down. The step reached is kept on the device, so the
+// next visit starts there instead of stuttering down again.
 function quality(raw) {
   if (S.mode !== 'run' || raw > 0.25 || document.hidden) return;
   Q.n++; Q.t += raw;
-  if (Q.t < 3) return;
+  if (Q.t < 2) return;
   const fps = Q.n / Q.t; Q.n = 0; Q.t = 0;
-  if (fps < 48 && Q.lv < 3) { Q.lv++; renderer.setPixelRatio(Math.max(1, Q.base * [1, 0.8, 0.65, 0.5][Q.lv])); if (Q.lv === 3) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+  if (fps < 48 && Q.lv < 3) { setQuality(Q.lv + 1); keepQ(); }
 }
-let snapWant = false;
+function savedQ() { try { const q = JSON.parse(get(QKEY) || 'null'); return q && q.lv >= 0 && q.lv <= 3 ? q : null; } catch (e) { return null; } }
+function keepQ() { const q = savedQ(); if ((q ? q.lv : 0) !== Q.lv) set(QKEY, JSON.stringify({ lv: Q.lv, t: Date.now() })); }
+// Slower device, lighter picture. Each step makes the picture a little less sharp (never below one dot per screen
+// dot), brings the haze closer (the street behind it is not drawn) and turns far buildings plainer sooner; from
+// step 1 the shadow picture is off on computers too. Nothing here builds a shader.
+function setQuality(lv) {
+  Q.lv = lv; renderer.setPixelRatio(Math.max(1, Q.base * [1, 0.85, 0.72, 0.6][lv]));
+  if (lv >= 1) shadows(false);
+  scene.fog.far = CITY.view = VIEW[stepOf(lv)]; scene.fog.near = lv >= 2 ? 45 : 60; CITY.liteAt = LITE[stepOf(lv)];
+}
+// the step kept from last time; after three days one step up is tried again (the phone may have been busy that day)
+{ const q = savedQ(); if (q && q.lv > 0) { const lv = q.lv - (Date.now() - q.t > 3 * 864e5 ? 1 : 0); if (lv > 0) setQuality(lv); } }
+let snapWant = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; quality(raw);
   if (S.mode !== 'paused') step(dt);
+  if (WARM.busy && S.mode === 'idle') return;      // shaders are being built in the background: the picture holds still, the page stays usable
   renderer.render(scene, camera);
-  if (snapWant) {           // where the runner stands in the picture (feet and head), so the share card can frame it
-    snapWant = false;
+  if (snapWant > 0 && --snapWant === 0) {           // where the runner stands in the picture (feet and head), so the share card can frame it
     try {
-      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, 2.05 + (LOOK.hat === 'hat:santa' ? 0.5 : LOOK.hat !== 'hat:none' ? 0.2 : 0), S.z).project(camera), im = new Image();
-      im.src = canvas.toDataURL('image/jpeg', 0.86); S.shot = im; S.shotBox = { x: (f.x + 1) / 2, top: (1 - h.y) / 2, bottom: (1 - f.y) / 2 };
+      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, R.height + (LOOK.hat === 'hat:santa' ? 0.4 : LOOK.hat !== 'hat:none' ? 0.2 : 0.05), S.z).project(camera), im = new Image();
+      S.shotBox = { x: (f.x + 1) / 2, top: (1 - h.y) / 2, bottom: (1 - f.y) / 2 }; S.shot = im;
+      // the picture is packed in the background where the browser can do that
+      if (canvas.toBlob) canvas.toBlob(b => { if (b) im.src = URL.createObjectURL(b); }, 'image/jpeg', 0.86); else im.src = canvas.toDataURL('image/jpeg', 0.86);
     } catch (e) { }
   }
 }
 
 // a test hook (used only in local checks): step the game by hand when the page has no animation frames
-window.__wr = { S, rows, OBS, heartP, segs, camera, Q, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide,
-  board: () => BOARD, guest: () => GUEST, chance: () => CH, me: () => ME, look: () => LOOK, PW, getPw, R, pick: () => PICK };
+window.__wr = { IDLE, CAMP, S, rows, OBS, heartP, segs, camera, Q, CITY, WORLD, WARM, BATCHES, coins, setQuality, worldFrom, puff, burst, sun, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); renderer.render(scene, camera); }, start, move, jump, slide,
+  board: () => BOARD, guest: () => GUEST, chance: () => CH, me: () => ME, look: () => LOOK, PW, getPw, get R() { return R; }, RUN, char: () => CHAR, pickChar, renderer, scene, pick: () => PICK };
 
 if (!V || !WORDS.length) app.innerHTML = '<p class="wr-err">Couldn’t load the words. Check your connection and reload.</p>';
 else {
@@ -1466,7 +1497,8 @@ else {
   const boot = () => {
     booted = true; resize(); render(); resetWorld();
     camera.position.set(0, 3, 5.4); look.set(0, 1.6, -10);
-    (document.fonts ? document.fonts.load('600 80px Geist') : Promise.resolve()).catch(() => { }).then(() => { fontReady = true; });
+    // the cards that were drawn before the font arrived are drawn again with it
+    (document.fonts ? document.fonts.load('700 80px Geist') : Promise.resolve()).catch(() => { }).then(() => { for (const r of rows) if (r.visible) for (const g of r.userData.gates) if (g.word && cardQ.indexOf(g) < 0) cardQ.push(g); });
     renderer.setAnimationLoop(frame);
   };
   // signed out: play as a guest instead of going to the landing page; logging in here later runs the first one

@@ -18,19 +18,36 @@
   <link rel="stylesheet" href="css/hub.css?v=35e8f7b393">
   <link rel="stylesheet" href="css/account.css?v=4d70f7af15">
   <link rel="stylesheet" href="css/xmas.css?v=2751d13f0c">
-  <link rel="stylesheet" href="css/word-run.css?v=56c620dae5">
+  <link rel="stylesheet" href="css/word-run.css?v=ff1a957b63">
   <script src="js/xmas.js?v=7cf957d45a"></script>
 </head>
 <body class="hub wrb" data-page="word-run">
   <canvas id="wrc" aria-label="Word Run game"></canvas>
   <div class="wr-vig" aria-hidden="true"></div>
-  <div id="app" class="wr"><p class="wr-err">Loading…</p></div>
+  <div id="app" class="wr"><p class="wr-err" id="wrLoad">Loading…</p></div>
   <noscript><p>This game needs JavaScript. Please open the link in Chrome or Safari.</p></noscript>
+  <!-- If the game's code cannot be fetched, say so (with a way to try again) instead of "Loading…" for ever. -->
+  <script>
+    (function () {
+      function say(text) { var p = document.getElementById('wrLoad'); if (p) p.innerHTML = text + ' <a href="word-run.html" onclick="location.reload();return false">Reload</a>'; }
+      window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT' && /word-run\.js/.test(t.src || '')) say('Couldn’t load the game. Check your connection.'); }, true);
+      setTimeout(function () { say('Still loading… If nothing happens, check your connection.'); }, 15000);
+    })();
+  </script>
   <script src="js/config.js?v=2d924df299"></script>
   <script src="js/account.js?v=0645e31f29"></script>
   <script src="js/vocab-data.js?v=932902713d"></script>
   <script src="js/vocab.js?v=b8343e6fec"></script>
   <script src="js/sharecard.js?v=4d7a1fb694"></script>
-  <script type="module" src="js/word-run.js?v=e3358755b6"></script>
+  <!-- Files the game loads by itself (js/wr/*.js read the addresses from here; the build adds ?v= to each one). -->
+  <template id="wrAssets">
+    <a data-k="runner-code" href="js/wr/runner.js?v=5544d6b716"></a>
+    <a data-k="runner-anims" href="vendor/wordrun/runner/anims.glb?v=c4ec70a9e3"></a>
+    <a data-k="runner-medium" href="vendor/wordrun/runner/body-medium.glb?v=5c1c341495"></a>
+    <a data-k="runner-feminine" href="vendor/wordrun/runner/body-feminine.glb?v=eab2ed16fd"></a>
+    <a data-k="city" href="vendor/wordrun/worlds/city.wrp?v=a9ce24beff"></a>
+    <a data-k="city-gz" href="vendor/wordrun/worlds/city.wrp.gz?v=35b9ca33b0"></a>
+  </template>
+  <script type="module" src="js/word-run.js?v=4cbe49a45c"></script>
 </body>
 </html>
