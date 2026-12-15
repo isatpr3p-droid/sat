@@ -488,8 +488,11 @@
   });
 
   // First visit with an account: three quick tips (leaderboard, Ranks, talking to others). Shown once.
+  // Home can render more than once while it loads; only the first call may start the tour (two used to open at once).
+  var touring = false;
   function tour() {
-    if (!ACC() || get('isatprep:tour') || document.querySelector('.rk-tour')) return;
+    if (touring || !ACC() || get('isatprep:tour') || document.querySelector('.rk-tour')) return;
+    touring = true;
     var steps = [
       ['#rkHome .rk-card', 'Climb the leaderboard', 'Every mock you finish puts you on the board. See who’s on top and where you stand.'],
       [function () { var a = document.querySelector('.dnav a[href="ranks.html"]'); return a && a.offsetParent ? a : document.querySelector('.isat-rk'); }, 'Ranks, one tap away', 'Daily mock boards, the marathon and the Battle league. Your best place shows here once you’re on a board.'],
@@ -517,7 +520,7 @@
       box.querySelector('.next').onclick = function () { if (++i < steps.length) show(); else done(); };
       requestAnimationFrame(place); setTimeout(place, 60);
     }
-    setTimeout(function () { if (!document.querySelector('#rkHome .rk-card')) return; document.body.appendChild(ring); document.body.appendChild(box); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); show(); }, 700);
+    setTimeout(function () { if (!document.querySelector('#rkHome .rk-card')) { touring = false; return; } document.body.appendChild(ring); document.body.appendChild(box); addEventListener('resize', place); addEventListener('scroll', place, { passive: true }); show(); }, 700);
   }
 
   /* ------------------------------------------------------------ Mocks */
