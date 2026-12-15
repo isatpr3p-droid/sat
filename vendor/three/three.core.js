@@ -3029,19 +3029,6 @@ const MathUtils = {
  */
 class Vector2 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isVector2 = true;
-
-	}
-
 	/**
 	 * Constructs a new 2D vector.
 	 *
@@ -3868,6 +3855,10 @@ class Vector2 {
 	}
 
 }
+
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Vector2.prototype.isVector2 = true;
 
 /**
  * Class for representing a Quaternion. Quaternions are used in three.js to represent rotations.
@@ -4799,19 +4790,6 @@ class Quaternion {
  * ```
  */
 class Vector3 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isVector3 = true;
-
-	}
 
 	/**
 	 * Constructs a new 3D vector.
@@ -6029,6 +6007,10 @@ class Vector3 {
 
 }
 
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Vector3.prototype.isVector3 = true;
+
 const _vector$c = /*@__PURE__*/ new Vector3();
 const _quaternion$5 = /*@__PURE__*/ new Quaternion();
 
@@ -6061,19 +6043,6 @@ const _quaternion$5 = /*@__PURE__*/ new Quaternion();
  * transpose of any matrices outlined here to make sense of the calculations.
  */
 class Matrix3 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isMatrix3 = true;
-
-	}
 
 	/**
 	 * Constructs a new 3x3 matrix. The arguments are supposed to be
@@ -6654,6 +6623,10 @@ class Matrix3 {
 	}
 
 }
+
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Matrix3.prototype.isMatrix3 = true;
 
 const _m3 = /*@__PURE__*/ new Matrix3();
 
@@ -8086,19 +8059,6 @@ Texture.DEFAULT_ANISOTROPY = 1;
  */
 class Vector4 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isVector4 = true;
-
-	}
-
 	/**
 	 * Constructs a new 4D vector.
 	 *
@@ -9120,6 +9080,10 @@ class Vector4 {
 
 }
 
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Vector4.prototype.isVector4 = true;
+
 /**
  * A render target is a buffer where the video card draws pixels for a scene
  * that is being rendered in the background. It is used in different effects,
@@ -10042,19 +10006,6 @@ class WebGL3DRenderTarget extends WebGLRenderTarget {
  * transpose of any matrices outlined here to make sense of the calculations.
  */
 class Matrix4 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isMatrix4 = true;
-
-	}
 
 	/**
 	 * Constructs a new 4x4 matrix. The arguments are supposed to be
@@ -11322,6 +11273,10 @@ class Matrix4 {
 	}
 
 }
+
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Matrix4.prototype.isMatrix4 = true;
 
 const _v1$7 = /*@__PURE__*/ new Vector3();
 const _m1$2 = /*@__PURE__*/ new Matrix4();
@@ -57772,19 +57727,6 @@ class Cylindrical {
  */
 class Matrix2 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		this.prototype.isMatrix2 = true;
-
-	}
-
 	/**
 	 * Constructs a new 2x2 matrix. The arguments are supposed to be
 	 * in row-major order. If no arguments are provided, the constructor
@@ -57872,6 +57814,10 @@ class Matrix2 {
 	}
 
 }
+
+// A flag for type testing, set here and not in a static block inside the class, so that older
+// browsers (Safari before 16.4, as on iOS 15) can read this file.
+Matrix2.prototype.isMatrix2 = true;
 
 const _vector$4 = /*@__PURE__*/ new Vector2();
 

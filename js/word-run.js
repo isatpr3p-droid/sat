@@ -7,10 +7,19 @@
    picture (js/sharecard.js). Signed out: guests play Easy words; their best run of the week waits on the device and goes
    on the board once after they log in. Losing the last heart gives one last chance per run: a word to answer in 6 seconds. */
 import * as THREE from '../vendor/three/three.module.js';
-import { makeSimpleRunner } from './wr/runner-simple.js?v=4f0fda3a97';
-import { loadPack, assetUrl } from './wr/pack.js?v=162fc5b02b';
-import { makeCity, plainPack, OBSTACLES } from './wr/city.js?v=c4713efd33';
+import { makeSimpleRunner } from './wr/runner-simple.js?v=956e7d8a32';
+import { loadPack, assetUrl } from './wr/pack.js?v=68bf5b2e90';
+import { makeCity, plainPack, OBSTACLES } from './wr/city.js?v=9bf732ea76';
 
+// Older browsers (Safari before 16, Chrome before 99) cannot draw a rounded rectangle on a canvas by themselves:
+// the word cards, the runners' painted skins and anything else drawn here use this plain version instead.
+if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(Array.isArray(r) ? +r[0] || 0 : +r || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+  };
+}
 const V = window.IsatVocab, WORDS = (V && V.words) || [], ACC = window.IsatAccount;
 const PTS = [0, 100, 150, 200];                      // points per right word on Easy, Medium, Hard (times the streak bonus)
 const GKEY = 'isatprep:run:guest';                   // a guest's best run this week, sent once after they log in
@@ -202,7 +211,8 @@ function warmAll() {
 /* ------------------------------------------------------------ the runner */
 // The runner is a small animated model (js/wr/runner.js). Its files load while the start screen is up, and the Run
 // button waits for them. R starts as an empty stand-in that is never drawn. If the files do not come (or take more
-// than 10 seconds) a plain runner built from simple shapes takes over (js/wr/runner-simple.js), so a run can always start.
+// than 10 seconds) a plain runner built from simple shapes takes over (js/wr/runner-simple.js), so a run can always
+// start; the files are then asked for again a little later, and the real runner takes over at the next calm moment.
 // The game moves R.root and R.shadow and keeps the numbers run, air, sl, sq, trip and fall; R.update() poses the body.
 let R = { root: new THREE.Object3D(), shadow: new THREE.Mesh(), height: 1.9, run: 0, air: 0, sl: 0, sq: 0, trip: 0, fall: 0, setLook() { }, update() { } };
 const RST = { phase: 0, running: 0, air: 0, slide: 0, trip: 0, fall: 0, vx: 0, vy: 0, y: 0, t: 0, sq: 0, yaw: 0, idle: true };   // what R.update reads, refilled every frame
@@ -216,17 +226,23 @@ let CHAR = get(CKEY) || 'timur', CHAR_OK = CHAR;      // which runner the player
 function useRunner(n) {
   n.root.position.copy(R.root.position); n.shadow.position.copy(R.shadow.position);
   for (const k of ['run', 'air', 'sl', 'sq', 'trip', 'fall']) n[k] = R[k] || 0;
-  scene.remove(R.root, R.shadow); R = n; scene.add(R.root, R.shadow);
+  scene.remove(R.root, R.shadow); R = n; scene.add(R.root, R.shadow); R.update(RST, 0);      // posed at once, even on the pause screen
   RUN.ready = true; RUN.late = null;
   applyLook(SHOP.open ? shopLook() : LOOK); warmAll();      // build its shaders now, not in the middle of a run
   paintGo(); if (SHOP.open) paintShop(true);
 }
 const canSwap = () => S.mode === 'idle' || S.mode === 'over';
-import(assetUrl('runner-code') || './wr/runner.js').then(m => {
-  RM = m; if (!m.CHARACTERS[CHAR]) CHAR = m.DEFAULT_CHARACTER; CHAR_OK = CHAR;
-  return m.loadRunner({ character: CHAR });
-}).then(n => { if (!RUN.ready || canSwap()) useRunner(n); else RUN.late = n; },
-  () => { if (!RUN.ready) useRunner(makeSimpleRunner()); });
+// a calm moment to change the runner: the start screen, the end of a run, or the pause screen when it is not in the air
+const calm = () => canSwap() || (S.mode === 'paused' && S.y <= 0.001 && !(S.slide > 0));
+let realTry = 0;
+function loadReal() {
+  import(assetUrl('runner-code') || './wr/runner.js').then(m => {
+    RM = m; if (!m.CHARACTERS[CHAR]) CHAR = m.DEFAULT_CHARACTER; CHAR_OK = CHAR;
+    return m.loadRunner({ character: CHAR });
+  }).then(n => { if (!RUN.ready || calm()) useRunner(n); else RUN.late = n; },
+    () => { if (!RUN.ready) useRunner(makeSimpleRunner()); if (realTry < 3) setTimeout(loadReal, [5000, 20000, 60000][realTry++]); });
+}
+loadReal();
 setTimeout(() => { if (!RUN.ready) useRunner(makeSimpleRunner()); }, 10000);
 loadPack(assetUrl('city'), { gz: assetUrl('city-gz') }).then(worldFrom, () => worldFrom(null));
 setTimeout(() => { if (!WORLD.ready && !WORLD.busy) worldFrom(null); }, 10000);
@@ -381,7 +397,7 @@ for (const kind of ['low', 'bar', 'tall']) OBSTACLES[kind].forEach((def, vi) => 
   const hb = def.hb == null ? def.hz : def.hb;
   for (let i = 0; i < POOL[kind]; i++) {
     const o = new THREE.Object3D(); o.visible = false;
-    o.userData = { kind, vi, hz: def.hz, hb, oz: (def.hz - hb) / 2, heavy: !!def.heavy, sw: def.w, sd: def.d, batch: mesh, on: false, k: -1, hit: false, side: false, v: new THREE.Vector3(), w: new THREE.Vector3() }; OBS.push(o);
+    o.userData = { kind, vi, hz: def.hz, hb, oz: (def.hz - hb) / 2, heavy: !!def.heavy, sw: def.w, sd: def.d, batch: mesh, on: false, k: -1, hit: false, side: false, sg: 0, v: new THREE.Vector3(), w: new THREE.Vector3() }; OBS.push(o);
   }
 });
 // a soft dark patch on the road under every obstacle (and, without the shadow picture, under every row of gates)
@@ -522,7 +538,7 @@ const SFX = {
 
 /* ------------------------------------------------------------ game state */
 const S = { mode: 'idle', z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, t: 0,
-  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0,
+  score: 0, coins: 0, right: 0, wrong: 0, streak: 0, bestStreak: 0, hearts: 3, nextGate: -70, shake: 0, missed: {}, lv: 1, inv: 0, secNo: 0, prevLane: 1, fromX: 0, slowT: 0, dieT: 0,
   again: [], daily: false };
 let deck = [];
 function buildDeck() {
@@ -567,7 +583,7 @@ function placeRow(row, z) {
 }
 function resetWorld() {
   Object.assign(S, { z: 0, x: 0, vx: 0, lane: 1, y: 0, vy: 0, slide: 0, speed: START_SPEED, phase: 0, score: 0, coins: 0, right: 0, wrong: 0,
-    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, slowT: 0, dieT: 0, chance: false, lastMissed: -1,
+    streak: 0, bestStreak: 0, hearts: 3, nextGate: -72, shake: 0, missed: {}, inv: 0, secNo: 0, prevLane: 1, fromX: 0, slowT: 0, dieT: 0, chance: false, lastMissed: -1,
     again: [], mag: 0, shield: false, think: false, thinkOn: 0, slowMo: 0, counted: false });
   Object.values(PW).forEach(p => { p.visible = false; p.userData.on = false; });
   rows.forEach(r => { r.visible = false; r.userData.z = 1e9; r.userData.done = true; });
@@ -586,7 +602,7 @@ function resetWorld() {
 /* ------------------------------------------------------------ input */
 function move(d) {
   if (S.mode !== 'run') return;
-  const l = clamp(S.lane + d, 0, 2); if (l !== S.lane) { S.prevLane = S.lane; S.lane = l; SFX.lane(); }
+  const l = clamp(S.lane + d, 0, 2); if (l !== S.lane) { S.prevLane = S.lane; S.lane = l; S.fromX = S.x; SFX.lane(); }
 }
 function jump() {
   if (S.mode !== 'run') return;
@@ -660,8 +676,8 @@ function hudHtml() {
   return '<div class="wr-hud" id="hud">' +
     '<div class="wr-top"><a class="wr-ic" id="closeBtn" href="' + home() + '" aria-label="' + (GUEST ? 'Back to isatprep' : 'Back to Vocabulary') + '">' + ICON.close + '</a>' +
     '<div class="wr-hearts" id="hearts">' + ICON.heart.repeat(3) + '</div>' +
-    '<div class="wr-score"><span class="cap">Score</span><b class="mono" id="score">0</b></div>' +
-    '<div class="wr-coin"><i></i><b class="mono" id="coins">0</b></div>' +
+    '<div class="wr-score"><span class="wr-vh">Score</span><b class="mono" id="score">0</b></div>' +
+    '<div class="wr-coin"><i></i><span class="wr-vh">Coins</span><b class="mono" id="coins">0</b></div>' +
     '<button class="wr-ic" id="pauseBtn" aria-label="Pause">' + ICON.pause + '</button>' +
     '<button class="wr-ic" id="sndBtn" data-snd type="button"></button></div>' +
     '<div class="wr-prompt" id="prompt"><span class="cap" id="pcap">Find the word</span><b id="ptext"></b>' +
@@ -670,6 +686,7 @@ function hudHtml() {
     '<div class="wr-pops" id="pops"></div><div class="wr-count" id="count"></div>';
 }
 let PICK = 1;                                      // the level picked for a free run
+let HOW = false;                                   // short screens: the how-to-play lines are open
 function startHtml() {
   V.load(); PICK = GUEST ? 1 : V.level();
   const best = V.best('run'), day = MODE === 'day' && V2 && !GUEST, me = signedIn() && V2 && ME;
@@ -682,15 +699,16 @@ function startHtml() {
     (GUEST ? ICON.lock : '') + '</button></div>' : '';
   const db = me && ME.day, dm = db && db.me;
   const streak = me && ME.streak && !ME.streak.done ? '<p class="wr-sline">' + ICON.flame + 'Get 10 words right in one run and today counts for your streak.</p>' : '';
-  return '<div class="wr-sheet" id="startSheet"><div class="wr-sheet-in">' +
+  return '<div class="wr-sheet" id="startSheet"><div class="wr-sheet-in' + (HOW ? ' is-how' : '') + '">' +
     '<span class="cap">Vocabulary · game</span><h1>Word Run</h1>' + modes +
-    (day ? '<p>Everyone gets the same road and the same words today. The words get harder as you go.</p>' +
+    (day ? '<p class="wr-how">Everyone gets the same road and the same words today. The words get harder as you go.</p>' +
         '<div class="wr-dayme">' + (dm ? '<b class="mono">#' + dm.pos + '</b> of ' + db.n + ' today · your best <b class="mono">' + fmt(dm.score) + '</b>'
           : db && db.n ? db.n + (db.n === 1 ? ' student has' : ' students have') + ' played today. Your turn.' : 'Nobody has played today yet. Be the first.') + '</div>'
-      : '<p>A meaning appears at the top. Three gates, three words. Run through the right one. Harder words score more.</p>' +
+      : '<p class="wr-how">A meaning appears at the top. Three gates, three words. Run through the right one. Harder words score more.</p>' +
         '<div class="wr-lv" role="radiogroup" aria-label="Level">' + [1, 2, 3].map(lv).join('') + '</div>') +
     (GUEST ? '<p class="wr-lvnote" id="lvNote" hidden></p>' : '') + streak +
-    '<div class="wr-keys"><span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> slide</span><span class="wr-touch">or swipe</span></div>' +
+    '<div class="wr-keys wr-how"><span><kbd>←</kbd><kbd>→</kbd> lanes</span><span><kbd>↑</kbd> jump</span><span><kbd>↓</kbd> slide</span><span class="wr-touch">Swipe to change lanes, jump and slide</span></div>' +
+    '<button class="wr-link wr-howb" type="button" id="howBtn" aria-expanded="' + HOW + '">How to play</button>' +      // short screens: the two lines above fold away behind this
     '<button class="wr-go" id="goBtn"' + (canRun() ? '' : ' disabled') + '>' + goLabel(day) + '</button>' +
     '<div class="wr-foot"><span id="wrBest">' + footText(best) + '</span>' +
     '<button class="wr-looksb" id="looksBtn" type="button">' + (me ? '<i class="wr-ci"></i><b class="mono">' + fmt(ME.coins || 0) + '</b>' : '') + 'Looks</button>' +
@@ -803,13 +821,13 @@ function shopHtml() {
         '<button role="tab" type="button" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + n + '</button>').join('') + '</div>' +
       '<div class="wr-items t-' + tab + '">' + LOOKS[tab].map(item).join('') + '</div>' +
       '<div class="wr-sact">' + shopAct(sel) + '</div>'
-      : (SHOP.msg ? '<p class="wr-smsg">' + esc(SHOP.msg) + '</p>' : '') +
+      : (SHOP.msg ? '<p class="wr-smsg" role="status">' + esc(SHOP.msg) + '</p>' : '') +
         (GUEST ? '<p class="wr-snote">Hoodies, hats and bags are bought with the coins you pick up. <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a> to keep your coins.</p>' : '')) +
     '<button class="wr-link" type="button" id="shopDone">Done</button></div></div>';
 }
 function shopAct(sel) {
   const it = lookOf(sel), own = owns(sel);
-  if (SHOP.msg) return '<p class="wr-smsg">' + esc(SHOP.msg) + '</p>';
+  if (SHOP.msg) return '<p class="wr-smsg" role="status">' + esc(SHOP.msg) + '</p>';
   if (LOOK[SHOP.tab] === sel) return '<button class="wr-go is-done" type="button" disabled>Wearing it</button>';
   if (own) return '<button class="wr-go" type="button" id="wearBtn">Wear it</button>';
   const need = it[2] - coinsLeft();
@@ -819,12 +837,38 @@ function shopAct(sel) {
 function openShop() {
   if (!RUN.ready) return;
   SHOP.open = true; SHOP.tab = SHOP.tab || 'hood'; SHOP.sel = LOOK[SHOP.tab]; SHOP.msg = '';
+  let html; try { html = shopHtml(); } catch (e) { SHOP.open = false; SHOP.sel = null; return; }      // never hide the start screen for a sheet that cannot be drawn
   const sh = $('startSheet'); if (sh) sh.hidden = true;
   const old = $('shopSheet'); if (old) old.remove();
-  app.insertAdjacentHTML('beforeend', shopHtml()); app.classList.add('is-shop'); aimSoon();
+  app.insertAdjacentHTML('beforeend', html); app.classList.add('is-shop'); rowAt(null); aimSoon();
+}
+// On a phone the hoodies, hats or bags are one row that scrolls sideways: the row keeps its place when the sheet is
+// drawn again (left), and opens with the picked one in the middle (left null). The picked one is always in sight.
+function rowAt(left) {
+  const row = document.querySelector('#shopSheet .wr-items'); if (!row || row.scrollWidth <= row.clientWidth + 1) return;
+  if (left != null) row.scrollLeft = left;
+  const p = row.querySelector('[aria-pressed="true"]'); if (!p) return;
+  const a = row.getBoundingClientRect(), b = p.getBoundingClientRect();
+  if (left == null) row.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+  else if (b.left < a.left + 14) row.scrollLeft -= a.left + 14 - b.left;
+  else if (b.right > a.right - 14) row.scrollLeft += b.right - a.right + 14;
 }
 // draw the sheet again and show what is picked on the runner (keep: only the sheet, the runner is already dressed)
-function paintShop(keep) { const el = $('shopSheet'); if (el) el.outerHTML = shopHtml(); if (!keep) applyLook(shopLook()); aimSoon(); }
+// (keyboard focus stays on the same button, or on the thing picked if that button is gone)
+function paintShop(keep) {
+  const el = $('shopSheet');
+  if (el) {
+    const a = document.activeElement, k = a && a !== el && el.contains(a) ? ['data-char', 'data-item', 'data-tab', 'id'].find(n => a.hasAttribute(n)) : null, v = k && a.getAttribute(k);
+    const row = el.querySelector('.wr-items'), left = row && row.classList.contains('t-' + SHOP.tab) ? row.scrollLeft : null;
+    el.outerHTML = shopHtml(); rowAt(left);
+    if (k) {
+      const sh = $('shopSheet'), same = sh && sh.querySelector('[' + k + '="' + v + '"]:not([disabled])');
+      const to = same || (sh && (sh.querySelector('[data-item="' + SHOP.sel + '"]') || sh.querySelector('[data-char="' + CHAR + '"]') || $('shopDone')));
+      if (to) to.focus({ preventScroll: true });
+    }
+  }
+  if (!keep) applyLook(shopLook()); aimSoon();
+}
 function closeShop() {
   SHOP.open = false; SHOP.sel = null; applyLook(LOOK);
   const el = $('shopSheet'); if (el) el.remove(); app.classList.remove('is-shop');
@@ -874,6 +918,7 @@ function pause(on) {
     ov.innerHTML = '<div><h2>Paused</h2><button class="wr-go" id="resumeBtn">' + ICON.play + 'Resume</button>' +
       '<button class="wr-snd" type="button" data-snd="text"></button><a class="wr-link" href="' + home() + '">Quit</a></div>';
     app.appendChild(ov); ov.querySelectorAll('[data-snd]').forEach(paintSnd);
+    if (RUN.late && calm()) useRunner(RUN.late);      // the real runner came in during the run: it takes over here
   } else if (!on && S.mode === 'paused') { S.mode = 'run'; app.classList.remove('is-paused'); const ov = $('pauseOv'); if (ov) ov.remove(); }
 }
 function start() {
@@ -882,12 +927,20 @@ function start() {
   S.daily = MODE === 'day' && V2 && signedIn(); S.lv = S.daily ? 0 : PICK;
   roadR = S.daily ? mulberry(hashStr('road:' + todayKey())) : Math.random;
   wordR = S.daily ? mulberry(hashStr('words:' + todayKey())) : Math.random;
-  resetWorld(); V.load(); if (S.shot && /^blob:/.test(S.shot.src)) URL.revokeObjectURL(S.shot.src); S.shot = null; snapWant = signedIn() ? 3 : 0;      // the picture for the share card: only for players who can share, and a few frames after the tap, not in it
+  resetWorld(); V.load(); if (S.shot && /^blob:/.test(S.shot.src)) URL.revokeObjectURL(S.shot.src); S.shot = null; snapWant = 0;
+  // the picture for the share card (a guest who logs in on the end card can share too): taken while the countdown
+  // is on, about a second after the tap (between "3" and "2"), once the browser has a free moment
+  const run = ++shotRun, snap = () => { if (S.mode === 'count' && run === shotRun) snapWant = 1; };
+  setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(snap, { timeout: 300 }); else snap(); }, 900);
   app.className = 'wr is-count'; const sh = $('startSheet'); if (sh) sh.remove();
   const end = $('endSheet'); if (end) end.remove();
   hud(); paintPw(); S.mode = 'count';
-  let n = 3; const c = $('count');
+  let n = 3, away = false; const c = $('count');
   const step = () => {
+    if (S.mode !== 'count') return;
+    // the tab is hidden: the countdown waits for the player to come back, then counts again from 3
+    if (document.hidden) { away = true; c.innerHTML = ''; setTimeout(step, 300); return; }
+    if (away) { away = false; n = 3; }
     if (n === 0) { c.innerHTML = '<span class="go">Go!</span>'; SFX.go(); S.mode = 'run'; app.className = 'wr is-run'; setTimeout(() => { c.innerHTML = ''; }, 600); return; }
     c.innerHTML = '<span>' + n + '</span>'; SFX.count(); n--; setTimeout(step, 620);
   };
@@ -915,7 +968,8 @@ function endCard(r, sent) {
   const old = $('endSheet'); if (old) old.remove();
   const board = signedIn(), miss = board || GUEST ? r.missed.slice(0, 3) : r.missed;
   const el = document.createElement('div'); el.className = 'wr-sheet wr-end'; el.id = 'endSheet';
-  el.innerHTML = '<div class="wr-sheet-in"><span class="cap">' + (r.daily ? 'Today’s Run' : LVN[r.lv] + ' words') + ' · run over</span>' +
+  // wr-endb scrolls on a short screen; wr-endf (Run again, Share) always stays in sight under it
+  el.innerHTML = '<div class="wr-sheet-in"><div class="wr-endb"><span class="cap">' + (r.daily ? 'Today’s Run' : LVN[r.lv] + ' words') + ' · run over</span>' +
     '<div class="wr-big mono">' + fmt(r.score) + '</div>' + (r.nb ? '<span class="wr-nb">New best!</span>' : '<span class="wr-pb mono">Best ' + fmt(V.best('run')) + '</span>') +
     '<div class="wr-stats"><div><b class="mono">' + r.right + '</b><span>right words</span></div><div><b class="mono">' + r.streak + '</b><span>best streak</span></div>' +
     '<div><b class="mono">' + r.coins + '</b><span>coins</span></div><div><b class="mono">' + fmt(r.dist) + ' m</b><span>distance</span></div></div>' +
@@ -925,11 +979,11 @@ function endCard(r, sent) {
       (ACC && ACC.google ? '<button class="wr-gb dark" type="button" data-acct="google"><span class="g-ico" aria-hidden="true"></span>Continue with Google</button>' : '') +
       '<button class="wr-gb light" type="button" data-acct="login"><span class="tg-ico" aria-hidden="true"></span>Log in with Telegram</button>' : '') +
     (miss.length ? '<div class="wr-miss"><span class="cap">Words to review</span>' + miss.map(w => '<p><b>' + esc(w.w) + '</b> ' + esc(short(w.m)) + '</p>').join('') +
-      (r.missed.length > miss.length ? '<p class="wr-more">and ' + (r.missed.length - miss.length) + ' more</p>' : '') + '</div>' : '') +
+      (r.missed.length > miss.length ? '<p class="wr-more">and ' + (r.missed.length - miss.length) + ' more</p>' : '') + '</div>' : '') + '</div><div class="wr-endf">' +
     (GUEST ? '<button class="wr-link wr-again" type="button" id="againBtn">Run again as a guest</button>'
       : '<div class="wr-btns"><button class="wr-go" id="againBtn">' + ICON.play + 'Run again</button>' +
         (board ? '<button class="wr-share" type="button" id="shareBtn">' + ICON.share + 'Share</button>' : '') + '</div>' +
-        '<a class="wr-link" href="vocab.html">Back to Vocabulary</a>') + '</div>';
+        '<a class="wr-link" href="vocab.html">Back to Vocabulary</a>') + '</div></div>';
   app.appendChild(el);
   if (board) {
     const prev = r.daily ? (ME && ME.day && ME.day.me ? ME.day.me.pos : 0) : BOARD && BOARD.me ? BOARD.me.pos : 0;
@@ -1070,6 +1124,8 @@ app.addEventListener('click', e => {
     if (md.classList.contains('is-lock')) { guestNote('Today’s Run opens after you log in: the same road and words for everyone, with its own board.'); return; }
     MODE = md.dataset.mode; set(MKEY, MODE); refreshStart(); return;
   }
+  const hb = t.closest('#howBtn');
+  if (hb) { HOW = !HOW; hb.setAttribute('aria-expanded', String(HOW)); hb.parentNode.classList.toggle('is-how', HOW); aimSoon(); return; }
   if (t.closest('#looksBtn')) { openShop(); return; }
   const cb = t.closest('[data-char]'); if (cb) { pickChar(cb.dataset.char); return; }
   if (t.closest('#toLooks')) { toStart(true); return; }
@@ -1090,19 +1146,33 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 /* ------------------------------------------------------------ the loop */
 // The phone's start-screen camera. It stands low, so the houses and trees of the little square are behind the runner
-// (not the road), and it is aimed so that the whole runner stands between the top buttons and the card or sheet
-// that is open: rr is its distance, h its height, ly the height it looks at. aimIdle() works these out from where
-// the top edge of the card is on the screen.
-const IDLE = { rr: 5.4, h: 0.8, ly: 0.3 };
-function aimIdle(sheetTop) {
-  const T = Math.tan(26 * Math.PI / 180), want = sheetTop - 0.035, sf = want >= 0.36 ? Math.min(want, 0.66) : 0.5,      // no room above a tall card on a small phone: the runner stands big, behind its top edge
-     tf = (0.5 - sf) * 2 * T, th = (0.5 - 0.115) * 2 * T, h = IDLE.h, H = 2.1;
-  let lo = 2.5, hi = 16;
-  for (let i = 0; i < 24; i++) { const D = (lo + hi) / 2, p = Math.atan2(-h, D) - Math.atan(tf); if (Math.tan(Math.atan2(H - h, D) - p) > th) lo = D; else hi = D; }
-  const D = (lo + hi) / 2; IDLE.rr = D; IDLE.ly = h + D * Math.tan(Math.atan2(-h, D) - Math.atan(tf));
+// (not the road), and it is aimed so that the runner stands between the top buttons and the card or sheet that is
+// open: rr is its distance, h its height, ly the height it looks at. aimIdle() works these out from where the top
+// edge of the card is on the screen (sheetTop, a part of the screen's height). With the Looks sheet open (whole) the
+// whole runner is shown, hat and bag included, small if need be, so a try-on can always be seen. On the start screen
+// the whole runner is shown when there is room for it, and from the waist up when there is not.
+const IDLE = { rr: 5.4, h: 0.8, ly: 0.3, free: 0 };
+// how high the top of the runner is with a hat on (metres)
+function topOf(hat) { return (R.height || 1.9) + (hat === 'hat:santa' ? 0.4 : hat && hat !== 'hat:none' ? 0.2 : 0.05); }
+function aimIdle(sheetTop, whole) {
+  const T = Math.tan(26 * Math.PI / 180), h = IDLE.h, top = 0.115, H = topOf(SHOP.open ? shopLook().hat : LOOK.hat);
+  const sf = Math.max(top + 0.12, Math.min(sheetTop - 0.03, 0.66));          // where the lowest part shown stands
+  const B = whole || (sf - top) * window.innerHeight >= 160 ? 0 : H * 0.48;      // feet, or the waist (less than 160 px of room)
+  const tf = (0.5 - sf) * 2 * T, th = (0.5 - top) * 2 * T;
+  let lo = 2.5, hi = 30;
+  for (let i = 0; i < 26; i++) { const D = (lo + hi) / 2, p = Math.atan2(B - h, D) - Math.atan(tf); if (Math.tan(Math.atan2(H - h, D) - p) > th) lo = D; else hi = D; }
+  const D = (lo + hi) / 2; IDLE.rr = D; IDLE.ly = h + D * Math.tan(Math.atan2(B - h, D) - Math.atan(tf));
 }
+// A phone held sideways (the media query in css/word-run.css) has the card to the right of the runner: IDLE.free is
+// how many pixels are left of the card, and the start-screen camera stands the runner in the middle of them.
+const BESIDE = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 500px)') : { matches: false };
 function aimSoon() {
-  requestAnimationFrame(() => { const el = $('shopSheet') || $('startSheet'); if (el && !el.hidden && el.offsetHeight) aimIdle(1 - el.offsetHeight / window.innerHeight); });
+  requestAnimationFrame(() => {
+    const el = $('shopSheet') || $('startSheet'); if (!el || el.hidden || !el.offsetHeight) return;
+    aimIdle(1 - el.offsetHeight / window.innerHeight, el.id === 'shopSheet');
+    const card = el.querySelector('.wr-sheet-in');
+    IDLE.free = BESIDE.matches && card ? Math.max(60, card.getBoundingClientRect().left) : 0;
+  });
 }
 const CAMP = { a: 0.8, b: 0.6, k: 11 };      // the phone's run camera: how much it follows the runner's lane, where it looks, how quickly it follows
 const camPos = new THREE.Vector3(0, 3.4, 7), camLook = new THREE.Vector3(0, 1, -8), look = new THREE.Vector3();
@@ -1118,7 +1188,7 @@ function judge(row) {
     g.t = 0; g.kind = 'right'; SFX.right(); pop('+' + pts, 'good');
     if (ud.again) setTimeout(() => pop('Got it this time', 'chip'), 420);
     else if (S.right === 10 && streakOpen()) { S.counted = true; setTimeout(() => pop('10 words: today counts for your streak', 'chip'), 420); }
-    burst(g.pivot.position.x, 2.6, S.z - 1.5, 80, RIGHT_COLS);
+    burst(g.pivot.position.x, 2.6, S.z - 1.5, Q.lv >= 2 ? 40 : 80, RIGHT_COLS);      // a slow device gets half the confetti
   } else {
     S.wrong++; S.streak = 0; S.hearts--; S.missed[ud.target.i] = 1; S.lastMissed = ud.target.i; S.shake = 1;
     S.again = S.again.filter(a => a.i !== ud.target.i); S.again.push({ i: ud.target.i, due: rowId + 1 });
@@ -1170,19 +1240,40 @@ function collide() {
     if (o.position.z > S.z + 14 + u.hb) { u.on = false; o.visible = false; continue; }
     if (!tipsSeen[u.kind] && o.position.z < S.z && S.z - o.position.z < 22 && Math.abs(o.position.x - S.x) < 1.3) showTip(u.kind);
     if (u.hit) continue;
-    const ahead = S.z - o.position.z, dx = Math.abs(o.position.x - S.x);          // ahead: how far the obstacle's spot still is in front of the runner
-    if (ahead > u.hz + 0.3 || ahead < -(u.hb + 0.3) || dx > 1.3) { u.side = false; continue; }
-    const obLane = Math.round(o.position.x / LANE) + 1;
-    // It was clipped from the side a moment ago and the runner is still next to it: no heart is lost on the way
-    // back to its lane, however long a frame takes. Steering into it again is a new clip.
-    if (u.side && obLane !== S.lane) continue;
-    const hit = u.kind === 'low' ? S.y < 0.5 : u.kind === 'bar' ? !sliding : true;
-    if (!hit) continue;
-    if (dx > 0.6 && obLane === S.lane && obLane !== S.prevLane) {             // clipped it from the side while changing lanes: bounce back
-      S.lane = S.prevLane; S.vx *= -0.4; S.shake = 0.5; R.trip = 0.45; SFX.bump(); u.side = true; continue;
+    // ahead: how far the obstacle's spot still is in front of the runner; sx: how far the runner is to its side
+    const ox = o.position.x, ahead = S.z - o.position.z, front = u.hz + 0.3, sx = S.x - ox, dx = Math.abs(sx);
+    if (ahead > front || ahead < -(u.hb + 0.3)) { u.side = false; continue; }      // not next to it yet, or passed
+    // u.side: the runner has been next to it, clear of its width, since it came alongside (u.sg: on which side).
+    // From then on steering into it is always a bounce back to that side, never a heart, however long a frame is.
+    // xa: where the runner was at the moment it came alongside (in a long frame that moment lies inside the frame).
+    let xa = sx;
+    const pa = S.pz - o.position.z;
+    if (pa > front && pa > ahead) {
+      xa = S.px - ox + (S.x - S.px) * (pa - front) / (pa - ahead);
+      if (!u.side && Math.abs(xa) > 1.3) { u.side = true; u.sg = xa < 0 ? -1 : 1; }
     }
+    if (dx > 1.3 && !(u.side && u.sg * sx < 0)) { u.side = true; u.sg = sx < 0 ? -1 : 1; continue; }   // next to it, not touching
+    const obLane = Math.round(ox / LANE) + 1;
+    const hit = u.kind === 'low' ? S.y < 0.5 : u.kind === 'bar' ? !sliding : true;
+    if (!hit) { u.side = false; continue; }          // over it or under it: from here on the runner counts as in its lane
+    if (u.side) {
+      if ((S.lane - obLane) * u.sg > 0 && u.sg * sx > 0) continue;               // already on its way back to its side
+      bounce(u, obLane, ox); continue;
+    }
+    // met it head on: just clipping its corner while moving into its lane from beside it (the lane change began
+    // clear of its width, S.fromX) is a bounce too. Anything else is a hit, steering out of its lane too late and
+    // then back included: that is no softer than steering out too late.
+    if (Math.abs(xa) > 0.6 && S.lane === obLane && S.vx * xa < 0 && Math.abs(S.fromX - ox) > 1.3) { u.side = true; u.sg = xa < 0 ? -1 : 1; bounce(u, obLane, ox); continue; }
     u.hit = true; crash(o);
   }
+}
+// back to the side of the obstacle the runner came from (u.sg), turned round if it was still heading in, and never
+// left deeper in its side than a bounce at a smooth frame rate would leave it
+function bounce(u, obLane, ox) {
+  S.lane = S.prevLane = clamp(obLane + u.sg, 0, 2);
+  if (S.vx * u.sg < 0) S.vx *= -0.4;
+  if (u.sg * (S.x - ox) < 1) S.x = ox + u.sg;
+  S.shake = 0.5; R.trip = 0.45; SFX.bump();
 }
 // think time: the next gate (at least 10 m away) comes up in slow motion, until it's passed
 function thinkNow() {
@@ -1212,6 +1303,7 @@ function step(dt) {
     if (S.dieT > 1.3) finish();
   }
   if (running) {
+    S.px = S.x; S.pz = S.z;                          // where the runner was a frame ago (collide() looks at the whole move)
     S.speed = Math.min(MAX_SPEED, S.speed + dt * 0.09);
     S.z -= S.speed * dt; S.score += S.speed * dt * 0.5;
     // the legs: about four steps a second at the starting speed, a little quicker (not much) as the run speeds up
@@ -1429,7 +1521,12 @@ function step(dt) {
   S.orb = damp(S.orb == null ? 2.55 : S.orb, SHOP.open && SHOP.tab === 'pack' ? 0.75 : 2.55, 2.6, dt);
   // the runner stays clear of the sheets: on a wide screen it stands to the left of them, on a phone above them (see IDLE)
   S.iR = damp(S.iR || IDLE.rr, IDLE.rr, 4, dt); S.iL = damp(S.iL == null ? IDLE.ly : S.iL, IDLE.ly, 4, dt);
-  const e = S.camB * S.camB * (3 - 2 * S.camB), th = S.orb + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? S.iR : 4.0, side = portrait ? 0 : Math.min(1.35, 0.9 * camera.aspect);
+  // a phone held sideways: the runner stands in the middle of the strip left of the card (IDLE.free pixels wide), a
+  // little further away when that strip is narrow; side is how far to its right the camera looks
+  const fr = IDLE.free, sw = window.innerWidth, wide = !portrait && fr > 0 && fr < sw;
+  S.iF = damp(S.iF || 4.0, wide ? 4.0 * clamp(220 / fr, 1, 1.4) : 4.0, 4, dt);
+  S.iS = damp(S.iS == null ? 1.35 : S.iS, wide ? (1 - fr / sw) * S.iF * Math.tan(23 * Math.PI / 180) * camera.aspect : Math.min(1.35, 0.9 * camera.aspect), 4, dt);
+  const e = S.camB * S.camB * (3 - 2 * S.camB), th = S.orb + 0.25 * Math.sin(S.t * 0.32), rr = portrait ? S.iR : S.iF, side = portrait ? 0 : S.iS;
   orbit.set(S.x + rr * Math.sin(th) + side * Math.cos(th), portrait ? IDLE.h : 1.9, S.z + rr * Math.cos(th) - side * Math.sin(th));
   orbitLook.set(S.x + side * Math.cos(th), portrait ? S.iL : 1.0, S.z - side * Math.sin(th));
   camera.position.lerpVectors(orbit, chase, e); lookNow.lerpVectors(orbitLook, look, e);
@@ -1449,42 +1546,80 @@ function resize() {
 window.addEventListener('resize', () => { resize(); aimSoon(); });
 
 let last = performance.now();
-const Q = { lv: 0, n: 0, t: 0, base: renderer.getPixelRatio() }, QKEY = 'isatprep:run:q';
-// Two seconds under 48 frames a second in a run: one step down. The step reached is kept on the device, so the
-// next visit starts there instead of stuttering down again.
-function quality(raw) {
-  if (S.mode !== 'run' || raw > 0.25 || document.hidden) return;
+// Q.lv: the quality step in use; Q.ok: the last step seen to help (the one kept on the device); Q.try: a step being
+// tried, with the frame rate before it; Q.lock: no more steps on this visit.
+const Q = { lv: 0, ok: 0, n: 0, t: 0, run: 0, wait: 0, try: null, lock: false, base: renderer.getPixelRatio(),
+  gap: new Float32Array(400), work: new Float32Array(400) }, QKEY = 'isatprep:run:q';
+const middle = (a, n) => a.slice(0, n).sort()[n >> 1];
+// Is this device too slow for the picture? Judged over two seconds of a run, leaving out the first second after Go.
+// Under 48 frames a second only counts when the game's own work fills much of each frame, or the frames come
+// unevenly (the graphics chip falling behind). A browser that holds every page to 30 frames a second to save
+// battery gives even frames with little work in them: that is not slowness, and the picture stays as it is.
+// A step down is a try: unless the next two windows of two seconds are both clearly smoother, the picture goes back
+// and stays for the rest of the visit. Only a step that helped is kept on the device for next time.
+function quality(raw, work) {
+  if (S.mode !== 'run' || document.hidden) { Q.run = 0; Q.n = 0; Q.t = 0; return; }
+  Q.run += raw; if (raw > 0.25 || Q.run < 1 || Q.lock) return;
+  if (Q.wait > 0) { Q.wait -= raw; return; }
+  if (Q.n < Q.gap.length) { Q.gap[Q.n] = raw; Q.work[Q.n] = work; }
   Q.n++; Q.t += raw;
   if (Q.t < 2) return;
-  const fps = Q.n / Q.t; Q.n = 0; Q.t = 0;
-  if (fps < 48 && Q.lv < 3) { setQuality(Q.lv + 1); keepQ(); }
+  const n = Math.min(Q.n, Q.gap.length), fps = Q.n / Q.t, gap = middle(Q.gap, n), wk = middle(Q.work, n);
+  let even = 0; for (let i = 0; i < n; i++) if (Math.abs(Q.gap[i] - gap) < gap * 0.15) even++;
+  Q.n = 0; Q.t = 0;
+  if (Q.try) {
+    // kept only when two windows in a row are clearly smoother than the one before the step: a single lucky
+    // window (the one before the step was often an unusually slow one) does not decide it
+    if (fps >= 48 || fps >= Q.try.fps * 1.2) { if (++Q.try.good < 2) return; Q.ok = Q.lv; keepQ(); } else { setQuality(Q.try.from); Q.lock = true; }
+    Q.try = null; return;
+  }
+  const capped = wk < gap * 0.3 && even >= n * 0.8;
+  if (fps < 48 && !capped && Q.lv < 3) { Q.try = { from: Q.lv, fps, good: 0 }; setQuality(Q.lv + 1); Q.wait = 0.5; }
 }
 function savedQ() { try { const q = JSON.parse(get(QKEY) || 'null'); return q && q.lv >= 0 && q.lv <= 3 ? q : null; } catch (e) { return null; } }
-function keepQ() { const q = savedQ(); if ((q ? q.lv : 0) !== Q.lv) set(QKEY, JSON.stringify({ lv: Q.lv, t: Date.now() })); }
+function keepQ() { const q = savedQ(); if ((q ? q.lv : 0) !== Q.ok) set(QKEY, JSON.stringify({ lv: Q.ok, t: Date.now() })); }
 // Slower device, lighter picture. Each step makes the picture a little less sharp (never below one dot per screen
 // dot), brings the haze closer (the street behind it is not drawn) and turns far buildings plainer sooner; from
 // step 1 the shadow picture is off on computers too. Nothing here builds a shader.
 function setQuality(lv) {
   Q.lv = lv; renderer.setPixelRatio(Math.max(1, Q.base * [1, 0.85, 0.72, 0.6][lv]));
-  if (lv >= 1) shadows(false);
+  shadows(lv === 0);
   scene.fog.far = CITY.view = VIEW[stepOf(lv)]; scene.fog.near = lv >= 2 ? 45 : 60; CITY.liteAt = LITE[stepOf(lv)];
 }
 // the step kept from last time; after three days one step up is tried again (the phone may have been busy that day)
-{ const q = savedQ(); if (q && q.lv > 0) { const lv = q.lv - (Date.now() - q.t > 3 * 864e5 ? 1 : 0); if (lv > 0) setQuality(lv); } }
-let snapWant = 0;
+{ const q = savedQ(); if (q && q.lv > 0) { const lv = q.lv - (Date.now() - q.t > 3 * 864e5 ? 1 : 0); if (lv > 0) { setQuality(lv); Q.ok = lv; } } }
+// The share card's picture (js/sharecard.js). It is drawn by a camera of its own, in front of the runner and a little
+// to the side as on the start screen, into a part of the canvas shaped like the picture on the card (1080 by 1320),
+// so it comes out the same on every screen. The card shows the runner 780 px tall in the middle of its width; SHOT
+// is how tall the runner is in this picture (f) and where its middle is (mid), both as parts of the picture's
+// height: the card then puts the runner between y 210 and 990, whole, centred, and well clear of the isatprep badge
+// at the top. It is taken in frame() just before the screen's own picture is drawn over it, so the player never sees it.
+const shotCam = new THREE.PerspectiveCamera(36, 1080 / 1320, 0.1, 400), SHOT = { f: 0.53, mid: 0.51, th: 2.8 };
+function takeShot() {
+  const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), A = 1080 / 1320;
+  let w = size.x, h = Math.floor(w / A); if (h > size.y) { h = size.y; w = Math.floor(h * A); }
+  const top = topOf(LOOK.hat), half = Math.tan(shotCam.fov * Math.PI / 360), D = top / SHOT.f / (2 * half), ly = top / 2 + (SHOT.mid - 0.5) * 2 * D * half;
+  shotCam.position.set(S.x + D * Math.sin(SHOT.th), ly, S.z + D * Math.cos(SHOT.th)); shotCam.lookAt(S.x, ly, S.z); shotCam.updateMatrixWorld();
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr);
+  try {
+    renderer.setScissorTest(true); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h);
+    renderer.render(scene, shotCam);
+    cv.getContext('2d').drawImage(canvas, 0, canvas.height - cv.height, cv.width, cv.height, 0, 0, cv.width, cv.height);
+  } finally { renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y); }
+  const f = new THREE.Vector3(S.x, 0, S.z).project(shotCam), t = new THREE.Vector3(S.x, top, S.z).project(shotCam), im = new Image();
+  S.shotBox = { x: (f.x + 1) / 2, top: (1 - t.y) / 2, bottom: (1 - f.y) / 2 }; S.shot = im;
+  // the picture is packed in the background where the browser can do that
+  if (cv.toBlob) cv.toBlob(b => { if (b) im.src = URL.createObjectURL(b); }, 'image/jpeg', 0.86); else im.src = cv.toDataURL('image/jpeg', 0.86);
+}
+let snapWant = 0, shotRun = 0;
 function frame(now) {
-  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; quality(raw);
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw), t0 = performance.now(); last = now;
   if (S.mode !== 'paused') step(dt);
   if (WARM.busy && S.mode === 'idle') return;      // shaders are being built in the background: the picture holds still, the page stays usable
+  // the share picture is drawn just before the screen's own picture, which then covers it: one extra drawing, not two
+  if (snapWant > 0 && --snapWant === 0) { try { takeShot(); } catch (e) { } }
   renderer.render(scene, camera);
-  if (snapWant > 0 && --snapWant === 0) {           // where the runner stands in the picture (feet and head), so the share card can frame it
-    try {
-      const f = new THREE.Vector3(S.x, 0, S.z).project(camera), h = new THREE.Vector3(S.x, R.height + (LOOK.hat === 'hat:santa' ? 0.4 : LOOK.hat !== 'hat:none' ? 0.2 : 0.05), S.z).project(camera), im = new Image();
-      S.shotBox = { x: (f.x + 1) / 2, top: (1 - h.y) / 2, bottom: (1 - f.y) / 2 }; S.shot = im;
-      // the picture is packed in the background where the browser can do that
-      if (canvas.toBlob) canvas.toBlob(b => { if (b) im.src = URL.createObjectURL(b); }, 'image/jpeg', 0.86); else im.src = canvas.toDataURL('image/jpeg', 0.86);
-    } catch (e) { }
-  }
+  quality(raw, (performance.now() - t0) / 1000);   // the frame's own work: moving everything and drawing it
 }
 
 // a test hook (used only in local checks): step the game by hand when the page has no animation frames

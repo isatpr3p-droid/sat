@@ -1,5 +1,5 @@
 /* isatprep · Word Run (js/word-run.js). The 3D scene fills the screen; HUD and sheets sit on top in the site's paper look. */
-body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none; }
+body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100vh; height: 100dvh; -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none; }
 #wrc { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 .wr-vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(70, 48, 18, .2) 100%); }
 .wr { position: fixed; inset: 0; pointer-events: none; font-family: var(--font); color: #141414; }
@@ -30,7 +30,7 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr-hearts svg { width: 20px; height: 20px; transition: transform .3s, opacity .3s, color .3s; }
 .wr-hearts svg.off { color: rgba(20, 20, 20, .18); transform: scale(.85); }
 .wr-score { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.wr-score .cap { display: none; }
+.wr-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }   /* read out, not shown */
 .wr-score b { font-size: 24px; font-weight: 600; letter-spacing: -.03em; line-height: 1; background: rgba(255, 253, 248, .95); border: 1px solid rgba(20, 20, 20, .1); border-radius: 99px; padding: 6px 14px; min-width: 44px; text-align: center; box-shadow: 0 4px 14px -8px rgba(60, 40, 10, .5); }
 .wr-coin { display: flex; align-items: center; gap: 6px; background: rgba(255, 253, 248, .95); border: 1px solid rgba(20, 20, 20, .1); border-radius: 99px; padding: 5px 11px 5px 6px; box-shadow: 0 4px 14px -8px rgba(60, 40, 10, .5); }
 .wr-coin i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe38a, #f2b81e 60%, #c98d0a); box-shadow: inset 0 0 0 2px rgba(150, 100, 0, .35); }
@@ -67,7 +67,7 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr-sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; animation: wrSheet .6s cubic-bezier(.2, 1, .3, 1) both; }
 @keyframes wrSheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 .wr-sheet-in { pointer-events: auto; width: min(440px, 100%); background: #fffdf8; border: 1px solid #e3dccb; border-radius: 22px;
-  padding: 20px 20px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; box-shadow: 0 30px 60px -30px rgba(60, 40, 10, .55); max-height: calc(100dvh - 40px); overflow: auto; }
+  padding: 20px 20px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; box-shadow: 0 30px 60px -30px rgba(60, 40, 10, .55); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: auto; }
 .wr-sheet h1 { margin: -6px 0 0; font-size: 44px; font-weight: 600; letter-spacing: -.045em; line-height: 1; }
 .wr-sheet p { margin: 0; color: #5f5a50; font-size: 15px; max-width: 34ch; }
 .wr-lv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
@@ -161,7 +161,8 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr-cc-t i { display: block; height: 100%; background: #c2412d; border-radius: 3px; transform-origin: left; }
 .wr-cc small { font-size: 12.5px; color: #6b665c; }
 .wr-cc .wr-link { border: 0; background: none; cursor: pointer; padding: 4px; font-family: inherit; }
-.wr.is-chance .wr-hud { filter: blur(2px); }
+@media (hover: hover) { .wr.is-chance .wr-hud { filter: blur(2px); } }
+.wr.is-chance .wr-prompt { opacity: 0; }      /* the road's own word card goes away while the last chance shows its word */
 @media (min-width: 900px) { .wr-cc { width: 520px; } .wr-cc-w { grid-template-columns: repeat(3, 1fr); } .wr-cc-w kbd { left: 8px; } }
 .wr-lvnote a { color: #0f5c3e; font-weight: 600; }
 
@@ -222,7 +223,6 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 .wr-go .wr-ci { width: 18px; height: 18px; }
 .wr-smsg { padding: 14px; border-radius: 14px; background: #fbe3dd; color: #a3311f !important; font-size: 14.5px !important; max-width: none !important; }
 .wr-pause .wr-snd { font-size: 14px; color: #3d3a33; }
-@media (max-width: 370px) { .wr-items.t-hat { grid-template-columns: repeat(3, 1fr); } .wr-items { gap: 6px; } }   /* hats have long names; colours fit four in a row, which keeps the sheet off the runner */
 /* the row of runners on top of the Looks sheet (free, kept on the device) */
 .wr-chars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
 .wr-chars button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 4px; border-radius: 12px; border: 1px solid #e3dccb; background: #fff; cursor: pointer; font: inherit; color: #141414; min-width: 0; }
@@ -238,3 +238,82 @@ body.wrb { margin: 0; overflow: hidden; background: #f3e6cf; height: 100dvh; -we
 /* the start sheet hides under the shop; Done and other text buttons have no box */
 .wr-sheet[hidden] { display: none !important; }
 button.wr-link { border: 0; background: none; cursor: pointer; padding: 4px; font-family: inherit; }
+
+/* Phones (js/word-run.js aimIdle frames the runner in the space above the card or sheet) */
+.wr-howb { display: none; }
+.wr-endb, .wr-endf { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.wr-endb { gap: 12px; min-height: 0; flex: 0 1 auto; overflow: auto; overscroll-behavior: contain; }
+.wr-endf { gap: 12px; flex: none; }
+.wr-end .wr-sheet-in { overflow: hidden; }       /* the end card's middle scrolls (wr-endb); Run again and Share stay in sight */
+/* short phone screens: the start card folds its how-to-play lines behind a link, so the runner shows above it */
+@media (max-height: 760px) and (max-width: 560px), (max-height: 500px) {
+  #startSheet .wr-sheet-in { padding: 14px 16px 12px; gap: 9px; }
+  #startSheet .cap { display: none; }
+  #startSheet h1 { margin: 0; font-size: 34px; }
+  #startSheet .wr-sheet-in:not(.is-how) .wr-how { display: none; }
+  #startSheet .wr-keys { gap: 4px 12px; }
+  .wr-howb { display: inline-block; font-size: 13.5px; padding: 2px 6px !important; }
+  .wr-mode button { padding: 7px 6px; }
+  .wr-lv button { padding: 6px; } .wr-lv button[aria-checked="true"] { padding: 5px; }
+  #startSheet .wr-go { padding: 13px; }
+}
+/* short screens: a tighter end card */
+@media (max-height: 760px) {
+  .wr-end .wr-sheet-in { padding: 14px 16px 12px; gap: 10px; }
+  .wr-endb { gap: 9px; }
+  .wr-end .wr-big { font-size: 56px; }
+  .wr-stats div { padding: 7px 2px; }
+  .wr-week { padding: 10px 12px 8px; }
+  .wr-week li { padding: 3px 6px; }
+  .wr-chip { padding: 7px 12px; }
+  .wr-endf { gap: 8px; padding-top: 10px; border-top: 1px solid #ebe4d4; }
+  .wr-end .wr-go { padding: 13px; }
+}
+/* phones: a low Looks sheet. Done moves up beside the coins, and the hoodies, hats or bags are one row that scrolls
+   sideways, so the whole runner shows above the sheet while things are tried on */
+@media (max-width: 560px), (max-height: 500px) {
+  .wr-shop .wr-sheet-in { position: relative; padding: 12px 14px; gap: 9px; }
+  .wr-shead { min-height: 34px; padding-right: 62px; }
+  .wr-shead h2 { font-size: 23px; }
+  .wr-wallet { font-size: 14px; padding: 4px 10px 4px 7px; }
+  #shopDone { position: absolute; top: 14px; right: 10px; padding: 5px 6px; font-size: 15px; }
+  .wr-chars button { padding: 4px 2px; } .wr-chars button[aria-checked="true"] { padding: 3px 1px; }
+  .wr-chars img { width: 24px; height: 24px; }
+  .wr-tabs button { padding: 6px; }
+  .wr-items, .wr-items.t-hat { display: flex; gap: 6px; width: auto; align-self: stretch; margin: 0 -14px; padding: 0 14px 2px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 0 14px; scrollbar-width: none; }
+  .wr-items::-webkit-scrollbar { display: none; }
+  .wr-item { flex: none; min-width: 72px; padding: 7px 8px 6px; gap: 2px; }
+  .wr-item[aria-pressed="true"] { padding: 6px 7px 5px; }
+  .wr-item b { font-size: 12.5px; overflow: visible; }
+  .wr-sw, .wr-hico { width: 26px; height: 26px; }
+  .wr .wr-hico svg { width: 25px; height: 25px; }
+  .wr-sw.rocket::after { width: 8px; height: 9px; bottom: -4px; }
+  .wr-sact .wr-go { padding: 12px; font-size: 17px; }
+}
+/* phones held sideways: the cards sit to the right of the runner, and the last chance fits without scrolling */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wr-sheet { justify-content: flex-end; padding-right: calc(88px + env(safe-area-inset-right)); }      /* clear of the sound button */
+  .wr-sheet-in { width: min(400px, 100%); }
+  #startSheet .wr-sheet-in { gap: 8px; }
+  .wr-chance { padding: 8px 16px; }
+  .wr-cc { width: min(620px, 100%); padding: 12px 18px 8px; gap: 6px; }
+  .wr-cc-hearts { display: none; }
+  .wr-cc h2 { font-size: 26px; }
+  .wr-cc-q { margin-top: 0; padding: 8px 12px; }
+  .wr-cc-q b { font-size: 17px; }
+  .wr-cc-w { grid-template-columns: repeat(3, 1fr); }
+  .wr-cc-w button { padding: 11px 6px; font-size: 16px; }
+}
+/* small phones held sideways (640 to 760 wide): a narrower card leaves the runner a wider strip on the left */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .wr-sheet-in { width: min(340px, 100%); }
+}
+/* and 400 px tall or less: a tighter start card, so Best and Looks fit at the bottom without scrolling */
+@media (orientation: landscape) and (max-height: 400px) {
+  #startSheet .wr-sheet-in { padding: 10px 14px 8px; gap: 6px; }
+  #startSheet h1 { font-size: 28px; }
+  #startSheet .wr-sline { font-size: 12px !important; line-height: 1.25; }
+  #startSheet .wr-go { padding: 10px; }
+  .wr-mode button { padding: 5px 6px; }
+  .wr-lv button { padding: 4px 6px; } .wr-lv button[aria-checked="true"] { padding: 3px 5px; }
+}

@@ -5,7 +5,8 @@
    build/wordrun/pack_runner.py. The characters are our own: their skins are painted here on a 512 x 512 canvas
    (paintSkin), and their hair pieces, hats and bags are small shapes built here and pinned to the head and chest bones.
 
-   Draw calls: body 1, hair or hat 1, bag 1 (the rocket bag's flames add 1), ground shadow 1.
+   The graphics card draws it in a few pieces: the body, the hair or hat, the bag (the rocket bag's flames are one
+   more) and the soft patch on the road under it.
 
    The page lists the files once (the build adds ?v=<hash> to each href):
      <template id="wrAssets">
@@ -17,7 +18,6 @@
    How the game uses it:
      const R = await loadRunner({ character: 'timur', look: { hood: '#12704b', hat: 'none', pack: '#e9bf3c' } });
      scene.add(R.root, R.shadow);                     // root: feet at y 0, facing -z, 1.9 m tall
-     R.warm(renderer, scene, camera);                 // once, before the start screen: builds the shaders
      R.setLook({ hood: '#24406e', hat: 'cap', pack: '#c9ced6', rocket: true });      // any time outside a run
      R.root.position.set(x, y, z);                    // the game moves the runner; the clips never do
      R.update(state, dt);                             // every frame; state is one object the game keeps and refills
@@ -26,12 +26,12 @@
    waiting until the promise is done, and puts in a plain stand-by runner (runner-simple.js) if the files fail or
    take too long, so a slow or failed download never stops a run. */
 import * as THREE from '../../vendor/three/three.module.js';
-import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
-import { clone as cloneRig } from '../../vendor/three/addons/utils/SkeletonUtils.js';
+import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js?v=65de16af89';
+import { clone as cloneRig } from '../../vendor/three/addons/utils/SkeletonUtils.js?v=e135ffd133';
 
-export const RUNNER_HEIGHT = 1.9;
-export const HATS = ['none', 'beanie', 'cap', 'santa', 'phones', 'crown'];
-export const HOODS = { green: '#12704b', navy: '#24406e', red: '#b8372c', purple: '#6a4a9c', orange: '#d9732e', pink: '#d9778f', black: '#2a2c31' };
+const RUNNER_HEIGHT = 1.9;
+const HATS = ['none', 'beanie', 'cap', 'santa', 'phones', 'crown'];
+const HOODS = { green: '#12704b', navy: '#24406e', red: '#b8372c', purple: '#6a4a9c', orange: '#d9732e', pink: '#d9778f', black: '#2a2c31' };
 
 /* The cast: four students. "body" picks the model; everything else is paint and small shapes. */
 export const CHARACTERS = {
@@ -49,20 +49,26 @@ const DEFAULT_LOOK = { hood: HOODS.green, hat: 'none', pack: '#e9bf3c', rocket: 
 
 /* ------------------------------------------------------------ where the files are */
 // Every shipped file is listed once in word-run.html inside <template id="wrAssets">; the build adds ?v=<hash> there.
-export function assetUrl(key) {
+function assetUrl(key) {
   const t = document.getElementById('wrAssets');
   const a = t && (t.content || t).querySelector('a[data-k="' + key + '"]');
   return a ? new URL(a.getAttribute('href'), document.baseURI).href : null;
 }
-const files = new Map(), LOAD_LIMIT = 12000;      // a file that has not come after 12 seconds counts as failed
+// A file that has not come after 12 seconds counts as failed for now, but its download goes on: asking for it again
+// later waits for that same download. A download that broke is started afresh.
+const files = new Map(), going = new Map(), LOAD_LIMIT = 12000;
 function loadFile(key, urls) {
   if (!files.has(key)) {
     const url = (urls && urls[key]) || assetUrl(key);
+    if (url && !going.has(key)) {
+      const d = new GLTFLoader().loadAsync(url); going.set(key, d);
+      d.catch(() => { if (going.get(key) === d) going.delete(key); });
+    }
     const p = !url ? Promise.reject(new Error('Word Run: no file listed for ' + key)) : new Promise((done, fail) => {
       const h = setTimeout(() => fail(new Error('Word Run: ' + key + ' took too long')), LOAD_LIMIT);
-      new GLTFLoader().loadAsync(url).then(v => { clearTimeout(h); done(v); }, e => { clearTimeout(h); fail(e); });
+      going.get(key).then(v => { clearTimeout(h); done(v); }, e => { clearTimeout(h); fail(e); });
     });
-    p.catch(() => { if (files.get(key) === p) files.delete(key); });          // a failed or stuck download can be tried again later
+    p.catch(() => { if (files.get(key) === p) files.delete(key); });
     files.set(key, p);
   }
   return files.get(key);
@@ -179,8 +185,7 @@ export function paintSkin(canvas, ch, look) {
 // where the face sits on each body's skin (1024 units): the same drawing, placed and sized per body
 const FACE = {
   medium: { eyeY: 226, eyeX: 37, eyeR: 12, cheekX: 62, cheekY: 36, cheekR: 30, noseY: 20, mouthY: 52, smile: 17, ears: [[135, 240, 12, 20]] },
-  feminine: { eyeY: 228, eyeX: 40, eyeR: 13.5, cheekX: 62, cheekY: 36, cheekR: 30, noseY: 20, mouthY: 52, smile: 17, ears: [[135, 240, 12, 20]] },
-  small: { eyeY: 226, eyeX: 37, eyeR: 12, cheekX: 62, cheekY: 36, cheekR: 30, noseY: 20, mouthY: 52, smile: 17, ears: [[135, 240, 12, 20]] }
+  feminine: { eyeY: 228, eyeX: 40, eyeR: 13.5, cheekX: 62, cheekY: 36, cheekR: 30, noseY: 20, mouthY: 52, smile: 17, ears: [[135, 240, 12, 20]] }
 };
 function paintHair(x, ch, F) {
   const c = ch.hair, hi = light(c, 0.16);
@@ -414,7 +419,7 @@ class Runner {
     this.flames = new THREE.Mesh(dot(), this.flameMat); this.flames.visible = false; this.flames.frustumCulled = false;
     this.rocket = this.flames;                                           // the old name the game used
     this.rigs = {}; this.geo = {}; this.rig = null;
-    this._trip = 0; this._lean = 0; this._look = 0; this._leap = -1; this._die = 0; this._seed = 7;
+    this._trip = 0; this._lean = 0; this._look = 0; this._leap = -1; this._die = 0; this._seed = 7; this._off = 0; this._held = 0; this._lead = -1; this._sq = 0; this._fl = null;
     this._q = new THREE.Quaternion(); this._ax = new THREE.Vector3();
   }
 
@@ -437,7 +442,8 @@ class Runner {
     // which points of the mesh belong to the head (hats are shaped from them)
     const headVerts = new Uint8Array(mesh.geometry.attributes.position.count), hi = mesh.skeleton.bones.indexOf(bones.Head), SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight;
     for (let i = 0; i < headVerts.length; i++) { let w = 0; for (let q = 0; q < 4; q++) if (SI.getComponent(i, q) === hi) w += SW.getComponent(i, q); headVerts[i] = w >= 0.5 ? 1 : 0; }
-    // pins: a group under a bone whose own space is the model's rest-pose space, so shapes can be placed in plain x y z
+    // pins: a group under a bone that undoes the bone's own starting turn, so shapes on it are placed in the model's
+    // plain x y z and then follow the bone as it moves
     const pin = name => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(inv[name]); bones[name].add(g); return g; };
     const headPin = pin('Head'), backPin = pin('UpperChest');
     // axes for the extra turns: the model's x, y, z seen from each bone's parent (rest pose)
@@ -463,7 +469,7 @@ class Runner {
     // measure the slide once, so the lowest point of the body rests on the road whatever the body type
     const cur = this.rig, vis = holder.visible; this.rig = rig; holder.visible = true; rig.slideY = 0;
     this.update({ slide: 1, running: 1 }, 0); const sp = this.span(); rig.slideY = -sp.low; rig.slideTop = sp.top - sp.low;
-    this.update({}, 0); this._trip = this._lean = this._look = this._die = 0; this._leap = -1;
+    this.update({}, 0); this._trip = this._lean = this._look = this._die = this._off = this._held = this._sq = 0; this._leap = this._lead = -1;
     this.rig = cur; holder.visible = vis;
     return rig;
   }
@@ -502,23 +508,13 @@ class Runner {
     this.bagMesh.visible = hasBag; if (hasBag) this.bagMesh.geometry = this.geo[bk];
     this.bagMat.color.set(look.rocket ? '#ffffff' : (look.pack || '#ffffff')); this.bagMat.roughness = look.rocket ? 0.4 : 0.6;
     this.flames.visible = hasBag && !!look.rocket;
-    if (this.flames.visible) { const f = this.geo[bk + 'p']; this.flames.geometry = this.geo[bk + 'f']; this.flames.position.set(0, f.y, f.z); }
+    if (this.flames.visible) { const f = this._fl = this.geo[bk + 'p']; this.flames.geometry = this.geo[bk + 'f']; this.flames.position.set(0, f.y, f.z); }
     this.ready = true;
-  }
-
-  /* Build every shader and send the skin to the graphics card now, so nothing stalls during a run. Call once, after
-     adding root to the scene and after the scene's lights and fog are set up (they are part of the shaders). The hat,
-     bag and flame shaders are built too, even when the runner wears none of them yet. */
-  warm(renderer, scene, camera) {
-    const keep = [this.headMesh.visible, this.bagMesh.visible, this.flames.visible, this.root.visible];
-    this.headMesh.visible = this.bagMesh.visible = this.flames.visible = this.root.visible = true;
-    try { renderer.compile(scene, camera); if (renderer.initTexture) renderer.initTexture(this.tex); } catch (e) { }
-    this.headMesh.visible = keep[0]; this.bagMesh.visible = keep[1]; this.flames.visible = keep[2]; this.root.visible = keep[3];
   }
 
   _turn(name, axis, angle) {                       // turn one bone a little, on top of what the clips set
     if (angle === 0) return;
-    const b = this.rig.bones[name]; this._q.setFromAxisAngle(this.rig.axes[name][axis], angle); b.quaternion.premultiply(this._q);
+    const b = this.rig.bones[name]; this._q.setFromAxisAngle(this.rig.axes[name][axis], angle); b.quaternion.premultiply(this._q);   // the turn comes first, then the bone's own
   }
 
   /* Pose the runner for this frame.
@@ -536,8 +532,10 @@ class Runner {
     // the fall plays at its own speed from the moment the game's fall number leaves 0
     if ((st.fall || 0) > 0.001) this._die = Math.min(this._die + dt, D.Death); else this._die = 0;
     const fall = smooth(clamp(this._die / 0.14, 0, 1));
-    // in the air: a long leaping stride at take-off and landing, knees tucked up at the top
-    const vy = st.vy || 0, up = clamp(0.5 - vy / 18.8, 0, 1);                 // 0 leaving the ground, 0.5 at the top, 1 coming down
+    // in the air: a long leaping stride at take-off and landing, knees tucked up at the top. Back on the road the
+    // jump counts as over (up 1): the game sets the upward speed to 0 on landing, which would read as the top of the
+    // jump and tuck the knees up for one frame.
+    const vy = st.vy || 0, ground = (st.y || 0) <= 0 && vy <= 0, up = ground ? 1 : clamp(0.5 - vy / 18.8, 0, 1);      // 0 leaving the ground, 0.5 at the top, 1 coming down
     const tuck = TUCK * Math.sin(Math.PI * up);
     // weights always add up to exactly 1, so the pose never drifts toward the model's rest pose
     const wDeath = fall, rest = 1 - wDeath, wSlide = rest * sl, rest2 = rest - wSlide, crouch = SL.crouch;
@@ -546,11 +544,12 @@ class Runner {
     A.Death.setEffectiveWeight(wDeath); A.Crouch.setEffectiveWeight(wSlide * crouch); A.Jump.setEffectiveWeight(wJump);
     A.Run.setEffectiveWeight(wRun); A.Idle.setEffectiveWeight(wIdle + wSlide * (1 - crouch));
     // clip times: the run cycle follows the game's stride counter; the others follow the game's own numbers
-    let cyc = (st.phase || 0) / TAU; cyc -= Math.floor(cyc);
-    if (air > 0.03) {                                    // hold the widest stride of the run while in the air
+    // (_off: on landing the run goes on from the stride held in the air, instead of hurrying back to the game's count)
+    let cyc = (st.phase || 0) / TAU + this._off; cyc -= Math.floor(cyc);
+    if (air > 0.03 && !ground) {                         // hold the widest stride of the run while in the air
       if (this._leap < 0) this._leap = Math.abs(cyc - LEAP_A) < 0.25 || Math.abs(cyc - LEAP_A - 1) < 0.25 || Math.abs(cyc - LEAP_A + 1) < 0.25 ? LEAP_A : LEAP_A + 0.5;
-      let d = this._leap - cyc; d -= Math.round(d); cyc += d * smooth(air); cyc -= Math.floor(cyc);
-    } else this._leap = -1;
+      let d = this._leap - cyc; d -= Math.round(d); d *= smooth(air); cyc += d; cyc -= Math.floor(cyc); this._held = d;
+    } else if (this._leap >= 0) { this._off = (this._off + this._held) % 1; cyc += this._held; cyc -= Math.floor(cyc); this._lead = this._leap; this._leap = -1; this._held = 0; }
     A.Run.time = cyc * D.Run;
     A.Idle.time = (t % D.Idle + D.Idle) % D.Idle;
     A.Jump.time = clamp(up * D.Jump, 0, D.Jump - 1e-4);
@@ -573,7 +572,7 @@ class Runner {
     // up at the top; slide: lie back low, one leg straight out in front and one knee bent, one arm trailing on the
     // road and one forward; stumble: pitch forward, arms thrown out, a quick wobble
     const wob = Math.sin(t * 26) * trip, S = wSlide, J = inAir, top = inAir * Math.sin(Math.PI * up);
-    const sw = this._leap > LEAP_A + 0.1 ? -1 : 1;       // which leg leads in this jump: the arms go the other way round
+    const sw = (this._leap >= 0 ? this._leap : this._lead) > LEAP_A + 0.1 ? -1 : 1;       // which leg leads in this jump (kept while the arms come down after it): the arms go the other way round
     const jA = sw > 0 ? JP.armA : JP.armB, jB = sw > 0 ? JP.armB : JP.armA, oA = sw > 0 ? JP.outA : JP.outB, oB = sw > 0 ? JP.outB : JP.outA;
     this._turn('Spine', 0, 0.36 * trip + JP.spine * J + SL.spine * S);
     this._turn('Chest', 0, 0.3 * trip + 0.05 * wob + JP.chest * J + SL.chest * S);
@@ -592,12 +591,20 @@ class Runner {
     this._turn('Neck', 2, -lean * 0.35 * upright);
 
     // the whole body: lean and turn into lane changes, lie back in the slide, squash on landing
-    const B = this.body, sq = st.sq || 0;
+    this._sq += ((st.sq || 0) - this._sq) * (dt > 0 ? 1 - Math.exp(-dt * 35) : 1);      // the squash on landing comes in over two or three frames
+    const B = this.body, sq = this._sq;
     B.rotation.set(SL.back * S - 0.1 * trip, clamp(-vx * 0.02, -0.25, 0.25) * upright + (st.yaw || 0) + SL.yaw * S, lean * 0.6 * upright + SL.roll * S);
     // the fall goes backward in the clip; sliding the body forward as it falls keeps it under the camera (feet slip out in front)
     B.position.set(0, rig.slideY * S, SL.shift * S - FALL_SHIFT * this.height / RUNNER_HEIGHT * fall * smooth(clamp(this._die / D.Death, 0, 1)));
     B.scale.set(1 + 0.08 * sq, 1 - 0.14 * sq, 1 + 0.08 * sq);
     if (this.flames.visible) { this._seed = (this._seed * 16807) % 2147483647; this.flames.scale.set(1, (run > 0.5 ? 1.1 : 0.55) + (this._seed / 2147483647) * 0.45, 1); }
+    // the slide: the bag is pressed flat against the back (its back face stays put), so it never sits as a lump
+    // between the back and the road
+    if (this.bagMesh.visible) {
+      const z0 = rig.info.chest.min[2], fz = 1 - BAG_FLAT * S;
+      this.bagMesh.scale.z = fz; this.bagMesh.position.set(0, BAG_UP * S, z0 * (1 - fz));
+      if (this.flames.visible && this._fl) { this.flames.scale.z = fz; this.flames.position.set(0, this._fl.y + BAG_UP * S, z0 + (this._fl.z - z0) * fz); }
+    }
   }
 
   /* Lowest and highest point of the body above the runner's own origin right now (metres), measured from the bones.
@@ -610,7 +617,6 @@ class Runner {
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); rig.mesh.applyBoneTransform(i, v); v.applyMatrix4(rig.mesh.matrixWorld); if (v.y < lo) lo = v.y; if (v.y > hi) hi = v.y; }
     out.low = lo - y0; out.top = hi - y0; return out;
   }
-  topNow() { return this.span().top; }
 
   dispose() {
     for (const k in this.geo) if (this.geo[k] && this.geo[k].dispose) this.geo[k].dispose();
@@ -630,13 +636,13 @@ const SL = { back: 1.05, shift: -0.3, yaw: -0.3, roll: -0.22, crouch: 0, spine: 
 // the jump, on top of the clips: chest, neck, the two arms (A leads, B trails), a little out to the sides, and the
 // extra knee lift at the top
 const JP = { spine: 0.15, chest: 0.1, neck: 0.1, armA: -0.6, armB: 0.7, outA: 1.3, outB: 0.1, thigh: -0.6, shin: 0.9 };
-export const TUNE = { SL, JP };      // the test pages read and change these to try poses; the game does not
 const FALL_SHIFT = 0.8;     // metres the body is moved forward over the fall
+const BAG_FLAT = 0.45, BAG_UP = 0.06;      // in the slide the bag is this much thinner, and this many metres higher up the back
 // head size per body, so the cast shares one look (the feminine model's head is small next to the medium one)
 const HEAD_SCALE = { feminine: 1.55 };
 
 /* Load the runner. opts: { character, look, height, files }.
-   files (optional) maps 'runner-anims', 'runner-medium', 'runner-feminine', 'runner-small' to URLs; without it the
+   files (optional) maps 'runner-anims', 'runner-medium' and 'runner-feminine' to URLs; without it the
    URLs are read from <template id="wrAssets"> in the page. Rejects if a file cannot be loaded: the caller should then
    use the plain stand-by runner (runner-simple.js; see "the runner" in word-run.js). */
 export async function loadRunner(opts) {

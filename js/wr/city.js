@@ -25,7 +25,7 @@
      city.reset();                                        // back to the start spot
      city.update(z, t);                                   // every frame: z is where the runner is */
 import * as THREE from '../../vendor/three/three.module.js';
-import { mergePlacements } from './pack.js?v=162fc5b02b';
+import { mergePlacements } from './pack.js?v=68bf5b2e90';
 
 const SEG = 40, NSEG = 7;                       // length of one road piece (m) and how many are in the scene
 const HALF = 3.6, KERB = 0.16;                  // half the width of the three lanes; height of the pavement

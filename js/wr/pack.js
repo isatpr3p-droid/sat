@@ -8,7 +8,7 @@
 //   const block = new THREE.Mesh(mergePlacements(pack, [
 //     { prefab: 'bld_a', x: -9, z: -10, rotY: Math.PI / 2 },
 //     { prefab: 'car_taxi', x: -4.6, z: -22, tint: '#ffd0d0' },
-//   ]), packMaterial());
+//   ]), new THREE.MeshLambertMaterial({ vertexColors: true }));
 //
 // Do the loading and joining before the run starts. Nothing here runs per frame.
 // After the first pack mesh is in the scene, call renderer.compile(scene, camera) once,
@@ -28,7 +28,7 @@ export function assetUrl(key) {
 }
 
 // Reads a pack that is already in memory (an ArrayBuffer). Throws an Error if the file is not a good pack.
-export function parsePack(buf) {
+function parsePack(buf) {
   if (!buf || buf.byteLength < 8) throw new Error('not a world pack');
   const head = new DataView(buf, 0, 8);
   if (head.getUint32(0, true) !== 0x31505257) throw new Error('not a world pack');   // the letters "WRP1"
@@ -130,19 +130,13 @@ async function unpack(buf) {
 }
 
 // How big a joined mesh would be, without building it: { verts, tris }.
-export function countPlacements(pack, list) {
+function countPlacements(pack, list) {
   let verts = 0, tris = 0;
   for (const it of list) { const pf = typeof it.prefab === 'string' ? pack.prefabs[it.prefab] : it.prefab; if (pf) { verts += pf.verts; tris += pf.tris; } }
   return { verts, tris };
 }
 
 const _tint = new THREE.Color();
-
-// Faces the game's camera can never see while it follows the runner from behind (it looks down the road
-// towards -Z from about head height): faces that look straight away down the road, and flat tops higher
-// than 5 m (roofs, upper window sills). Pass as opts.cull to mergePlacements for road pieces that are only
-// ever seen during a run. Do NOT use it for the piece around the start spot, where the camera circles.
-export const SEEN_FROM_BEHIND = [{ nz: -1, min: 0.85 }, { ny: 1, min: 0.98, above: 5 }];
 
 // Joins many placed prefabs into ONE geometry (position, normal, color, index): one draw for the lot.
 // Each item: { prefab: name or prefab object, x, y, z, rotY (radians, turn to the left seen from above),
@@ -224,42 +218,4 @@ export function mergePlacements(pack, list, opts) {
   g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
   g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
   return g;
-}
-
-// A plain coloured box that can be placed like a prefab (pavement, kerbs, road slabs, far walls),
-// so simple shapes go into the same joined mesh instead of costing their own draw.
-// It is centred on x and z and stands on y = 0, like every prefab. colour: any three.js colour ('#8a8f98').
-// topColor (optional) paints the top face differently, for example a lighter roof or a road surface.
-export function makeBoxPrefab(w, h, d, color, topColor) {
-  const side = new THREE.Color(color), top = topColor == null ? side : new THREE.Color(topColor);
-  const x = w / 2, z = d / 2;
-  // six faces: facing, then four corners (counter-clockwise seen from outside)
-  const F = [
-    [0, 0, 1, -x, 0, z, x, 0, z, x, h, z, -x, h, z], [0, 0, -1, x, 0, -z, -x, 0, -z, -x, h, -z, x, h, -z],
-    [1, 0, 0, x, 0, z, x, 0, -z, x, h, -z, x, h, z], [-1, 0, 0, -x, 0, -z, -x, 0, z, -x, h, z, -x, h, -z],
-    [0, 1, 0, -x, h, z, x, h, z, x, h, -z, -x, h, -z], [0, -1, 0, -x, 0, -z, x, 0, -z, x, 0, z, -x, 0, z],
-  ];
-  const pos = new Float32Array(72), nrm = new Int8Array(72), col = new Float32Array(72), idx = new Uint16Array(36);
-  F.forEach((f, k) => {
-    const c = k === 4 ? top : side;
-    for (let j = 0; j < 4; j++) {
-      const o = (k * 4 + j) * 3;
-      pos[o] = f[3 + j * 3]; pos[o + 1] = f[4 + j * 3]; pos[o + 2] = f[5 + j * 3];
-      nrm[o] = f[0] * 127; nrm[o + 1] = f[1] * 127; nrm[o + 2] = f[2] * 127;
-      col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
-    }
-    idx.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3], k * 6);
-  });
-  const pf = {
-    name: 'box', kit: 'code', tags: [], tris: 12, verts: 24,
-    box: new THREE.Box3(new THREE.Vector3(-x, 0, -z), new THREE.Vector3(x, h, z)), size: new THREE.Vector3(w, h, d),
-    walls: { left: -x, right: x, back: -z, front: z }, pos, nrm, col, idx, _g: null,
-  };
-  Object.defineProperty(pf, 'geometry', { enumerable: true, get() { return this._g || (this._g = prefabGeometry(this)); } });
-  return pf;
-}
-
-// A cheap material that shows the painted corner colours. Share ONE of these between all pack meshes.
-export function packMaterial(opts) {
-  return new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, opts || {}));
 }

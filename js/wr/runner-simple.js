@@ -1,7 +1,7 @@
 /* isatprep · Word Run · the stand-by runner.
    A plain runner built from simple shapes and moved by code. The game only builds it when the real runner's files
    (js/wr/runner.js) cannot be loaded, so a bad connection never stops a run. It has the same handles as the real one:
-   root, shadow, the numbers run / air / sl / sq / trip / fall, setLook(look), update(state, dt) and warm(). */
+   root, shadow, the numbers run / air / sl / sq / trip / fall, setLook(look) and update(state, dt). */
 import * as THREE from '../../vendor/three/three.module.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -84,7 +84,6 @@ export function makeSimpleRunner() {
       tuft.visible = look.hat === 'none' || look.hat === 'phones';
       return Promise.resolve(this);
     },
-    warm(renderer, scene, camera) { try { renderer.compile(scene, camera); } catch (e) { } },
     // the same state object the real runner takes (see update in runner.js)
     update(st) {
       const p = st.phase, run = st.running, air = st.air, sl = st.slide, trip = st.trip, fall = st.fall, sq = st.sq || 0;
