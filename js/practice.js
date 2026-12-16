@@ -520,22 +520,22 @@
       for (var i = 0; i < 10; i++) { var m = t.mine ? t.mine.marks.charAt(i) : ''; cells += '<i' + (/^[gyr]$/.test(m) ? ' class="m-' + m + '"' : '') + '></i>'; }
       var sub = t.mine ? right + '/10 today' + (t.mine.rank ? ' · #' + t.mine.rank + (t.mine.n ? ' of ' + t.mine.n : '') : ' · new set at midnight')
         : t.played ? 'Done for today · new set at midnight' : 'Ten questions, same for everyone';
-      return '<a class="pw-tile pw-t10' + (t.played ? ' done' : '') + '" href="today.html"><span class="pw-t10-g" role="img" aria-label="' + (t.mine ? right + ' of 10 right' : t.played ? 'Played today' : 'Not played yet') + '">' + cells + '</span>' +
-        '<span class="pw-sh-t"><b>Today’s 10 · ' + esc(t.label) + '</b><span>' + esc(sub) + '</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></a>';
+      return pwRow({ href: 'today.html', k: 'grn', ico: GRID10, title: 'Today’s 10 · ' + esc(t.label), sub: esc(sub) });
     }
     var modes = '<div class="mode-pick pw-modes" role="radiogroup" aria-label="Practice mode">' +
       modeCard('untimed', I.leaf, 'Untimed', 'No clock. A stopwatch shows your pace.') +
       modeCard('rush', I.bolt, 'Rush', 'A countdown on every question.') + '</div>';
     var main, side;
     if (u) {
-      main = t10Row() + seg + '<section class="pw-card" id="pwResume" aria-live="polite"></section><section class="pw-tile pw-deck" id="pwDeck" hidden></section>' + modes +
+      // one start card (section, where you left off, mode, one button), then one list of everything else
+      main = '<section class="pw-card pw-start">' + seg + '<div id="pwResume" aria-live="polite"></div>' + modes + '<div id="pwGo"></div></section>' +
+        '<section class="pw-tile" id="pwWeak" hidden></section>' +
         (acct ? '' : '<p class="pw-fine">Not ' + esc(u.name.split(' ')[0]) + '? <a href="#" data-action="switch-user">Switch student</a></p>');
-      side = (window.IsatShorts ? '<button type="button" class="pw-tile pw-shorts" data-action="shorts"><span class="pw-sh-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg></span>' +
-          '<span class="pw-sh-t"><b>Shorts</b><span>Swipe through quick questions, solutions and words</span></span><span class="pw-sh-go" aria-hidden="true">' + I.chevRight + '</span></button>' : '') +
-        '<section class="pw-tile" id="pwWeak"></section>' +
-        '<div class="pw-links"><button type="button" class="pw-tile pw-link pw-k-blue" data-action="skills"><span class="pw-ic">' + I.target + '</span><b>Choose skills</b><span>Practice only the ones you pick</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</button>' +
-        '<button type="button" class="pw-tile pw-link pw-k-purp" data-action="report"><span class="pw-ic">' + I.chart + '</span><b>My report</b><span>Your accuracy, skill by skill</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</button>' +
-        (lsOn() ? '<a class="pw-tile pw-link pw-lessons pw-k-red" href="lessons.html?sec=' + (P.sec === 'math' ? 'math' : 'rw') + '"><span class="pw-ic">' + PLAY + '</span><b>Lessons</b><span>Videos that stop to ask you</span>' + '<span class="pw-ar" aria-hidden="true">' + I.chevRight + '</span>' + '</a>' : '') + '</div>';
+      side = '<nav class="pw-list" aria-label="More practice"><div id="pwDeck" hidden></div>' + t10Row() +
+        pwRow({ action: 'skills', k: 'blue', ico: I.target, title: 'Choose skills', sub: 'Practice only the ones you pick' }) +
+        pwRow({ action: 'report', k: 'purp', ico: I.chart, title: 'My report', sub: 'Your accuracy, skill by skill' }) +
+        (lsOn() ? pwRow({ href: 'lessons.html?sec=' + (P.sec === 'math' ? 'math' : 'rw'), k: 'red', ico: PLAY, title: 'Lessons', sub: 'Videos that stop to ask you' }) : '') +
+        (window.IsatShorts ? pwRow({ action: 'shorts', k: 'org', ico: SHORTS_ICO, title: 'Shorts', sub: 'Quick questions, solutions and words' }) : '') + '</nav>';
     } else {
       var name = Store.get('isatprep:name') || '', tg = Store.get('isatprep:tg') || '';
       var rules = [
@@ -601,27 +601,27 @@
     var have = !!BANK[sec], d = doneCount(sec), go = function (lab) { return '<button type="button" class="pw-btn" data-action="go">' + lab + ' <span aria-hidden="true">→</span></button>'; };
     if (rc) {
       if (!d) rc.innerHTML = '<div class="pw-kick">Start here</div><h2>' + esc(SEC[sec].name) + '</h2>' +
-        '<p>Easy to hard, ' + fmtN(SEC[sec].count + packTotal(sec)) + ' questions. The AI tutor helps when you’re stuck.</p>' + go('Start practicing');
+        '<p>Easy to hard, ' + fmtN(SEC[sec].count + packTotal(sec)) + ' questions. The AI tutor helps when you’re stuck.</p>';
       else {
         var q = have ? qAt(sec, P.cur[sec]) : null, ok = correctCount(sec);
         rc.innerHTML = '<div class="pw-kick">Where you left off</div><h2>Question ' + esc(q ? qLabel(q) : String(P.cur[sec] || 1)) + '</h2>' +
           '<p class="pw-where">' + (q ? esc([q.dom, q.sk, DIFF[q.d]].filter(Boolean).join(' · ')) : have ? '' : 'Loading…') + '</p>' +
-          '<div class="pw-chips"><span>' + d + ' answered</span><span>' + pct(ok, d) + '% right</span></div>' +
-          go('Continue practicing');
+          '<div class="pw-chips"><span>' + d + ' answered</span><span>' + pct(ok, d) + '% right</span></div>';
       }
+      var gb = $('#pwGo'); if (gb) gb.innerHTML = go(d ? 'Continue practicing' : 'Start practicing');
     }
     var dk = $('#pwDeck');
     if (dk) {
       var dn = dueKeys(sec).length, other = sec === 'rw' ? 'math' : 'rw', on = dueKeys(other).length, soon = soonCount();
       dk.hidden = !(dn || on || soon);
-      if (dn) dk.innerHTML = '<div class="pw-dk"><span class="pw-dk-n">' + dn + '</span><div><b>Mistake deck</b><span>' + dn + (dn === 1 ? ' question is' : ' questions are') + ' due today' + (on ? ' · ' + on + ' more in ' + SEC[other].short : '') + '</span></div>' +
-        '<button type="button" class="pw-btn" data-action="deck">Review</button></div>';
-      else if (on) dk.innerHTML = '<div class="pw-dk"><span class="pw-dk-n">' + on + '</span><div><b>Mistake deck</b><span>' + on + ' due in ' + SEC[other].name + '</span></div>' +
-        '<button type="button" class="pw-btn" data-action="deck" data-sec="' + other + '">Review</button></div>';
-      else dk.innerHTML = '<div class="pw-dk quiet"><span class="pw-dk-n">0</span><div><b>Mistake deck</b><span>Nothing due today. ' + soon + (soon === 1 ? ' question comes' : ' questions come') + ' back this week.</span></div></div>';
+      if (dn) dk.innerHTML = pwRow({ action: 'deck', k: 'amb', ico: DECK_ICO, title: 'Mistake deck', badge: dn,
+        sub: dn + (dn === 1 ? ' question is' : ' questions are') + ' due today' + (on ? ' · ' + on + ' more in ' + SEC[other].short : '') });
+      else if (on) dk.innerHTML = pwRow({ action: 'deck', sec: other, k: 'amb', ico: DECK_ICO, title: 'Mistake deck', badge: on, sub: on + ' due in ' + SEC[other].name });
+      else dk.innerHTML = pwRow({ k: 'amb', ico: DECK_ICO, title: 'Mistake deck', sub: 'Nothing due today. ' + soon + (soon === 1 ? ' question comes' : ' questions come') + ' back this week.' });
     }
     if (wk) {
       var head = '<div class="pw-head"><h3>Your weak spots</h3>', list = have ? pwWeak(sec) : [];
+      wk.hidden = !list.length;
       if (!have) wk.innerHTML = head + '</div><p class="pw-none">Loading your skills…</p>';
       else if (!list.length) wk.innerHTML = head + '<button type="button" class="pw-a" data-action="skills">Pick skills</button></div>' +
         '<p class="pw-none">Answer a few questions in ' + esc(SEC[sec].name) + ' and your three weakest skills show up here.</p>';
@@ -632,7 +632,7 @@
     }
     if (!have) loadBank(sec, function (okd) {
       if ((P.sec === 'math' ? 'math' : 'rw') !== sec || (!$('#pwResume') && !$('#pwWeak'))) return;
-      if (okd) paintPw(); else { var w = $('#pwWeak'); if (w) w.innerHTML = '<div class="pw-head"><h3>Your weak spots</h3></div><p class="pw-none">Couldn’t load your skills. Check your connection.</p>'; }
+      if (okd) paintPw(); else { var w = $('#pwWeak'); if (w) w.hidden = false; if (w) w.innerHTML = '<div class="pw-head"><h3>Your weak spots</h3></div><p class="pw-none">Couldn’t load your skills. Check your connection.</p>'; }
     });
   }
 
@@ -843,6 +843,17 @@
   /* =================================================================== lessons (js/lesson.js, js/lessons-data.js) */
   // Two short YouTube videos per skill, played on their own page (lesson.html) with stops that ask questions.
   var PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  var SHORTS_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg>';
+  var DECK_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h11a1.5 1.5 0 0 1 1.5 1.5V20H5.5A1.5 1.5 0 0 1 4 18.5zM8 4.5h10.5A1.5 1.5 0 0 1 20 6v10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  var GRID10 = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor">' + [0, 1, 2, 3, 4].map(function (i) { var x = (2.2 + i * 4.1).toFixed(1); return '<rect x="' + x + '" y="7" width="3.1" height="3.1" rx=".8"/><rect x="' + x + '" y="13.6" width="3.1" height="3.1" rx=".8"/>'; }).join('') + '</g></svg>';
+  // one row of the Practice list: a coloured icon, a title and a line under it, a count or an arrow
+  function pwRow(o) {
+    var tag = o.href ? 'a' : o.action ? 'button' : 'div';
+    var at = o.href ? ' href="' + o.href + '"' : o.action ? ' type="button" data-action="' + o.action + '"' + (o.sec ? ' data-sec="' + o.sec + '"' : '') : '';
+    return '<' + tag + ' class="pw-row pw-k-' + o.k + (tag === 'div' ? ' quiet' : '') + '"' + at + '><span class="pw-row-ic">' + o.ico + '</span>' +
+      '<span class="pw-row-t"><b>' + o.title + '</b><span>' + o.sub + '</span></span>' +
+      (o.badge ? '<i class="pw-row-n">' + o.badge + '</i>' : '') + (tag === 'div' ? '' : '<span class="pw-row-go" aria-hidden="true">' + I.chevRight + '</span>') + '</' + tag + '>';
+  }
   function lsOn() { return !!(window.IsatLessons && IsatLessons.any()); }
   function lsHas(sk) { return lsOn() && IsatLessons.live(sk).length > 0; }
   function lsChip(sec, sk) { return lsHas(sk) ? '<button type="button" class="pw-ls" data-action="lesson" data-sec="' + sec + '" data-sk="' + esc(sk) + '">' + PLAY + 'Lesson</button>' : ''; }

@@ -833,3 +833,35 @@ html[data-theme="dark"] .app.stk { --pk-blue: #93bce8; --pk-bluebg: #1c2a3b; --p
 .app.stk .pw .pw-modes .mc-ico, .app.stk .pw .pw-modes .mode-card.on .mc-ico, .app.stk .pw .pw-modes .mc-ico.rush, .app.stk .pw .pw-modes .mode-card.on .mc-ico.rush {
   display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--k); color: var(--pk-on); }
 .app.stk .pw .pw-modes .mc-ico svg { width: 23px; height: 23px; }
+
+/* ---- Practice start screen, one start card and one list (picked 2026-12-16) ---- */
+.app.stk .pw [hidden] { display: none !important; }
+.app.stk .pw-h { font-size: clamp(30px, 3.4vw, 40px); margin: 10px 0 18px; }
+@media (min-width: 900px) { .app.stk .pw-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+/* the start card: section switch, where you left off, the mode, one button */
+.app.stk .pw .pw-start { display: flex; flex-direction: column; gap: 0; }
+.app.stk .pw-start .pw-seg { margin-bottom: 18px; }
+.app.stk .pw-start #pwResume .pw-chips { margin-top: 12px; }
+.app.stk .pw .pw-start .pw-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+.app.stk .pw .pw-start .pw-modes .mode-card { flex-direction: row; align-items: center; gap: 10px; padding: 8px 12px; min-height: 48px; border-radius: 14px; background: var(--l-tile); box-shadow: inset 0 0 0 1.5px transparent; }
+.app.stk .pw .pw-start .pw-modes .mode-card.on { background: var(--l-paper); box-shadow: inset 0 0 0 1.5px var(--l-ink); }
+.app.stk .pw .pw-start .pw-modes .mc-ico, .app.stk .pw .pw-start .pw-modes .mode-card.on .mc-ico { width: 30px; height: 30px; border-radius: 9px; }
+.app.stk .pw .pw-start .pw-modes .mc-ico svg { width: 16px; height: 16px; }
+.app.stk .pw .pw-start .pw-modes .mode-card b { margin: 0; font-size: 15px; font-weight: 600; color: var(--l-ink); }
+.app.stk .pw .pw-start .pw-modes .mode-card small { display: none; }
+.app.stk .pw-start #pwGo .pw-btn { margin-top: 12px; background: var(--pk-grn); color: var(--pk-on); }
+/* the list: same row for everything, colour only in the icon */
+.app.stk .pw-list { background: var(--l-paper); border-radius: 28px; padding: 4px 18px; box-shadow: var(--l-sh); }
+.app.stk .pw-list > :not(:last-child) { border-bottom: 1px solid var(--l-hair); }
+.app.stk .pw-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 0; border: 0; background: none; color: var(--l-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app.stk .pw-row.quiet { cursor: default; }
+.app.stk .pw-row:active:not(.quiet) { opacity: .7; }
+.app.stk .pw-row-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--kic, var(--l-ink)); color: var(--pk-on); }
+.app.stk .pw-row-ic svg { width: 21px; height: 21px; }
+.app.stk .pw-row-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.app.stk .pw-row-t b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.app.stk .pw-row-t span { font-size: 13.5px; line-height: 1.4; color: var(--l-soft); }
+.app.stk .pw-row-n { font-style: normal; flex: none; min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 12px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--pk-ambic); color: var(--pk-on); }
+.app.stk .pw-row-go { flex: none; display: grid; color: var(--l-g2); }
+.app.stk .pw-row-go svg { width: 18px; height: 18px; }
+.app.stk .pw-k-grn { --kic: var(--pk-grn); } .app.stk .pw-k-amb { --kic: var(--pk-ambic); } .app.stk .pw-k-org { --kic: var(--pk-org); }
