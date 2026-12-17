@@ -64,7 +64,7 @@
     else { var c = Date.parse(e.closesAt); ans = t >= c ? { open: true, text: 'Answers open' } : { open: false, at: c, text: 'Answers ' + fmtWhen(e.closesAt) }; }
     var res = st === 'done' ? a.result : null;
     return { e: e, a: a, st: st, score: res ? res.total : null, rw: res ? res.rw : null, math: res ? res.math : null, res: res, ans: ans,
-      href: 'index.html?t=' + encodeURIComponent(e.id), finishedAt: a && a.finishedAt };
+      href: 'mock.html?t=' + encodeURIComponent(e.id), finishedAt: a && a.finishedAt };
   }
   function allMocks() { return CAT.map(mock); }
   function todayMock(list) {
@@ -194,7 +194,7 @@
   function unlockCard() {
     return '<section class="unlock bn-card ring bn-unlock full"><div><h3>Daily full mocks</h3>' +
       '<p>A full adaptive SAT every day, with a score and a leaderboard. Free for members of our Telegram marathon: join the group and the channel, then log in with Telegram once.</p></div>' +
-      '<a class="bn-btn sm light" href="index.html">Unlock daily mocks</a></section>';
+      '<a class="bn-btn sm light" href="mock.html">Unlock daily mocks</a></section>';
   }
   function name() {
     var n = (get('isatprep:name') || '').trim();

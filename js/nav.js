@@ -20,7 +20,7 @@
   ];
   var RANKS_ICON = '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>';
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  var ACTIVE = { 'ai.html': 'ai', 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'index.html': 'mocks', '': 'mocks', 'practice.html': 'practice', 'lessons.html': 'practice', 'lesson.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
+  var ACTIVE = { 'ai.html': 'ai', 'home.html': 'home', 'today.html': 'home', 'mocks.html': 'mocks', 'mock.html': 'mocks', 'practice.html': 'practice', 'lessons.html': 'practice', 'lesson.html': 'practice', 'vocab.html': 'play', 'battle.html': 'play', 'sunday.html': 'play',
     'word-run.html': 'play', 'word-match.html': 'play', 'community.html': 'community', 'user.html': 'community' }[page] || '';
   var isHub = document.body && document.body.classList.contains('hub');
   var isAI = page === 'ai.html' || !!(document.body && document.body.getAttribute('data-page') === 'ai');   // ai.html: <body data-page="ai">

@@ -1,4 +1,4 @@
-/* isatprep · landing page (welcome.html), "Studio Light": one big idea per screen, the product shown on a soft grey
+/* isatprep · landing page (index.html, the site's root) and its two small pages, Log in (login.html) and Get the app (app.html). "Studio Light": one big idea per screen, the product shown on a soft grey
    stage, rounded bento tiles, huge Geist headlines with a grey second line, one deep-green accent and very few words.
    One font (Geist). Light by default; the header switch and the site-wide isatprep:theme pick night mode. In winter,
    js/xmas.js adds gentle snow behind the page (body[data-xm-snow]) and nothing else. Phone first. */
@@ -593,3 +593,24 @@ html[data-theme="dark"] .isl { background: #000; box-shadow: 0 0 0 1px rgba(255,
 .wordmark { perspective: 600px; color: color-mix(in srgb, var(--g2) 55%, var(--bg)); }
 .wordmark span { display: inline-block; transform-origin: 50% 100%;
   transform: translateY(calc((1 - var(--q, 0)) * 85%)) rotateX(calc((1 - var(--q, 0)) * -55deg)); opacity: calc(.15 + var(--q, 0) * .85); }
+
+/* ================================================================== Log in (login.html) and Get the app (app.html): the landing's look, one screen each */
+.wl-sub .sec.first { padding-top: clamp(36px, 9vw, 84px); }
+.head h1 { margin-top: 12px; font-size: clamp(40px, 11vw, 76px); line-height: .98; letter-spacing: -.055em; }
+.head h1 .g2 { display: block; }
+.wl-sub .note.after { margin-top: 28px; text-align: center; }
+.wl-sub .cta:not(.left) { margin-top: 36px; }
+@media (min-width: 900px) { .plans.three { grid-template-columns: repeat(3, 1fr); max-width: 1080px; } .wl-sub .bar-r { margin-left: auto; } }
+.how { list-style: none; counter-reset: s; padding: 0; margin: 22px 0 0; display: grid; gap: 16px; }
+.how li { counter-increment: s; position: relative; padding-left: 38px; font-size: 15.5px; line-height: 1.4; }
+.how li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); text-align: center; font: 700 12.5px/24px var(--font); }
+.how li b { font-weight: 600; }
+.how li small { display: block; margin-top: 2px; color: var(--soft); font-size: 13.5px; }
+.plan.main .how li::before { background: var(--inkc); color: var(--inkt); }
+.plan.main .how li small { color: color-mix(in srgb, var(--inkc) 62%, transparent); }
+.plan .tag[hidden] { display: none; }
+.gets { display: grid; gap: 12px; margin: 56px auto 0; max-width: 1080px; }
+@media (min-width: 760px) { .gets { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
+.gets > div { padding: 22px; border-radius: 24px; background: var(--tile); }
+.gets b { display: block; font-size: 17px; letter-spacing: -.02em; }
+.gets span { display: block; margin-top: 4px; color: var(--soft); font-size: 14.5px; line-height: 1.45; }

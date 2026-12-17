@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://isatprep.xyz/welcome.html</loc></url>
-  <url><loc>https://isatprep.xyz/privacy.html</loc></url>
+  <url><loc>https://isatprep.xyz/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/login.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/app.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/today.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/word-run.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/lessons.html</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://isatprep.xyz/privacy.html</loc><lastmod>2026-12-17</lastmod></url>
 </urlset>

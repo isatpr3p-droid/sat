@@ -1,11 +1,23 @@
-# Search engines may show the welcome page and the privacy page. Everything else needs an account.
+# Search engines may show the public pages: the landing page (the site's root), Log in, Get the app, the free
+# no-sign-in pages (Today's 10, Word Run, Lessons) and Privacy. Everything else needs an account.
+# The longest matching rule wins, so these Allow lines beat the "Disallow: /" at the end.
 User-agent: *
+Allow: /$
+Allow: /index.html
 Allow: /welcome.html
+Allow: /login.html
+Allow: /app.html
+Allow: /today.html
+Allow: /word-run.html
+Allow: /lessons.html
 Allow: /privacy.html
 Allow: /css/
 Allow: /js/
 Allow: /img/
+Allow: /vendor/
+Allow: /practice/t10/
 Allow: /favicon.ico
+Allow: /manifest.webmanifest
 Disallow: /
 
 Sitemap: https://isatprep.xyz/sitemap.xml

@@ -3,7 +3,7 @@
    - snow behind the page (dots and drawn crystals on one canvas), only on Home/Mocks/Me/Community/Messages and on the
      start/results screens of the mock, Practice and Battle pages (the ones tagged .stk), never during a test,
      a break, a practice question or a battle;
-   - on the landing page (welcome.html): snow (body[data-xm-snow]), no music.
+   - on the landing page (index.html, the site's root): snow (body[data-xm-snow]), no music.
    Students can turn it all off on the Me page (key isatprep:xmas = "off"). Reduced-motion users get no snow. */
 (function () {
   'use strict';

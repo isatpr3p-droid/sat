@@ -39,7 +39,7 @@
     var tabs = (window.IsatNav && IsatNav.tabs) || [], nm = ((window.IsatAccount && IsatAccount.me()) || {}).first_name || '?';
     return '<header class="top"><a class="logo" href="home.html"><i aria-hidden="true"></i>' + esc(CFG.brand || 'isatprep') + '</a>' +
       '<nav class="dnav" aria-label="Main">' + tabs.map(function (t) { return '<a href="' + t.href + '"' + (t.id === 'home' ? ' class="on"' : '') + '>' + t.label + '</a>'; }).join('') + '</nav>' +
-      (GUEST ? '<a class="me t10-in" href="welcome.html?next=today.html">Sign in</a>' : '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm.charAt(0).toUpperCase()) + '</a>') + '</header>';
+      (GUEST ? '<a class="me t10-in" href="./?next=today.html">Sign in</a>' : '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm.charAt(0).toUpperCase()) + '</a>') + '</header>';
   }
   function renderMath(el) {
     if (!el || !window.renderMathInElement) return;
@@ -147,7 +147,7 @@
         cells('', 10, 'big') +
         '<div class="bn-chips"><span>' + (d.played ? d.played + ' played today' : 'Be the first today') + '</span><span>About 3 minutes</span><span>Free</span></div>' +
         btn('Try 3 questions') +
-        '<p class="t10-small">Right on the first try is green, on the second try yellow. Have an account? <a href="welcome.html?next=today.html">Sign in</a></p></section>';
+        '<p class="t10-small">Right on the first try is green, on the second try yellow. Have an account? <a href="./?next=today.html">Sign in</a></p></section>';
     }
     var g = gGet(d.day);
     if (g && !(view.me && (view.me.marks || view.me.done))) {

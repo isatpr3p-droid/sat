@@ -1,7 +1,7 @@
 /* isatprep · Telegram accounts.
    Every page waits for IsatGate(fn) before drawing itself. With  accounts: false  in config.js, fn runs at once
    (the site works as before, progress stays on the device). With  accounts: true :
-     • a visitor without a session is sent to the landing page (welcome.html?next=<page>), which logs them in with
+     • a visitor without a session is sent to the landing page at the site's root (./?next=<page>), which logs them in with
        Google (anyone; supabase/google.sql) or Telegram (the isatprep bot checks that they are in the marathon group and
        confirms the login; Edge Function "isatprep", see supabase/functions/isatprep). Everyone signed in gets every page
        except the daily mock and check.html, which need a marathon member (they show the 'mocks' screen otherwise);
@@ -74,17 +74,17 @@
   function freshEnough(me) { return !!me && (isGoogle(me) || (me.checked_at && Date.now() - Date.parse(me.checked_at) < OFFLINE_DAYS * 864e5)); }
   // Pages that need a marathon member: the daily mock and its result check.
   function pageName() { return (location.pathname.split('/').pop() || 'index.html').toLowerCase(); }
-  function needsMember() { return /^(index|check)\.html$/.test(pageName()); }
-  function onWelcome() { return pageName() === 'welcome.html'; }
+  function needsMember() { return /^(mock|check)\.html$/.test(pageName()); }
+  function onWelcome() { return /^(index|login)\.html$/.test(pageName()); }   // the landing page (the site's root) and the Log in page
   // Logged out: the landing page, which brings the visitor back here after logging in.
   function toWelcome() {
     var here = pageName() + location.search + location.hash;
-    var next = /^(index\.html|home\.html)$/.test(here) ? '' : '?next=' + encodeURIComponent(here);
-    location.replace('welcome.html' + next);
+    var next = /^(mock\.html|home\.html)$/.test(here) ? '' : '?next=' + encodeURIComponent(here);
+    location.replace('./' + next);
   }
   function nextPage() {
     var n = ''; try { n = new URLSearchParams(location.search).get('next') || ''; } catch (e) { }
-    return /^[a-z0-9-]+\.html([?#][^\s]*)?$/i.test(n) && !/^welcome\.html/i.test(n) ? n : 'home.html';
+    return /^[a-z0-9-]+\.html([?#][^\s]*)?$/i.test(n) && !/^(welcome|index|login)\.html/i.test(n) ? n : 'home.html';   // never back to the landing or Log in page
   }
   function displayName(me) { me = me || ME; return me ? ((me.first_name || '') + (me.last_name ? ' ' + me.last_name : '')).trim() : ''; }
 
@@ -357,10 +357,10 @@
   }
 
   /* Google (Supabase Auth, provider "google"; see GOOGLE_SETUP.md). Leaves for Google, comes back to
-     welcome.html?code=…, where finishGoogle() turns the code into a session and makes or finds the account. */
+     the landing page (./?code=…), where finishGoogle() turns the code into a session and makes or finds the account. */
   function startGoogle(next) {
     var base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
-    var back = base + 'welcome.html' + (next && next !== 'home.html' ? '?next=' + encodeURIComponent(next) : '');
+    var back = base + (next && next !== 'home.html' ? '?next=' + encodeURIComponent(next) : '');
     return client().then(function (sb) {
       return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: { prompt: 'select_account' } } });
     }).then(function (r) { if (r && r.error) throw r.error; });
@@ -403,7 +403,7 @@
     stopPoll(); pending(null);
     client().then(function (sb) { return sb.auth.signOut(); }).catch(function () { }).then(function () {
       clearPersonal(); del(CACHE); del(OWNER); del('isatprep:acct:synced'); ME = null;
-      location.href = 'welcome.html';
+      location.href = './';
     });
   }
   document.addEventListener('click', function (ev) {
@@ -478,7 +478,7 @@
     isMember: function () { return !ON || !!(ME && ME.member); },     // daily mocks need this
     isGoogle: function () { return isGoogle(ME); },
     google: !!CFG.googleLogin,
-    // landing page (welcome.html)
+    // landing page (index.html) and the Log in page (login.html)
     resume: resume,
     loginTelegram: startLogin,
     loginGoogle: function () { return startGoogle(nextPage()); },

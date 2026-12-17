@@ -44,7 +44,7 @@
   <script src="vendor/katex/katex.min.js?v=4881bfc93a"></script>
   <script src="vendor/katex/auto-render.min.js?v=61e52860f7"></script>
   <script src="js/config.js?v=2d924df299"></script>
-  <script src="js/account.js?v=0645e31f29"></script>
+  <script src="js/account.js?v=3876b53ec9"></script>
   <script src="js/core.js?v=8b4ffa7a73"></script>
   <script>
   (function () {
@@ -63,7 +63,7 @@
       var h = Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
       if (h !== CFG.previewHash) return denied();
       var tl = document.getElementById('tryLink');
-      tl.href = 'index.html?t=' + encodeURIComponent(id) + '&preview=' + encodeURIComponent(key); tl.style.display = '';
+      tl.href = 'mock.html?t=' + encodeURIComponent(id) + '&preview=' + encodeURIComponent(key); tl.style.display = '';
       load();
     }, denied);
     function denied() { out.innerHTML = '<div class="ck-status bad"><b>Private page.</b> Open it with the link in PREVIEW_LINK.txt.</div>'; }

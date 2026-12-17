@@ -1,4 +1,4 @@
-/* isatprep · landing page (welcome.html). Logged-out visitors from any page land here (account.js sends them with
+/* isatprep · landing page (index.html, the site's root). Logged-out visitors from any page land here (account.js sends them with
    ?next=<page>). The login buttons use account.js ([data-acct="google"] / [data-acct="login"]). Signed-in visitors see
    the same page with "Open isatprep" in place of the sign-in buttons ([data-in] / [data-out]). This file finishes a
    Google sign-in (?code=…), fills in the latest mock and the live numbers, runs the routing slider, the light/dark
@@ -30,7 +30,7 @@
     $$('[data-me-name]').forEach(function (el) { el.textContent = name || 'you'; });
     $$('[data-me-i]').forEach(function (el) { el.textContent = (name.replace('@', '').charAt(0) || '·').toUpperCase(); });
     $$('[data-in-next]').forEach(function (a) {   // marathon members: today's mock; everyone else: Practice
-      if (me.member) { a.href = 'index.html'; a.textContent = cat.length ? 'Take Mock #' + cat[0].n : 'Today’s mock'; }
+      if (me.member) { a.href = cat.length ? 'mock.html?t=' + encodeURIComponent(cat[0].id) : 'mocks.html'; a.textContent = cat.length ? 'Take Mock #' + cat[0].n : 'Today’s mock'; }
       else { a.href = 'practice.html'; a.textContent = 'Practice'; }
     });
   }

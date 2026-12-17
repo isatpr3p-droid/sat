@@ -3,7 +3,7 @@
    student's results so its advice is personal. "Build me a full mock" is real work done on this device: it reads the
    finished mocks and Practice answers, keeps only questions the student has never answered (today: the Practice bank
    and packs; later: the isatprep originals bank), lays out a full adaptive mock (54 Reading and Writing + 44 Math, with
-   easy and hard second modules) and opens it in the normal mock player as index.html?t=my-… The test is kept in
+   easy and hard second modules) and opens it in the normal mock player as mock.html?t=my-… The test is kept in
    isatprep:mytest:<id>; its attempt in isatprep:myattempt:<id>, apart from the daily mocks and the leaderboards.
    Also here: 5-question quizzes answered right in the chat (they count in Practice), study plans kept as a daily
    checklist (Home shows today's task), photos of a question, and "Ask AI why" from a mock review or a quiz
@@ -734,7 +734,7 @@
     var extra = (m.extra || []).map(function (s) { return '<span class="g">+1 ' + esc(s) + ' per module</span>'; }).join('');
     return '<div class="ready"><h3>' + (T ? 'Your mock is ready' : 'This mock is no longer on this device') + '</h3>' +
       '<div class="meta"><span>98 questions</span><span>2 h 14 min</span><span>Adaptive</span>' + extra + '</div>' +
-      (T ? '<div class="acts"><a class="pill dark" href="index.html?t=' + esc(m.test) + '">' + label + '</a></div>' : '') + '</div>';
+      (T ? '<div class="acts"><a class="pill dark" href="mock.html?t=' + esc(m.test) + '">' + label + '</a></div>' : '') + '</div>';
   }
   function memberOk(c) {
     var a = acct();

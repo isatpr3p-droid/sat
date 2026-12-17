@@ -115,7 +115,7 @@
       if (tab) tab.textContent = mockName(lm.id);
       c.innerHTML = mini(d && d.top, 'm') +
         (me ? '<a class="rk-mebar" href="' + full + '"><span>#' + me.pos + '</span><b>You, of ' + d.n + '</b><b>' + me.total + '</b></a>'
-          : '<p class="rk-you">' + (d && d.n ? d.n + ' finished. ' : '') + (guest ? 'Members of the marathon take the daily mocks. <a class="tl" href="index.html">Unlock them</a>'
+          : '<p class="rk-you">' + (d && d.n ? d.n + ' finished. ' : '') + (guest ? 'Members of the marathon take the daily mocks. <a class="tl" href="mock.html">Unlock them</a>'
             : 'Finish it to get your place. <a class="tl" href="' + full + '">See the board</a>') + '</p>');
     }
     function paintB(b) {
@@ -241,8 +241,8 @@
       else {
         var me = d.me, inList = d.top.some(function (x) { return x.me; }), tv = function (x) { return x.total; };
         body = (me ? youCard(me.pos, nextUp(d.top, me.total, me.pos, tv, 10, 'points') || 'R&amp;W ' + me.rw + ' · Math ' + me.math, me.total, inList)
-            : '<p class="rk-cta">' + (guest() ? 'The daily mocks are for marathon members. <a class="tl" href="index.html">Unlock them</a>'
-              : '<a class="tl" href="index.html?t=' + encodeURIComponent(id) + '">Take ' + esc(mockName(id)) + '</a> to get your place on this board.') + '</p>') +
+            : '<p class="rk-cta">' + (guest() ? 'The daily mocks are for marathon members. <a class="tl" href="mock.html">Unlock them</a>'
+              : '<a class="tl" href="mock.html?t=' + encodeURIComponent(id) + '">Take ' + esc(mockName(id)) + '</a> to get your place on this board.') + '</p>') +
           rowsHtml(d.top, tv, function (x) { return 'R&amp;W ' + x.rw + ' · Math ' + x.math; }, 'Nobody has finished this mock yet.');
       }
     } else if (view.tab === 'overall') {

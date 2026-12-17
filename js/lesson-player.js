@@ -51,7 +51,7 @@
     var nm = (get('isatprep:name') || '').trim().charAt(0).toUpperCase() || '?';
     return '<header class="lp-top"><a class="lp-back" href="lessons.html?sec=' + SEC + '" aria-label="All lessons">' + ICON.back + '<span>Lessons</span></a>' +
       '<div class="lp-tt"><b>' + esc(L.short(SK)) + '</b><small>Video ' + (IDX + 1) + ' of ' + LIST.length + ' · ' + V.m + ' min</small></div>' +
-      (GUEST ? '<a class="lp-in" href="welcome.html?next=' + encodeURIComponent(href(V, SK)) + '">Sign in</a>' : '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm) + '</a>') + '</header>';
+      (GUEST ? '<a class="lp-in" href="./?next=' + encodeURIComponent(href(V, SK)) + '">Sign in</a>' : '<a class="me" href="profile.html" aria-label="Your profile">' + esc(nm) + '</a>') + '</header>';
   }
   function timeline() {
     return '<div class="lp-tl" aria-label="Stops in this video"><div class="lp-rail"><i class="lp-fill" style="width:' + (100 * Math.min(1, (P.at || 0) / LEN)).toFixed(1) + '%"></i></div>' +
@@ -197,7 +197,7 @@
     calc();
     if (GUEST) {
       el.panel.querySelector('.lp-q').innerHTML = '<p class="lp-hint">Check questions are for signed-in students. Sign in free to answer one here.</p>' +
-        '<div class="lp-row"><a class="btn" href="welcome.html?next=' + encodeURIComponent(href(V, SK)) + '">Sign in</a><button type="button" class="btn line" data-skip>Keep watching</button></div>';
+        '<div class="lp-row"><a class="btn" href="./?next=' + encodeURIComponent(href(V, SK)) + '">Sign in</a><button type="button" class="btn line" data-skip>Keep watching</button></div>';
       return;
     }
     loadPack().then(function (m) {

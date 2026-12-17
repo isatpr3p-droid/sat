@@ -669,7 +669,7 @@ const HAT_ICON = {
   phones: '<svg viewBox="0 0 32 32"><path d="M7 19v-3a9 9 0 0 1 18 0v3" stroke="#1f2226" stroke-width="2.4" fill="none"/><rect x="4.5" y="17" width="6" height="9" rx="3" fill="#e2453a" stroke="none"/><rect x="21.5" y="17" width="6" height="9" rx="3" fill="#e2453a" stroke="none"/></svg>',
   crown: '<svg viewBox="0 0 32 32" class="f"><path d="M5 11l5 5 6-8 6 8 5-5-2 13H7z" fill="#e7b92f"/><circle cx="16" cy="19" r="1.8" fill="#d8382c"/></svg>'
 };
-const home = () => GUEST ? 'welcome.html' : 'vocab.html';
+const home = () => GUEST ? './' : 'vocab.html';
 const signedIn = () => !GUEST && !!(ACC && ACC.on() && ACC.me());
 const LVN = ['', 'Easy', 'Medium', 'Hard'];
 function hudHtml() {
@@ -740,7 +740,7 @@ function refreshStart() {
   if (S.mode !== 'idle') return;
   const sh = $('startSheet'); if (sh) sh.outerHTML = startHtml(); aimSoon();
 }
-function guestNote(html) { const n = $('lvNote'); if (n) { n.innerHTML = html + ' <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a>'; n.hidden = false; } }
+function guestNote(html) { const n = $('lvNote'); if (n) { n.innerHTML = html + ' <a class="wr-link" href="./?next=word-run.html#join">Log in</a>'; n.hidden = false; } }
 
 /* ------------------------------------------------------------ one sound button: game sounds and the winter music together */
 function paintSnd(b) {
@@ -822,7 +822,7 @@ function shopHtml() {
       '<div class="wr-items t-' + tab + '">' + LOOKS[tab].map(item).join('') + '</div>' +
       '<div class="wr-sact">' + shopAct(sel) + '</div>'
       : (SHOP.msg ? '<p class="wr-smsg" role="status">' + esc(SHOP.msg) + '</p>' : '') +
-        (GUEST ? '<p class="wr-snote">Hoodies, hats and bags are bought with the coins you pick up. <a class="wr-link" href="welcome.html?next=word-run.html#join">Log in</a> to keep your coins.</p>' : '')) +
+        (GUEST ? '<p class="wr-snote">Hoodies, hats and bags are bought with the coins you pick up. <a class="wr-link" href="./?next=word-run.html#join">Log in</a> to keep your coins.</p>' : '')) +
     '<button class="wr-link" type="button" id="shopDone">Done</button></div></div>';
 }
 function shopAct(sel) {
