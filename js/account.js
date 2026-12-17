@@ -463,7 +463,13 @@
   // A page that lets signed-out visitors in (Today's 10: the first 3 questions) passes guestFn; it runs instead of the
   // trip to the landing page. Signing in on that page later runs fn as usual.
   var guestFn = null, guestOn = false;
-  function asGuest() { if (!guestFn) return toWelcome(); var g = guestFn; guestFn = null; guestOn = true; g(); }
+  function asGuest() {
+    // nav.js asks first, so the check can finish before the page's own script (today.js, lessons.js…) has offered
+    // its guest mode, e.g. when the login library is cached and the page script is still downloading: wait for all of them.
+    if (!guestFn && document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', asGuest, { once: true }); return; }
+    if (!guestFn) return toWelcome();
+    var g = guestFn; guestFn = null; guestOn = true; g();
+  }
   window.IsatGate = function (fn, guest) {
     if (!ON) { fn(); return; }
     if (passed) { fn(); return; }
